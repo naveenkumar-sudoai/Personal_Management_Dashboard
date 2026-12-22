@@ -131,7 +131,8 @@ impl PccApp {
             "upcoming_events" => self.home_upcoming_events(ui, palette),
             "journal_entry" => self.home_journal_entry(ui, palette),
             "active_projects" => self.home_active_projects(ui, palette),
-            "wellness_routines" => self.home_wellness(ui, palette),
+            "daily_routines" => self.home_wellness(ui, palette),
+            "active_timer" => self.home_active_timer(ui, palette),
             _ => {}
         }
     }
@@ -604,6 +605,84 @@ impl PccApp {
         }
         if let Some((routine_id, completed)) = toggle {
             self.set_routine_completed_today(routine_id, completed);
+        }
+    }
+
+    fn home_active_timer(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open_projects = false;
+        let mut open_project = None;
+        let mut stop = None;
+        let session = self.projects.active_session.clone();
+        if session.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs(1));
+        }
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "◷", "Active timer", Some("View projects")) {
+                open_projects = true;
+            }
+            match session {
+                Some(session) => {
+                    let project = self
+                        .projects
+                        .projects
+                        .iter()
+                        .find(|project| project.id == session.project_id);
+                    let name = project
+                        .map(|project| project.name.as_str())
+                        .unwrap_or("Deleted project");
+                    let elapsed = chrono::Utc::now()
+                        .signed_duration_since(session.started_at)
+                        .num_seconds()
+                        .max(0);
+                    let hours = elapsed / 3600;
+                    let minutes = (elapsed % 3600) / 60;
+                    let seconds = elapsed % 60;
+                    ui.add_space(5.0);
+                    if ui
+                        .add(
+                            Label::new(RichText::new(name).size(13.0).color(palette.text).strong())
+                                .sense(Sense::click()),
+                        )
+                        .on_hover_text("Open project")
+                        .clicked()
+                    {
+                        open_project = Some(session.project_id);
+                    }
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("{hours:02}:{minutes:02}:{seconds:02}"))
+                                .size(18.0)
+                                .color(palette.accent)
+                                .strong()
+                                .monospace(),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui.small_button("Stop timer").clicked() {
+                                stop = Some(session.id);
+                            }
+                        });
+                    });
+                }
+                None => {
+                    ui.add_space(5.0);
+                    ui.label(
+                        RichText::new("No timer running. Start one from a project.")
+                            .size(12.0)
+                            .color(palette.muted),
+                    );
+                }
+            }
+        });
+        if open_projects {
+            self.go_to_projects(None);
+        }
+        if let Some(project) = open_project {
+            self.go_to_projects(Some(project));
+        }
+        if let Some(session_id) = stop {
+            self.stop_project_timer(session_id);
         }
     }
 
