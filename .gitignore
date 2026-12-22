@@ -1,0 +1,48 @@
+# Project-local toolchain, Cargo cache and build output
+/.cargo-home/
+/.tools/
+/target/
+
+# Generated packages and release staging
+/dist/
+/release/
+*.AppImage
+
+# Development-only runtime roots
+/.pcc-dev/
+/.pcc-test/
+
+# Personal data, databases and backups must never be committed
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.*
+*.db
+*.db-*
+*.db.*
+*.sqlite3-wal
+*.sqlite3-shm
+*.partial
+backups/
+pcc-backups/
+
+# Credentials and local secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials.json
+secrets.toml
+
+# OS/editor noise
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/

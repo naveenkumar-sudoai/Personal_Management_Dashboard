@@ -1,0 +1,15 @@
+//! Local-first SQLite storage for Personal Command Center.
+//!
+//! This crate owns schema migrations, pragmas, repository implementations and
+//! database backups. Domain crates never construct SQL directly.
+
+#![forbid(unsafe_code)]
+
+mod database;
+mod migrations;
+mod sqlite_task_repository;
+mod time;
+
+pub use database::{Database, IntegrityReport};
+pub use migrations::{MIGRATIONS, Migration, latest_version};
+pub use sqlite_task_repository::SqliteTaskRepository;

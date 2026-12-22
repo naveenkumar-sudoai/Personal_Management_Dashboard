@@ -1,0 +1,9 @@
+//! Desktop feature views.
+
+pub(crate) mod ai_panel;
+pub(crate) mod assistant;
+pub(crate) mod home;
+pub(crate) mod planned;
+pub(crate) mod planning;
+pub(crate) mod settings;
+pub(crate) mod shell;

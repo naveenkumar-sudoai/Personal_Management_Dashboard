@@ -1,0 +1,15 @@
+[package]
+name = "pcc-integrations"
+description = "Optional AI, Git, GitHub and operating-system integrations for Personal Command Center"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+directories.workspace = true
+pcc-core.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true

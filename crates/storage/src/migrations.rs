@@ -1,0 +1,202 @@
+//! Versioned SQLite schema migrations.
+//!
+//! Every schema change must add a new migration with a higher, never-reused
+//! version. Applied migrations are recorded in `schema_migrations` and each one
+//! runs in its own transaction. Never edit a released migration in place.
+
+use pcc_core::{PccError, Result};
+use rusqlite::{Connection, params};
+
+/// One immutable schema migration.
+#[derive(Clone, Copy, Debug)]
+pub struct Migration {
+    /// Monotonically increasing version.
+    pub version: i64,
+    /// Human-readable name recorded in `schema_migrations`.
+    pub name: &'static str,
+    /// SQL executed exactly once.
+    pub sql: &'static str,
+}
+
+/// All migrations known to this build.
+pub const MIGRATIONS: &[Migration] = &[Migration {
+    version: 1,
+    name: "tasks_and_lists",
+    sql: r#"
+CREATE TABLE task_lists (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    color TEXT NOT NULL,
+    is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX idx_task_lists_single_default
+    ON task_lists (is_default)
+    WHERE is_default = 1;
+
+CREATE TABLE task_categories (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    notes TEXT NOT NULL DEFAULT '',
+    list_id TEXT NOT NULL,
+    category_id TEXT,
+    priority TEXT NOT NULL CHECK (priority IN ('low', 'medium', 'high', 'urgent')),
+    due_date TEXT,
+    recurrence TEXT NOT NULL DEFAULT 'none'
+        CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly')),
+    recurrence_source_id TEXT,
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (list_id) REFERENCES task_lists (id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    FOREIGN KEY (category_id) REFERENCES task_categories (id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    FOREIGN KEY (recurrence_source_id) REFERENCES tasks (id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK (recurrence = 'none' OR due_date IS NOT NULL)
+);
+
+CREATE INDEX idx_tasks_due_date ON tasks (due_date);
+CREATE INDEX idx_tasks_completed_at ON tasks (completed_at);
+CREATE INDEX idx_tasks_list_id ON tasks (list_id);
+CREATE INDEX idx_tasks_category_id ON tasks (category_id);
+CREATE UNIQUE INDEX idx_tasks_recurrence_source
+    ON tasks (recurrence_source_id)
+    WHERE recurrence_source_id IS NOT NULL;
+
+CREATE TABLE task_subtasks (
+    id TEXT PRIMARY KEY NOT NULL,
+    task_id TEXT NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (task_id) REFERENCES tasks (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_task_subtasks_task_order ON task_subtasks (task_id, position);
+
+CREATE TABLE tags (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE task_tags (
+    task_id TEXT NOT NULL,
+    tag_id TEXT NOT NULL,
+    PRIMARY KEY (task_id, tag_id),
+    FOREIGN KEY (task_id) REFERENCES tasks (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES tags (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_task_tags_tag_id ON task_tags (tag_id);
+
+-- The Inbox is structural application data, not sample content.
+INSERT INTO task_lists (id, name, color, is_default, created_at, updated_at)
+VALUES (
+    '00000000-0000-4000-8000-000000000001',
+    'Inbox',
+    '#2DD4BF',
+    1,
+    strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+    strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+);
+"#,
+}];
+
+/// Apply all pending migrations and return the current schema version.
+pub fn apply(connection: &Connection) -> Result<i64> {
+    connection
+        .execute_batch(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            );",
+        )
+        .map_err(|error| PccError::Database(format!("Initialize migration table: {error}")))?;
+
+    for migration in MIGRATIONS {
+        let already_applied: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?1)",
+                [migration.version],
+                |row| row.get(0),
+            )
+            .map_err(|error| PccError::Database(format!("Check migration state: {error}")))?;
+        if already_applied {
+            continue;
+        }
+
+        let transaction = connection.unchecked_transaction().map_err(|error| {
+            PccError::Database(format!(
+                "Start migration {} ({}): {error}",
+                migration.version, migration.name
+            ))
+        })?;
+        transaction
+            .execute_batch(migration.sql)
+            .map_err(|error| {
+                PccError::Database(format!(
+                    "Apply migration {} ({}): {error}",
+                    migration.version, migration.name
+                ))
+            })?;
+        transaction
+            .execute(
+                "INSERT INTO schema_migrations (version, name, applied_at)
+                 VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+                params![migration.version, migration.name],
+            )
+            .map_err(|error| {
+                PccError::Database(format!(
+                    "Record migration {} ({}): {error}",
+                    migration.version, migration.name
+                ))
+            })?;
+        transaction.commit().map_err(|error| {
+            PccError::Database(format!(
+                "Commit migration {} ({}): {error}",
+                migration.version, migration.name
+            ))
+        })?;
+    }
+
+    connection
+        .query_row(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| PccError::Database(format!("Read schema version: {error}")))
+}
+
+/// Highest version known to this build.
+pub fn latest_version() -> i64 {
+    MIGRATIONS
+        .iter()
+        .map(|migration| migration.version)
+        .max()
+        .unwrap_or(0)
+}

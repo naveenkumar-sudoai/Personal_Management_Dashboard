@@ -1,0 +1,17 @@
+//! Optional integrations for Personal Command Center.
+//!
+//! AI and operating-system startup code live here so the application shell and
+//! domain modules do not depend on network clients or desktop-specific files.
+
+#![forbid(unsafe_code)]
+
+pub mod ai;
+pub mod autostart;
+
+pub use ai::{
+    AiCompletionRequest, AiCompletionResponse, AiCredentialStore, AiMessage, AiProvider,
+    AiProviderDescriptor, AiProviderKind, AiRole, AiTool, AiToolAccess, AiToolCall,
+    AiToolDescriptor, AiToolResult, CredentialRequirement, descriptors, network_providers_enabled,
+    provider_not_implemented,
+};
+pub use autostart::{AUTOSTART_FILE_NAME, AutostartService, AutostartStatus};

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run Cargo with project-local cache and target directories.
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export CARGO_HOME="$root/.cargo-home"
+export CARGO_TARGET_DIR="$root/target"
+exec cargo "$@"

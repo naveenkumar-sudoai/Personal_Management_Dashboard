@@ -1,0 +1,538 @@
+//! Desktop application state, shell orchestration and task mutations.
+
+use std::time::{Duration, Instant};
+
+use chrono::NaiveDate;
+use eframe::egui::{self, Context, Frame, RichText, ViewportCommand};
+use pcc_core::{
+    AppConfig, AppPaths, ConfigStore, HOME_MODULE, ModuleDefinition, PLANNING_MODULE,
+    SETTINGS_MODULE, module,
+};
+use pcc_integrations::{AutostartService, AutostartStatus};
+use pcc_storage::IntegrityReport;
+use pcc_tasks::{TaskFilter, TaskStatusFilter};
+
+use crate::backup;
+use crate::confirm::ConfirmDialog;
+use crate::organizer::OrganizerState;
+use crate::search::SearchState;
+use crate::state::{
+    BackupFileInfo, BackupJob, IntegrityJob, PlanningState, TaskSummary, Toast, ToastKind,
+    Workspace, error_text, today_local,
+};
+use crate::task_editor::TaskEditorState;
+use crate::theme::{self, Palette};
+use crate::ui;
+
+/// Startup data handed from `main` to the eframe application.
+pub(crate) struct Boot {
+    pub(crate) paths: AppPaths,
+    pub(crate) config: AppConfig,
+    pub(crate) config_store: ConfigStore,
+    pub(crate) config_load_error: Option<String>,
+}
+
+/// Quick-capture input on Home.
+#[derive(Default)]
+pub(crate) struct HomeState {
+    pub(crate) quick_capture: String,
+}
+
+/// The running desktop application.
+pub(crate) struct PccApp {
+    pub(crate) paths: AppPaths,
+    pub(crate) config: AppConfig,
+    pub(crate) config_store: ConfigStore,
+    pub(crate) config_load_error: Option<String>,
+    pub(crate) config_save_error: Option<String>,
+    pub(crate) config_writable: bool,
+    pub(crate) config_dirty: bool,
+    pub(crate) config_last_change: Option<Instant>,
+    applied_appearance: Option<pcc_core::AppearanceConfig>,
+    pub(crate) current_module: String,
+    pub(crate) workspace: std::result::Result<Workspace, String>,
+    pub(crate) startup_service: std::result::Result<AutostartService, String>,
+    pub(crate) startup_status: std::result::Result<AutostartStatus, String>,
+    pub(crate) startup_error: Option<String>,
+    pub(crate) data_version: u64,
+    pub(crate) current_date: NaiveDate,
+    pub(crate) summary: TaskSummary,
+    pub(crate) summary_version: Option<u64>,
+    pub(crate) planning: PlanningState,
+    pub(crate) home: HomeState,
+    pub(crate) search: SearchState,
+    pub(crate) task_editor: Option<TaskEditorState>,
+    pub(crate) organizer: Option<OrganizerState>,
+    pub(crate) confirm: Option<ConfirmDialog>,
+    pub(crate) toast: Option<Toast>,
+    pub(crate) backup_job: Option<BackupJob>,
+    pub(crate) integrity_job: Option<IntegrityJob>,
+    pub(crate) last_backup: Option<BackupFileInfo>,
+    pub(crate) last_integrity: Option<std::result::Result<IntegrityReport, String>>,
+    force_initial_maximize: bool,
+}
+
+impl PccApp {
+    /// Build the application. Initialization failures are stored and rendered in
+    /// a recoverable error screen instead of panicking.
+    pub(crate) fn new(cc: &eframe::CreationContext<'_>, boot: Boot) -> Self {
+        let Boot {
+            paths,
+            config,
+            config_store,
+            config_load_error,
+        } = boot;
+
+        let workspace = Workspace::open(&paths).map_err(error_text);
+        let startup_service = AutostartService::system().map_err(error_text);
+        let startup_status = match &startup_service {
+            Ok(service) => service.status().map_err(error_text),
+            Err(error) => Err(error.clone()),
+        };
+        let current_module = if config.module_visible(&config.navigation.last_module) {
+            config.navigation.last_module.clone()
+        } else {
+            HOME_MODULE.to_owned()
+        };
+        let current_date = today_local();
+        let last_backup = backup::latest_backup(&paths.backup_dir());
+        let force_initial_maximize =
+            config.window.start_maximized && !paths.window_state_file().exists();
+
+        let mut app = Self {
+            paths,
+            config,
+            config_store,
+            config_load_error: config_load_error.clone(),
+            config_save_error: None,
+            config_writable: config_load_error.is_none(),
+            config_dirty: false,
+            config_last_change: None,
+            applied_appearance: None,
+            current_module,
+            workspace,
+            startup_service,
+            startup_status,
+            startup_error: None,
+            data_version: 0,
+            current_date,
+            summary: TaskSummary::default(),
+            summary_version: None,
+            planning: PlanningState::default(),
+            home: HomeState::default(),
+            search: SearchState::default(),
+            task_editor: None,
+            organizer: None,
+            confirm: None,
+            toast: None,
+            backup_job: None,
+            integrity_job: None,
+            last_backup,
+            last_integrity: None,
+            force_initial_maximize,
+        };
+
+        app.apply_theme_if_needed(&cc.egui_ctx);
+        app.ensure_data();
+        app.schedule_automatic_backup(&cc.egui_ctx);
+        if let Some(error) = workspace_error(&app.workspace) {
+            app.toast(ToastKind::Error, error);
+        }
+        app
+    }
+
+    fn apply_theme_if_needed(&mut self, ctx: &Context) {
+        if self.applied_appearance.as_ref() != Some(&self.config.appearance) {
+            theme::apply(ctx, &self.config.appearance);
+            self.applied_appearance = Some(self.config.appearance.clone());
+        }
+    }
+
+    pub(crate) fn palette(&self) -> Palette {
+        Palette::from_appearance(&self.config.appearance)
+    }
+
+    pub(crate) fn visible_modules(&self) -> Vec<ModuleDefinition> {
+        self.config
+            .navigation
+            .modules
+            .iter()
+            .filter(|preference| preference.visible)
+            .filter_map(|preference| module(&preference.id).copied())
+            .collect()
+    }
+
+    pub(crate) fn current_module_definition(&self) -> Option<ModuleDefinition> {
+        module(&self.current_module).copied()
+    }
+
+    pub(crate) fn navigate_to(&mut self, module_id: &str) {
+        if !self.config.module_visible(module_id) || module(module_id).is_none() {
+            return;
+        }
+        self.search.close();
+        self.task_editor = None;
+        self.organizer = None;
+        self.confirm = None;
+        if self.current_module != module_id {
+            self.current_module = module_id.to_owned();
+        }
+        self.config.navigation.last_module = module_id.to_owned();
+        self.mark_config_dirty();
+    }
+
+    pub(crate) fn toggle_ai_panel(&mut self) {
+        self.config.ai.panel_open = !self.config.ai.panel_open;
+        self.mark_config_dirty();
+    }
+
+    pub(crate) fn open_search(&mut self) {
+        if self.has_modal() {
+            return;
+        }
+        self.search.open();
+    }
+
+    pub(crate) fn has_modal(&self) -> bool {
+        self.task_editor.is_some()
+            || self.organizer.is_some()
+            || self.confirm.is_some()
+            || self.search.open
+    }
+
+    pub(crate) fn mark_config_dirty(&mut self) {
+        if self.config_writable {
+            self.config_dirty = true;
+            self.config_last_change = Some(Instant::now());
+        }
+    }
+
+    fn ensure_current_date(&mut self) {
+        let today = today_local();
+        if today != self.current_date {
+            self.current_date = today;
+            self.data_version = self.data_version.wrapping_add(1);
+            self.toast(ToastKind::Info, "The date changed. Daily views were refreshed.");
+        }
+    }
+
+    pub(crate) fn ensure_data(&mut self) {
+        if self.workspace.is_err() {
+            return;
+        }
+        let today = self.current_date;
+
+        if self.summary_version != Some(self.data_version) {
+            let result = {
+                let Ok(workspace) = &self.workspace else {
+                    return;
+                };
+                TaskSummary::load(&workspace.tasks, today)
+            };
+            match result {
+                Ok(summary) => {
+                    self.summary = summary;
+                    self.planning.prune_filters(&self.summary);
+                }
+                Err(error) => {
+                    self.toast(ToastKind::Error, format!("Could not refresh task summary: {error}"));
+                }
+            }
+            self.summary_version = Some(self.data_version);
+        }
+
+        let key = self.planning.key(self.data_version);
+        if self.planning.loaded_key.as_ref() != Some(&key) {
+            let filter = self.planning.effective_filter();
+            let result = {
+                let Ok(workspace) = &self.workspace else {
+                    return;
+                };
+                workspace.tasks.tasks(&filter, today)
+            };
+            match result {
+                Ok(tasks) => {
+                    self.planning.tasks = tasks;
+                }
+                Err(error) => {
+                    self.toast(ToastKind::Error, format!("Could not load tasks: {error}"));
+                }
+            }
+            self.planning.loaded_key = Some(key);
+        }
+
+        self.refresh_search_results();
+    }
+
+    fn refresh_search_results(&mut self) {
+        if !self.search.open {
+            return;
+        }
+        let query = self.search.query.trim().to_owned();
+        if query.is_empty() {
+            self.search.tasks.clear();
+            self.search.loaded_key = None;
+            self.search.error = None;
+            return;
+        }
+
+        let key = (query.clone(), self.data_version);
+        if self.search.loaded_key.as_ref() == Some(&key) {
+            return;
+        }
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.tasks.tasks(
+                &TaskFilter {
+                    status: TaskStatusFilter::All,
+                    search: Some(query),
+                    limit: Some(30),
+                    ..TaskFilter::default()
+                },
+                self.current_date,
+            )
+        };
+        match result {
+            Ok(tasks) => {
+                self.search.tasks = tasks;
+                self.search.error = None;
+            }
+            Err(error) => {
+                self.search.tasks.clear();
+                self.search.error = Some(format!("Search failed: {error}"));
+            }
+        }
+        self.search.loaded_key = Some(key);
+    }
+
+    fn tick_config_save(&mut self, ctx: &Context) {
+        if !self.config_dirty || !self.config_writable {
+            return;
+        }
+        let due = self
+            .config_last_change
+            .map(|last| last.elapsed() >= Duration::from_millis(350))
+            .unwrap_or(true);
+        if due {
+            self.config_dirty = false;
+            self.config_last_change = None;
+            self.config.normalize();
+            match self.config_store.save(&self.config) {
+                Ok(()) => self.config_save_error = None,
+                Err(error) => self.config_save_error = Some(error.to_string()),
+            }
+        } else {
+            ctx.request_repaint_after(Duration::from_millis(350));
+        }
+    }
+
+    fn flush_config_now(&mut self) {
+        if self.config_dirty && self.config_writable {
+            self.config.normalize();
+            if let Err(error) = self.config_store.save(&self.config) {
+                self.config_save_error = Some(error.to_string());
+                eprintln!("Could not save configuration on exit: {error}");
+            }
+            self.config_dirty = false;
+        }
+    }
+
+    fn show_config_notice(&mut self, ui: &mut egui::Ui) {
+        let message = if self.config_load_error.is_some() {
+            "The settings file could not be read. Changes in this session will not be saved, so              the existing file stays untouched."
+        } else if self.config_save_error.is_some() {
+            "The latest settings could not be saved. The previous configuration file was left in              place."
+        } else {
+            return;
+        };
+        let palette = self.palette();
+        let error = self
+            .config_load_error
+            .clone()
+            .or_else(|| self.config_save_error.clone())
+            .unwrap_or_default();
+        let mut open_settings = false;
+        egui::Panel::top("pcc_config_notice")
+            .resizable(false)
+            .frame(
+                egui::Frame::new()
+                    .fill(palette.warning.gamma_multiply(0.13))
+                    .inner_margin(egui::Margin::symmetric(22, 8)),
+            )
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("!")
+                            .size(13.0)
+                            .color(palette.warning)
+                            .strong(),
+                    );
+                    ui.label(
+                        RichText::new(message)
+                            .size(11.5)
+                            .color(palette.text),
+                    )
+                    .on_hover_text(error);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("Open Settings")
+                                        .size(11.0)
+                                        .color(palette.warning),
+                                )
+                                .frame(false),
+                            )
+                            .clicked()
+                        {
+                            open_settings = true;
+                        }
+                    });
+                });
+            });
+        if open_settings {
+            self.navigate_to(SETTINGS_MODULE);
+        }
+    }
+
+    fn render_current_view(&mut self, ui: &mut egui::Ui, palette: &Palette) {
+        let current_module = self.current_module.clone();
+        egui::CentralPanel::default()
+            .frame(ui::content_frame(palette))
+            .show(ui, |ui| match current_module.as_str() {
+                pcc_core::HOME_MODULE => self.home_view(ui),
+                PLANNING_MODULE => self.planning_view(ui),
+                pcc_core::AI_MODULE => self.assistant_view(ui),
+                SETTINGS_MODULE => self.settings_view(ui),
+                other => self.planned_view(ui, other),
+            });
+    }
+
+    fn retry_workspace(&mut self, ctx: &Context) {
+        match Workspace::open(&self.paths) {
+            Ok(workspace) => {
+                self.workspace = Ok(workspace);
+                self.summary = TaskSummary::default();
+                self.summary_version = None;
+                self.planning.loaded_key = None;
+                self.data_version = self.data_version.wrapping_add(1);
+                self.toast(ToastKind::Success, "Local data opened.");
+                self.schedule_automatic_backup(ctx);
+            }
+            Err(error) => self.workspace = Err(error.to_string()),
+        }
+    }
+
+    fn show_fatal(&mut self, ui: &mut egui::Ui, error: &str) {
+        let palette = self.palette();
+        let ctx = ui.ctx().clone();
+        egui::CentralPanel::default()
+            .frame(ui::content_frame(&palette))
+            .show(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.add_space((ctx.content_rect().height() * 0.18).max(40.0));
+                    ui.label(
+                        RichText::new("Could not open local data")
+                            .size(24.0)
+                            .color(palette.text),
+                    );
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(
+                            "Personal Command Center could not access its application-owned database.",
+                        )
+                        .size(13.0)
+                        .color(palette.muted),
+                    );
+                    ui.add_space(12.0);
+                    Frame::new()
+                        .fill(palette.card)
+                        .stroke(egui::Stroke::new(1.0, palette.border))
+                        .corner_radius(egui::CornerRadius::same(12))
+                        .inner_margin(egui::Margin::symmetric(16, 12))
+                        .show(ui, |ui| {
+                            ui.set_max_width(760.0);
+                            ui.label(RichText::new(error).size(12.0).color(palette.danger));
+                        });
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new(
+                            "No files outside the application's own data directory were touched. \
+                             Check directory permissions and free disk space, then retry.",
+                        )
+                        .size(12.0)
+                        .color(palette.muted),
+                    );
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        if ui::primary_button(ui, &palette, "Retry").clicked() {
+                            self.retry_workspace(&ctx);
+                        }
+                        if ui::secondary_button(ui, "Quit").clicked() {
+                            ctx.send_viewport_cmd(ViewportCommand::Close);
+                        }
+                    });
+                });
+            });
+    }
+}
+
+impl eframe::App for PccApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.apply_theme_if_needed(&ctx);
+        if self.force_initial_maximize {
+            self.force_initial_maximize = false;
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
+            ctx.request_repaint();
+        }
+        self.ensure_current_date();
+        self.tick_toast(&ctx);
+        self.poll_background_jobs(&ctx);
+        self.handle_shortcuts(&ctx);
+
+        if let Err(error) = &self.workspace {
+            let error = error.clone();
+            self.show_fatal(ui, &error);
+            self.show_toast(&ctx);
+            self.tick_config_save(&ctx);
+            return;
+        }
+
+        self.ensure_data();
+        let palette = self.palette();
+
+        self.show_sidebar(ui);
+        self.show_topbar(ui);
+        self.show_config_notice(ui);
+        if self.config.ai.panel_open {
+            self.show_ai_panel(ui);
+        }
+
+        self.render_current_view(ui, &palette);
+
+        self.show_modals(&ctx);
+        self.tick_config_save(&ctx);
+        self.show_toast(&ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.flush_config_now();
+        if let Some(job) = self.backup_job.take()
+            && let Some(handle) = job.handle
+        {
+            let _ = handle.join();
+        }
+        if let Some(job) = self.integrity_job.take()
+            && let Some(handle) = job.handle
+            {
+                let _ = handle.join();
+            }
+    }
+}
+
+fn workspace_error(workspace: &std::result::Result<Workspace, String>) -> Option<String> {
+    workspace.as_ref().err().cloned()
+}

@@ -1,0 +1,360 @@
+//! Task, organizer, and startup mutations requested by the UI.
+
+use pcc_core::{PccError, PLANNING_MODULE};
+use pcc_tasks::{CompleteTaskOutcome, Task, TaskDraft, TaskId, TaskListId};
+
+use crate::app::PccApp;
+use crate::confirm::ConfirmDialog;
+use crate::organizer::OrganizerAction;
+use crate::state::{PlanningView, ToastKind, error_text, now_utc};
+use crate::task_editor::TaskEditorState;
+
+impl PccApp {
+    pub(crate) fn invalidate_tasks(&mut self) {
+        self.data_version = self.data_version.wrapping_add(1);
+    }
+
+    pub(crate) fn preferred_new_task_list(&self) -> Option<TaskListId> {
+        if self.current_module == PLANNING_MODULE
+            && let PlanningView::List(list_id) = self.planning.view
+            && self.summary.lists.iter().any(|list| list.id == list_id)
+        {
+            return Some(list_id);
+        }
+        self.summary.default_list_id
+    }
+
+    pub(crate) fn go_to_planning(&mut self, view: PlanningView) {
+        self.planning.view = view;
+        self.planning.loaded_key = None;
+        self.navigate_to(PLANNING_MODULE);
+    }
+
+    pub(crate) fn open_new_task(&mut self) {
+        let Some(list_id) = self.preferred_new_task_list() else {
+            self.toast(
+                ToastKind::Error,
+                "No task list is available. Create a list before adding a task.",
+            );
+            return;
+        };
+        self.search.close();
+        self.organizer = None;
+        self.confirm = None;
+        self.task_editor = Some(TaskEditorState::new(list_id));
+    }
+
+    pub(crate) fn open_task(&mut self, task_id: TaskId) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.tasks.task(task_id)
+        };
+        match result {
+            Ok(Some(task)) => self.open_editor_for(&task),
+            Ok(None) => self.toast(ToastKind::Error, "That task no longer exists."),
+            Err(error) => self.toast(ToastKind::Error, format!("Could not open the task: {error}")),
+        }
+    }
+
+    pub(crate) fn open_editor_for(&mut self, task: &Task) {
+        self.search.close();
+        self.organizer = None;
+        self.confirm = None;
+        self.task_editor = Some(TaskEditorState::from_task(task));
+    }
+
+    pub(crate) fn save_task_from_editor(&mut self, draft: TaskDraft) {
+        let task_id = self
+            .task_editor
+            .as_ref()
+            .and_then(|editor| editor.task_id);
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                self.task_editor
+                    .as_mut()
+                    .map(|editor| editor.error = Some("The database is unavailable.".to_owned()));
+                return;
+            };
+            let now = now_utc();
+            match task_id {
+                Some(id) => workspace.tasks.update_task(id, draft, now).map(|_| "Task updated."),
+                None => workspace.tasks.create_task(draft, now).map(|_| "Task added."),
+            }
+        };
+        match result {
+            Ok(message) => {
+                self.task_editor = None;
+                self.invalidate_tasks();
+                self.toast(ToastKind::Success, message);
+            }
+            Err(error) => {
+                if let Some(editor) = self.task_editor.as_mut() {
+                    editor.error = Some(error.to_string());
+                } else {
+                    self.toast(ToastKind::Error, error.to_string());
+                }
+            }
+        }
+    }
+
+    pub(crate) fn ask_delete_task(&mut self, task: &Task) {
+        self.search.close();
+        self.task_editor = None;
+        self.organizer = None;
+        self.confirm = Some(ConfirmDialog::delete_task(task));
+    }
+
+    pub(crate) fn set_task_completed(&mut self, task_id: TaskId, completed: bool) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace
+                .tasks
+                .set_completed(task_id, completed, now_utc(), self.current_date)
+        };
+        match result {
+            Ok(CompleteTaskOutcome { next_task, .. }) => {
+                self.invalidate_tasks();
+                if !completed {
+                    self.toast(ToastKind::Info, "Task reopened.");
+                } else if next_task.is_some() {
+                    self.toast(
+                        ToastKind::Success,
+                        "Task completed. The next occurrence is scheduled.",
+                    );
+                } else {
+                    self.toast(ToastKind::Success, "Task completed.");
+                }
+            }
+            Err(error) => self.toast(ToastKind::Error, error.to_string()),
+        }
+    }
+
+    pub(crate) fn delete_task(&mut self, task_id: TaskId) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.tasks.delete_task(task_id)
+        };
+        match result {
+            Ok(()) => {
+                self.confirm = None;
+                self.invalidate_tasks();
+                self.toast(ToastKind::Success, "Task deleted.");
+            }
+            Err(error) => {
+                if let Some(confirm) = self.confirm.as_mut() {
+                    confirm.error = Some(error.to_string());
+                } else {
+                    self.toast(ToastKind::Error, error.to_string());
+                }
+            }
+        }
+    }
+
+    pub(crate) fn quick_capture(&mut self) -> bool {
+        let title = self.home.quick_capture.trim().to_owned();
+        if title.is_empty() {
+            self.toast(ToastKind::Info, "Type a task title first.");
+            return false;
+        }
+        let Some(list_id) = self.summary.default_list_id else {
+            self.toast(
+                ToastKind::Error,
+                "The default Inbox list is missing. Restore a backup or repair settings.",
+            );
+            return false;
+        };
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return false;
+            };
+            workspace.tasks.create_task(
+                TaskDraft::new_with_title(list_id, title),
+                now_utc(),
+            )
+        };
+        match result {
+            Ok(_) => {
+                self.home.quick_capture.clear();
+                self.invalidate_tasks();
+                self.toast(ToastKind::Success, "Task added to Inbox.");
+                true
+            }
+            Err(error) => {
+                self.toast(ToastKind::Error, error.to_string());
+                false
+            }
+        }
+    }
+
+    pub(crate) fn handle_organizer_action(&mut self, action: OrganizerAction) {
+        let Some(mut state) = self.organizer.take() else {
+            return;
+        };
+        let mut keep_open = true;
+
+        match action {
+            OrganizerAction::None => {}
+            OrganizerAction::Cancel => {
+                keep_open = false;
+            }
+            OrganizerAction::CreateList { name, color } => {
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.create_list(&name, &color, now_utc()),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(_) => {
+                        state.new_list_name.clear();
+                        state.error = None;
+                        self.invalidate_tasks();
+                    }
+                    Err(error) => state.error = Some(error.to_string()),
+                }
+            }
+            OrganizerAction::RenameList { id, name } => {
+                let color = self
+                    .summary
+                    .lists
+                    .iter()
+                    .find(|list| list.id == id)
+                    .map(|list| list.color.clone())
+                    .unwrap_or_default();
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.update_list(id, &name, &color, now_utc()),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(_) => {
+                        state.editing_list = None;
+                        state.error = None;
+                        self.invalidate_tasks();
+                    }
+                    Err(error) => state.error = Some(error.to_string()),
+                }
+            }
+            OrganizerAction::DeleteList(id) => {
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.delete_list(id),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(()) => {
+                        state.pending_delete = None;
+                        state.error = None;
+                        self.invalidate_tasks();
+                        self.toast(ToastKind::Success, "List deleted.");
+                    }
+                    Err(error) => {
+                        state.pending_delete = None;
+                        state.error = Some(error.to_string());
+                    }
+                }
+            }
+            OrganizerAction::CreateCategory(name) => {
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.create_category(&name, now_utc()),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(_) => {
+                        state.new_category_name.clear();
+                        state.error = None;
+                        self.invalidate_tasks();
+                    }
+                    Err(error) => state.error = Some(error.to_string()),
+                }
+            }
+            OrganizerAction::RenameCategory { id, name } => {
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.update_category(id, &name, now_utc()),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(_) => {
+                        state.editing_category = None;
+                        state.error = None;
+                        self.invalidate_tasks();
+                    }
+                    Err(error) => state.error = Some(error.to_string()),
+                }
+            }
+            OrganizerAction::DeleteCategory(id) => {
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.delete_category(id),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(()) => {
+                        state.pending_delete = None;
+                        state.error = None;
+                        self.invalidate_tasks();
+                        self.toast(
+                            ToastKind::Success,
+                            "Category deleted. Its tasks are now uncategorised.",
+                        );
+                    }
+                    Err(error) => {
+                        state.pending_delete = None;
+                        state.error = Some(error.to_string());
+                    }
+                }
+            }
+        }
+
+        if keep_open {
+            self.organizer = Some(state);
+        }
+    }
+
+    pub(crate) fn set_startup_enabled(&mut self, enabled: bool) {
+        let result = (|| -> pcc_core::Result<()> {
+            let service = self
+                .startup_service
+                .as_ref()
+                .map_err(|error| PccError::integration(error.clone()))?;
+            let executable = std::env::current_exe().map_err(|error| {
+                PccError::integration(format!("Could not resolve the application executable: {error}"))
+            })?;
+            if enabled {
+                service.enable(&executable)
+            } else {
+                service.disable()
+            }
+        })();
+
+        match result {
+            Ok(()) => {
+                self.config.startup.launch_at_login = enabled;
+                self.startup_error = None;
+                self.mark_config_dirty();
+                self.refresh_startup_status();
+                self.toast(
+                    ToastKind::Success,
+                    if enabled {
+                        "Launch at login enabled."
+                    } else {
+                        "Launch at login disabled."
+                    },
+                );
+            }
+            Err(error) => {
+                self.startup_error = Some(error.to_string());
+                self.toast(ToastKind::Error, error.to_string());
+            }
+        }
+    }
+
+    fn refresh_startup_status(&mut self) {
+        self.startup_status = match &self.startup_service {
+            Ok(service) => service.status().map_err(error_text),
+            Err(error) => Err(error.clone()),
+        };
+    }
+
+}

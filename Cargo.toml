@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/app",
+    "crates/core",
+    "crates/tasks",
+    "crates/storage",
+    "crates/integrations",
+]
+default-members = ["crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+authors = ["Personal Command Center contributors"]
+
+[workspace.dependencies]
+chrono = { version = "0.4.42", default-features = false, features = ["clock", "serde", "std"] }
+directories = "6.0.0"
+eframe = { version = "0.38.1", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "glow",
+    "links",
+    "persistence",
+    "system_fonts",
+    "wayland",
+    "x11",
+] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["backup", "bundled", "cache"] }
+serde = { version = "1.0.228", features = ["derive"] }
+thiserror = "2.0.18"
+toml = "1.2.3"
+uuid = { version = "1.20.0", features = ["serde", "v4"] }
+
+pcc-core = { path = "crates/core" }
+pcc-integrations = { path = "crates/integrations" }
+pcc-storage = { path = "crates/storage" }
+pcc-tasks = { path = "crates/tasks" }

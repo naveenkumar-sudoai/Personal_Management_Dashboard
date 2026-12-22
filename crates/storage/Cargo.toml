@@ -1,0 +1,15 @@
+[package]
+name = "pcc-storage"
+description = "SQLite database, migrations and repositories for Personal Command Center"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+chrono.workspace = true
+pcc-core.workspace = true
+pcc-tasks.workspace = true
+rusqlite.workspace = true
+uuid.workspace = true

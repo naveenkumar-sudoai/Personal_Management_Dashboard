@@ -1,0 +1,23 @@
+[package]
+name = "pcc-app"
+description = "Personal Command Center desktop application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "personal-command-center"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+eframe.workspace = true
+pcc-core.workspace = true
+pcc-integrations.workspace = true
+pcc-storage.workspace = true
+pcc-tasks.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true

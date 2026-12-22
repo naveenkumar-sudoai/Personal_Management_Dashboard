@@ -1,0 +1,207 @@
+//! Persistent sidebar and top bar.
+
+use eframe::egui::{
+    self, Align, Align2, CornerRadius, FontId, Layout, RichText, Sense, Stroke, Ui,
+};
+
+use crate::app::PccApp;
+use crate::formatting;
+use crate::ui;
+use crate::ui::status_marker_color;
+
+impl PccApp {
+    pub(crate) fn show_sidebar(&mut self, ui: &mut Ui) {
+        let palette = self.palette();
+        let modules = self.visible_modules();
+        let selected = self.current_module.clone();
+        let mut navigate_to = None;
+
+        egui::Panel::left("pcc_sidebar")
+            .resizable(false)
+            .exact_size(228.0)
+            .frame(ui::sidebar_frame(&palette))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::vec2(34.0, 34.0), Sense::hover());
+                    ui.painter()
+                        .rect_filled(rect, CornerRadius::same(10), palette.accent);
+                    ui.painter().text(
+                        rect.center(),
+                        Align2::CENTER_CENTER,
+                        "P",
+                        FontId::proportional(18.0),
+                        palette.on_accent,
+                    );
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new("PERSONAL")
+                                .size(9.5)
+                                .color(palette.muted)
+                                .strong(),
+                        );
+                        ui.label(
+                            RichText::new("Command Center")
+                                .size(15.0)
+                                .color(palette.text)
+                                .strong(),
+                        );
+                    });
+                });
+
+                ui.add_space(16.0);
+                ui::section_label(ui, &palette, "Workspace");
+
+                let footer_height = 50.0;
+                let scroll_height = (ui.available_height() - footer_height).max(120.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("sidebar_navigation_scroll")
+                    .auto_shrink([false, false])
+                    .max_height(scroll_height)
+                    .show(ui, |ui| {
+                        for module_definition in &modules {
+                            let marker =
+                                status_marker_color(module_definition.status, &palette);
+                            let response = ui::nav_item(
+                                ui,
+                                &palette,
+                                module_definition.icon,
+                                module_definition.name,
+                                selected == module_definition.id,
+                                marker,
+                            );
+                            let tooltip = format!(
+                                "{}\n\n{} — {}",
+                                module_definition.description,
+                                module_definition.status.label(),
+                                module_definition.status_detail
+                            );
+                            if response.on_hover_text(tooltip).clicked() {
+                                navigate_to = Some(module_definition.id.to_owned());
+                            }
+                        }
+                    });
+
+                ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "Local-first · v{}",
+                            env!("CARGO_PKG_VERSION")
+                        ))
+                        .size(10.5)
+                        .color(palette.muted),
+                    );
+                    ui.label(
+                        RichText::new("Data stays on this device")
+                            .size(10.5)
+                            .color(palette.muted),
+                    );
+                    ui.add_space(4.0);
+                    ui.separator();
+                });
+            });
+
+        if let Some(module_id) = navigate_to {
+            self.navigate_to(&module_id);
+        }
+    }
+
+    pub(crate) fn show_topbar(&mut self, ui: &mut Ui) {
+        let palette = self.palette();
+        let module_name = self
+            .current_module_definition()
+            .map(|definition| definition.name)
+            .unwrap_or("Personal Command Center");
+        let date = formatting::long_local_date(self.current_date);
+        let ai_open = self.config.ai.panel_open;
+        let mut open_search = false;
+        let mut open_ai = false;
+        let mut open_new_task = false;
+
+        egui::Panel::top("pcc_topbar")
+            .resizable(false)
+            .frame(ui::topbar_frame(&palette))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new(module_name)
+                                .size(20.0)
+                                .color(palette.text)
+                                .strong(),
+                        );
+                        ui.label(
+                            RichText::new(date)
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                    });
+
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui::primary_button(ui, &palette, "+ New task").clicked() {
+                            open_new_task = true;
+                        }
+
+                        let ai_text = RichText::new("✦  AI")
+                            .size(12.5)
+                            .color(if ai_open {
+                                palette.accent
+                            } else {
+                                palette.text
+                            });
+                        let ai_button = egui::Button::new(ai_text)
+                            .fill(if ai_open {
+                                palette.accent_soft
+                            } else {
+                                palette.elevated
+                            })
+                            .stroke(Stroke::new(
+                                1.0,
+                                if ai_open {
+                                    palette.accent
+                                } else {
+                                    palette.border
+                                },
+                            ))
+                            .corner_radius(CornerRadius::same(8))
+                            .min_size(egui::vec2(0.0, 34.0));
+                        if ui
+                            .add(ai_button)
+                            .on_hover_text("Toggle the optional AI assistant panel (Ctrl+J)")
+                            .clicked()
+                        {
+                            open_ai = true;
+                        }
+
+                        let search_button = egui::Button::new(
+                            RichText::new("⌕  Search   Ctrl K")
+                                .size(12.0)
+                                .color(palette.muted),
+                        )
+                        .fill(palette.card)
+                        .stroke(Stroke::new(1.0, palette.border))
+                        .corner_radius(CornerRadius::same(8))
+                        .min_size(egui::vec2(0.0, 34.0));
+                        if ui
+                            .add(search_button)
+                            .on_hover_text("Search tasks or jump to a module")
+                            .clicked()
+                        {
+                            open_search = true;
+                        }
+                    });
+                });
+            });
+
+        if open_search {
+            self.open_search();
+        }
+        if open_ai {
+            self.toggle_ai_panel();
+        }
+        if open_new_task {
+            self.open_new_task();
+        }
+    }
+}

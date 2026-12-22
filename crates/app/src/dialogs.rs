@@ -1,0 +1,93 @@
+//! Modal dialog orchestration.
+
+use eframe::egui::Context;
+
+use crate::app::PccApp;
+use crate::confirm::{self, ConfirmResult};
+use crate::organizer;
+use crate::search::{self, SearchAction};
+use crate::task_editor::{self, TaskEditorAction};
+
+impl PccApp {
+    pub(crate) fn show_modals(&mut self, ctx: &Context) {
+        let palette = self.palette();
+
+        if self.task_editor.is_some() {
+            let lists = self.summary.lists.clone();
+            let categories = self.summary.categories.clone();
+            let action = {
+                let editor = self
+                    .task_editor
+                    .as_mut()
+                    .expect("task editor presence was checked");
+                task_editor::show(
+                    ctx,
+                    editor,
+                    &lists,
+                    &categories,
+                    &palette,
+                    self.current_date,
+                )
+            };
+            match action {
+                TaskEditorAction::None => {}
+                TaskEditorAction::Cancel => self.task_editor = None,
+                TaskEditorAction::Save(draft) => self.save_task_from_editor(draft),
+            }
+        }
+
+        if self.organizer.is_some() {
+            let lists = self.summary.lists.clone();
+            let categories = self.summary.categories.clone();
+            let action = {
+                let organizer = self
+                    .organizer
+                    .as_mut()
+                    .expect("organizer presence was checked");
+                organizer::show(ctx, organizer, &lists, &categories, &palette)
+            };
+            self.handle_organizer_action(action);
+        }
+
+        if self.confirm.is_some() {
+            let result = {
+                let confirm = self
+                    .confirm
+                    .as_mut()
+                    .expect("confirmation presence was checked");
+                confirm::show(ctx, confirm, &palette)
+            };
+            match result {
+                ConfirmResult::None => {}
+                ConfirmResult::Cancel => self.confirm = None,
+                ConfirmResult::Confirm(action) => match action {
+                    confirm::ConfirmAction::DeleteTask(task_id) => self.delete_task(task_id),
+                },
+            }
+        }
+
+        if self.search.open {
+            let modules = self.visible_modules();
+            let action = search::show(
+                ctx,
+                &mut self.search,
+                &modules,
+                self.current_date,
+                &palette,
+            );
+            match action {
+                SearchAction::None => {}
+                SearchAction::Close => self.search.close(),
+                SearchAction::Navigate(module_id) => {
+                    self.search.close();
+                    self.navigate_to(&module_id);
+                }
+                SearchAction::OpenTask(task_id) => {
+                    self.search.close();
+                    self.open_task(task_id);
+                }
+            }
+        }
+    }
+
+}

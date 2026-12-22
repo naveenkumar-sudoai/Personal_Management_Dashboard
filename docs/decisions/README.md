@@ -1,0 +1,17 @@
+# Architectural decision records
+
+These ADRs capture the decisions that would be expensive to rediscover later. ADR style is lightweight: context, decision, consequences and follow-up.
+
+| ADR | Decision |
+| --- | --- |
+| [0001](0001-native-rust-egui.md) | Native Rust desktop shell with egui/eframe and the glow backend |
+| [0002](0002-local-first-sqlite.md) | Local-first SQLite storage with versioned migrations and verified backups |
+| [0003](0003-module-registry-and-config.md) | Compile-time module/widget registry plus user-editable TOML preferences |
+| [0004](0004-task-aggregate-and-recurrence.md) | Single task entity, atomic aggregate writes and recurrence provenance |
+| [0005](0005-background-workers-and-backup.md) | Background workers with `std::thread` + channels; staged backups |
+| [0006](0006-ai-boundaries-and-secrets.md) | Optional AI with explicit tools, confirmations and no stored secrets |
+| [0007](0007-dependencies.md) | Dependency choices and deliberately avoided libraries |
+| [0008](0008-startup-integration.md) | Opt-in, application-owned autostart integration |
+| [0009](0009-persistence-boundaries.md) | TOML for app preferences, eframe RON for window/egui state |
+
+A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.
