@@ -178,6 +178,39 @@ CREATE TABLE goal_tasks (
 CREATE INDEX idx_goal_tasks_task_id ON goal_tasks (task_id);
 "#,
     },
+    Migration {
+        version: 3,
+        name: "calendar_events",
+        sql: r#"
+CREATE TABLE calendar_events (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    notes TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    event_date TEXT NOT NULL,
+    start_minute INTEGER,
+    end_minute INTEGER,
+    recurrence TEXT NOT NULL DEFAULT 'none'
+        CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly')),
+    recurrence_end_date TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (event_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK (recurrence_end_date IS NULL OR recurrence_end_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK (
+        (start_minute IS NULL AND end_minute IS NULL)
+        OR (
+            start_minute IS NOT NULL AND end_minute IS NOT NULL
+            AND start_minute >= 0 AND end_minute <= 1440 AND start_minute < end_minute
+        )
+    ),
+    CHECK (recurrence != 'none' OR recurrence_end_date IS NULL),
+    CHECK (recurrence_end_date IS NULL OR recurrence_end_date >= event_date)
+);
+
+CREATE INDEX idx_calendar_events_date ON calendar_events (event_date);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

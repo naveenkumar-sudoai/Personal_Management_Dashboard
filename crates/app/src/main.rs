@@ -4,6 +4,8 @@ mod actions;
 mod app;
 mod background;
 mod backup;
+mod calendar_actions;
+mod calendar_editor;
 mod confirm;
 mod dialogs;
 mod formatting;

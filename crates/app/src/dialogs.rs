@@ -3,6 +3,7 @@
 use eframe::egui::Context;
 
 use crate::app::PccApp;
+use crate::calendar_editor::{self, EventEditorAction};
 use crate::confirm::{self, ConfirmResult};
 use crate::goal_editor::{self, GoalEditorAction, MilestoneEditorAction};
 use crate::organizer;
@@ -85,6 +86,35 @@ impl PccApp {
             }
         }
 
+        if self.event_editor.is_some() {
+            let action = {
+                let editor = self
+                    .event_editor
+                    .as_mut()
+                    .expect("event editor presence was checked");
+                calendar_editor::show(ctx, editor, &palette)
+            };
+            match action {
+                EventEditorAction::None => {}
+                EventEditorAction::Cancel => self.event_editor = None,
+                EventEditorAction::Save(draft) => self.save_event_from_editor(draft),
+                EventEditorAction::Delete => {
+                    let event_id = self
+                        .event_editor
+                        .as_ref()
+                        .and_then(|editor| editor.event_id);
+                    if let Some(event_id) = event_id
+                        && let Ok(workspace) = &self.workspace
+                    {
+                        match workspace.calendar.event(event_id) {
+                            Ok(Some(event)) => self.ask_delete_event(&event),
+                            _ => self.event_editor = None,
+                        }
+                    }
+                }
+            }
+        }
+
         if self.confirm.is_some() {
             let result = {
                 let confirm = self
@@ -111,6 +141,9 @@ impl PccApp {
                         }
                         confirm::ConfirmAction::DeleteMilestone(milestone_id) => {
                             self.delete_milestone(milestone_id);
+                        }
+                        confirm::ConfirmAction::DeleteCalendarEvent(event_id) => {
+                            self.delete_event(event_id);
                         }
                     }
                 }

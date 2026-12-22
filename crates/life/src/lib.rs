@@ -6,9 +6,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod calendar;
 pub mod goals;
 pub mod ids;
 
+pub use calendar::{
+    CalendarEvent, CalendarEventDraft, CalendarOccurrence, CalendarRecurrence, CalendarRepository,
+    CalendarService,
+};
 pub use goals::{
     Goal, GoalDraft, GoalFilter, GoalHorizon, GoalProgress, GoalRepository, GoalService,
     GoalStatus, GoalStatusFilter, Milestone, MilestoneDraft,

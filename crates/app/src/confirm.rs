@@ -1,7 +1,7 @@
 //! Explicit confirmation for destructive task operations.
 
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
-use pcc_life::{Goal, GoalId, Milestone, MilestoneId};
+use pcc_life::{CalendarEvent, CalendarEventId, Goal, GoalId, Milestone, MilestoneId};
 use pcc_tasks::TaskId;
 
 use crate::theme::Palette;
@@ -18,6 +18,8 @@ pub(crate) enum ConfirmAction {
     DeleteGoal(GoalId),
     /// Delete a milestone.
     DeleteMilestone(MilestoneId),
+    /// Delete a calendar event or its whole recurring series.
+    DeleteCalendarEvent(CalendarEventId),
     /// Switch back to the retained previous application version.
     RollbackUpdate,
 }
@@ -73,6 +75,23 @@ impl ConfirmDialog {
             message: format!("“{}”. This cannot be undone.", milestone.title),
             confirm_label: "Delete milestone".to_owned(),
             action: ConfirmAction::DeleteMilestone(milestone.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a calendar-event deletion confirmation.
+    pub(crate) fn delete_calendar_event(event: &CalendarEvent) -> Self {
+        let scope = if event.recurrence.is_recurring() {
+            "This deletes the event and its whole recurring series."
+        } else {
+            "This cannot be undone."
+        };
+        Self {
+            title: "Delete event?".to_owned(),
+            message: format!("“{}”. {scope}", event.title),
+            confirm_label: "Delete event".to_owned(),
+            action: ConfirmAction::DeleteCalendarEvent(event.id),
             error: None,
             destructive: true,
         }

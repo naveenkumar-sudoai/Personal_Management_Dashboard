@@ -128,6 +128,7 @@ impl PccApp {
                 self.home_task_summary(ui, palette, &summary);
             }
             "goal_progress" => self.home_goal_progress(ui, palette),
+            "upcoming_events" => self.home_upcoming_events(ui, palette),
             _ => {}
         }
     }
@@ -392,6 +393,55 @@ impl PccApp {
         });
         if open_goals {
             self.go_to_goals();
+        }
+    }
+
+    fn home_upcoming_events(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open_calendar = false;
+        let mut open_event = None;
+        let today = self.current_date;
+        let events: Vec<_> = self.calendar.upcoming.iter().take(4).cloned().collect();
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "▦", "Upcoming events", Some("View calendar")) {
+                open_calendar = true;
+            }
+            if events.is_empty() {
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new("No events in the next week. Create one in Calendar.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+            } else {
+                for occurrence in &events {
+                    let (day_label, _) = formatting::due_text(occurrence.date, today);
+                    let time = occurrence
+                        .event
+                        .start_minute
+                        .map(|minute| format!("{:02}:{:02} ", minute / 60, minute % 60))
+                        .unwrap_or_default();
+                    ui.add_space(6.0);
+                    let label = format!("{day_label} · {time}{}", occurrence.event.title);
+                    if ui
+                        .add(
+                            Label::new(RichText::new(label).size(12.0).color(palette.text))
+                                .sense(Sense::click())
+                                .truncate(),
+                        )
+                        .on_hover_text("Open event")
+                        .clicked()
+                    {
+                        open_event = Some(occurrence.event.clone());
+                    }
+                }
+            }
+        });
+        if open_calendar {
+            self.go_to_calendar(Some(today));
+        }
+        if let Some(event) = open_event {
+            self.open_event_editor(&event);
         }
     }
 

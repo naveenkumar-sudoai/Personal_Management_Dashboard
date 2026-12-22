@@ -5,12 +5,13 @@ use std::sync::mpsc::Receiver;
 use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime};
 
-use chrono::{NaiveDate, Utc};
+use chrono::{Datelike, Duration, NaiveDate, Utc};
 use pcc_core::{AppPaths, PccError, Result};
 use pcc_life::{
-    Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress, GoalService, GoalStatusFilter,
+    CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
+    GoalService, GoalStatusFilter,
 };
-use pcc_storage::{Database, SqliteGoalRepository, SqliteTaskRepository};
+use pcc_storage::{Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteTaskRepository};
 use pcc_tasks::{
     DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
     TaskPriority, TaskService, TaskStatusFilter,
@@ -22,6 +23,7 @@ pub(crate) struct Workspace {
     pub(crate) database: Database,
     pub(crate) tasks: TaskService<SqliteTaskRepository>,
     pub(crate) goals: GoalService<SqliteGoalRepository>,
+    pub(crate) calendar: CalendarService<SqliteCalendarRepository>,
 }
 
 impl Workspace {
@@ -31,10 +33,12 @@ impl Workspace {
         let database = Database::open(paths.database_file())?;
         let repository = SqliteTaskRepository::new(database.clone());
         let goal_repository = SqliteGoalRepository::new(database.clone());
+        let calendar_repository = SqliteCalendarRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
             goals: GoalService::new(goal_repository),
+            calendar: CalendarService::new(calendar_repository),
         })
     }
 }
@@ -294,6 +298,90 @@ impl PlanningState {
     }
 }
 
+/// Calendar display mode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum CalendarViewMode {
+    /// Month grid.
+    #[default]
+    Month,
+    /// Seven-day agenda.
+    Week,
+    /// One-day agenda.
+    Day,
+}
+
+impl CalendarViewMode {
+    /// Human-readable label.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Month => "Month",
+            Self::Week => "Week",
+            Self::Day => "Day",
+        }
+    }
+
+    /// Inclusive date range for this mode and anchor date.
+    pub(crate) fn range(self, anchor: NaiveDate) -> (NaiveDate, NaiveDate) {
+        match self {
+            Self::Month => {
+                let first =
+                    NaiveDate::from_ymd_opt(anchor.year(), anchor.month(), 1).unwrap_or(anchor);
+                let start = first - Duration::days(first.weekday().num_days_from_monday() as i64);
+                (start, start + Duration::days(41))
+            }
+            Self::Week => {
+                let start = anchor - Duration::days(anchor.weekday().num_days_from_monday() as i64);
+                (start, start + Duration::days(6))
+            }
+            Self::Day => (anchor, anchor),
+        }
+    }
+}
+
+/// Cache key for the visible calendar range.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CalendarLoadedKey {
+    pub(crate) data_version: u64,
+    pub(crate) mode: CalendarViewMode,
+    pub(crate) anchor: NaiveDate,
+}
+
+/// Cached calendar range data.
+#[derive(Clone, Debug)]
+pub(crate) struct CalendarState {
+    pub(crate) mode: CalendarViewMode,
+    pub(crate) anchor: NaiveDate,
+    pub(crate) occurrences: Vec<CalendarOccurrence>,
+    pub(crate) upcoming: Vec<CalendarOccurrence>,
+    pub(crate) tasks: Vec<pcc_tasks::Task>,
+    pub(crate) loaded_key: Option<CalendarLoadedKey>,
+}
+
+impl CalendarState {
+    pub(crate) fn new(today: NaiveDate) -> Self {
+        Self {
+            mode: CalendarViewMode::Month,
+            anchor: today,
+            occurrences: Vec::new(),
+            upcoming: Vec::new(),
+            tasks: Vec::new(),
+            loaded_key: None,
+        }
+    }
+
+    pub(crate) fn range(&self) -> (NaiveDate, NaiveDate) {
+        self.mode.range(self.anchor)
+    }
+
+    pub(crate) fn key(&self, data_version: u64) -> CalendarLoadedKey {
+        CalendarLoadedKey {
+            data_version,
+            mode: self.mode,
+            anchor: self.anchor,
+        }
+    }
+}
+
 /// Cached goals, filters and derived progress.
 #[derive(Clone, Debug)]
 pub(crate) struct GoalState {
@@ -431,4 +519,31 @@ pub(crate) fn now_utc() -> chrono::DateTime<Utc> {
 /// Convert an internal error to a short user-facing string.
 pub(crate) fn error_text(error: PccError) -> String {
     error.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::NaiveDate;
+
+    use super::CalendarViewMode;
+
+    #[test]
+    fn calendar_ranges_are_monday_based() {
+        let anchor = NaiveDate::from_ymd_opt(2026, 12, 23).expect("date");
+        assert_eq!(CalendarViewMode::Day.range(anchor), (anchor, anchor));
+        assert_eq!(
+            CalendarViewMode::Week.range(anchor),
+            (
+                NaiveDate::from_ymd_opt(2026, 12, 21).expect("start"),
+                NaiveDate::from_ymd_opt(2026, 12, 27).expect("end")
+            )
+        );
+        assert_eq!(
+            CalendarViewMode::Month.range(anchor),
+            (
+                NaiveDate::from_ymd_opt(2026, 11, 30).expect("grid start"),
+                NaiveDate::from_ymd_opt(2027, 1, 10).expect("grid end")
+            )
+        );
+    }
 }

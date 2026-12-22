@@ -2,6 +2,7 @@
 
 pub(crate) mod ai_panel;
 pub(crate) mod assistant;
+pub(crate) mod calendar;
 pub(crate) mod home;
 pub(crate) mod planned;
 pub(crate) mod planning;
