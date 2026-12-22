@@ -71,7 +71,7 @@ The application layer must supply tool implementations and confirmation UI. The 
 - `pcc-core` for errors/config.
 - `pcc-integrations` for AI contracts.
 - eframe/egui for UI and panel rendering.
-- No HTTP/client SDK, keyring, or Tokio dependency in this milestone.
+- No AI HTTP/client SDK, keyring, or Tokio dependency in this module. The separate in-app updater has its own HTTP dependency and does not connect to an AI provider.
 
 ## Tests
 

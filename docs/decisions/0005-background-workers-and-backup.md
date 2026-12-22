@@ -38,3 +38,11 @@ Backup and integrity checks are file/database operations that must not freeze th
 - There is still a manual-restore gap; restore needs careful pre-backup/restart semantics.
 - Workers are deliberately simple; no cancellation/retention UI exists yet.
 - Future long network/Git jobs may justify a different scheduler, but that is a new decision.
+
+## Update — explicit update workers
+
+The V1 distribution/update work added user-triggered update checks, downloads
+and installations. They use the same thread + `mpsc` + repaint pattern described
+above and do not introduce Tokio. They are not ambient network work: each starts
+only from an explicit user action. No automatic update checks or background AI
+requests were added. See [ADR 0010](0010-distribution-and-in-app-updates.md).

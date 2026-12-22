@@ -6,7 +6,7 @@
 - Linux with a graphical session. X11 and Wayland support are compiled into eframe.
 - Linker, C compiler, pkg-config, X11/Wayland/xkbcommon, OpenGL/EGL and fontconfig development/runtime packages.
 - No Node.js, React, WebView, SQLite server or cloud account is needed.
-- `rustfmt` and `clippy` are recommended but **not installed in the current environment**. Do not install them automatically.
+- `rustfmt` and `clippy` are required for the full quality gate. If the system toolchain lacks them, run `./scripts/install-dev-tools.sh`. On Fedora it unpacks matching RPMs into `.tools/rust-components` (no `sudo`); it does not alter system packages or the global toolchain.
 
 On another Fedora machine, missing packages can be installed manually (not done by this project, and requires the user's own approval):
 
@@ -18,7 +18,7 @@ sudo dnf install gcc pkgconf-pkg-config libxkbcommon-devel mesa-libGL-devel \
 
 The exact package set depends on the desktop and whether wayland/x11/glow features are enabled. Report missing prerequisites rather than silently changing the system.
 
-For formatting/lint components, Fedora provides `rustfmt` and `clippy` packages in many releases. This project does not install or change toolchains.
+For formatting/lint components, Fedora provides `rustfmt` and `clippy` packages in many releases. This project installs them project-locally when needed and does not change the system toolchain.
 
 ## 2. Project-local Cargo state
 
@@ -29,14 +29,14 @@ export CARGO_HOME="$PWD/.cargo-home"
 export CARGO_TARGET_DIR="$PWD/target"
 ```
 
-The helper does this for you:
+The helper does this for you and adds `.tools/rust-components/usr/bin` to `PATH` when present:
 
 ```bash
 ./scripts/local-cargo check --workspace --all-targets
 ./scripts/local-cargo test --workspace
 ```
 
-Never modify global Cargo configuration or global toolchains as part of a project change. `.cargo-home/` and `target/` are ignored.
+Never modify global Cargo configuration or global toolchains as part of a project change. `.cargo-home/`, `.tools/` and `target/` are ignored.
 
 ## 3. Running the application
 
@@ -56,10 +56,12 @@ After the first build, the binary is at `target/debug/personal-command-center`. 
 
 The CLI accepts `--help` and `--version` without opening a window.
 
+To build and install a desktop package for testing, see [INSTALLATION.md](INSTALLATION.md). Build staging lives in the ignored `dist/` directory. Never install into the real user profile during development.
+
 ### Environment overrides
 
 - `PCC_CONFIG_DIR`: absolute root for `config.toml`.
-- `PCC_DATA_DIR`: absolute root for database, backups, attachments and window state.
+- `PCC_DATA_DIR`: absolute root for database, backups, attachments, update cache and window state.
 
 Default Linux roots come from `directories::ProjectDirs`:
 
@@ -78,14 +80,20 @@ Run:
 ./scripts/verify.sh
 ```
 
+Before the first full verification on a machine lacking the components:
+
+```bash
+./scripts/install-dev-tools.sh
+```
+
 The script:
 
-1. runs `cargo fmt --check` if `rustfmt` is available;
+1. runs `cargo fmt --check`;
 2. runs `cargo check --workspace --all-targets`;
-3. runs `cargo clippy --workspace --all-targets -- -D warnings` if available;
+3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-In this environment steps 1 and 3 print a skipped message because the components are not installed. That is reported, not hidden. The final milestone verification had a warning-free `cargo check` and 44 passing tests.
+The final milestone verification passed formatting, check, clippy and **59 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -115,6 +123,11 @@ crates/storage
 crates/integrations
   src/ai.rs              provider/tool/credential contracts
   src/autostart.rs       managed XDG entry
+crates/updates
+  src/github.rs          GitHub release query, checksums, verified download
+  src/install.rs         layout detection, archive validation, atomic install/rollback
+  src/target.rs          target triple and asset names
+  tests/update_flow.rs   localhost release-server end-to-end tests
 crates/app
   src/main.rs            entry point
   src/app.rs             PccApp, caches, panel composition
@@ -124,6 +137,7 @@ crates/app
   src/dialogs.rs         modal orchestration
   src/toast.rs           operation toasts
   src/state.rs           runtime/UI state types
+  src/update.rs          update phases, worker channels, install/rollback/restart
   src/theme.rs           palette and egui style
   src/ui.rs              reusable painted widgets
   src/task_editor.rs     task modal
@@ -131,10 +145,14 @@ crates/app
   src/search.rs          global search
   src/confirm.rs         destructive confirmation
   src/backup.rs          backup naming/discovery
-  src/views/             module views
+  src/views/             module views (including views/settings/updates.rs)
+packaging/linux/         install.sh and uninstall.sh
+assets/                  desktop icon
+scripts/package-linux.sh release packaging
+.github/workflows/       CI and tag-driven release
 ```
 
-Do not move responsibilities across crates casually. In particular, UI code must not gain SQL access, and domain types must not depend on egui.
+Do not move responsibilities across crates casually. In particular, UI code must not gain SQL access, and domain types must not depend on egui. The updater has a separate UI-independent crate so archive and installation safety can be tested without launching the desktop shell.
 
 ## 6. eframe/egui 0.38 API notes
 
@@ -256,15 +274,13 @@ The eframe window/egui state is intentionally separate from config TOML. Do not 
 
 ## 15. Formatting and static analysis
 
-When available:
-
 ```bash
 ./scripts/local-cargo fmt
 ./scripts/local-cargo fmt --check
 ./scripts/local-cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Current environment limitation: no `rustfmt`/`clippy`. The code is warning-free under `cargo check` but may still have style items that a future `cargo fmt` will adjust. Record missing tools in handoff; do not silently skip them.
+The local wrapper finds the components installed by `scripts/install-dev-tools.sh`. The tree is formatted and warning-free under clippy. Do not suppress a warning without a written justification; do not report lint as passed if the component is missing.
 
 ## 16. Isolated launch smoke test
 
@@ -286,6 +302,9 @@ What to verify after a UI change:
 - backup creation still reaches "success" and a second backup is not overwritten;
 - no overlay blocks the window unexpectedly;
 - window geometry and first-run maximize behave as expected;
+- installed-package launch through the stable launcher;
+- Settings → Updates check against the actual repository (currently reports no releases);
+- after a local package install in a disposable home, uninstall the package and confirm user data survived;
 - close the app cleanly and check config save without logging errors.
 
 Do not commit test data from `target/`.
@@ -301,16 +320,25 @@ Defined central versions in workspace `Cargo.toml`:
 - toml 1.2.3+spec-1.1.0;
 - uuid 1.29.3 (v4, serde);
 - directories 6.0.0;
-- thiserror 2.0.21.
+- thiserror 2.0.21;
+- ureq 2.12.1 with rustls TLS for the explicit GitHub release update path;
+- semver 1.0.28 for release version ordering;
+- serde_json 1.0.x for GitHub release metadata;
+- sha2 0.11.3 and hex 0.4.3 for SHA-256 verification;
+- tar 0.4.47 and flate2 1.1.11 for safe package extraction;
+- uuid 1.29.3 already provides staging-directory names.
 
 Not present in this milestone:
 
-- Tokio (only justified when async networking/background I/O actually requires it);
+- Tokio (still not needed; updater network work runs on explicit worker threads);
+- AI SDKs or background network clients (the AI layer is contracts only);
 - keyring/secret-service (Phase 6);
-- HTTP clients or AI SDKs;
 - Git libraries or GitHub clients;
 - image/attachment handling libraries;
 - egui_extras or charting crates.
+
+`ureq` is restricted to the updater path. It does not imply an AI provider,
+telemetry or a background service.
 
 Rules:
 
@@ -330,3 +358,60 @@ Rules:
 - Do not mark a planned feature as implemented because its page renders.
 - Do not forget the backup `partial` cleanup/publish checks.
 - Do not write API keys into config or test logs.
+- Do not install into the real home directory during development; isolate `HOME`, `XDG_DATA_HOME`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` under `target/`.
+- Do not bypass `InstallLayout` detection, checksum verification or the install confirmation.
+- Do not print or invent a release URL when no release exists; the source is the actual Cargo repository.
+- Do not finish an update by destroying the old version; retain `previous`.
+
+## 19. Packaging and update workflow
+
+The distribution reference path is a versioned user-level tarball:
+
+```bash
+./scripts/package-linux.sh
+(cd dist && sha256sum -c SHA256SUMS)
+tar -xzf dist/pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.1.0/install.sh
+```
+
+The installer creates the versioned application tree, `current`/`previous` links,
+stable launcher, managed desktop entry and icon. It does not modify user data.
+The uninstaller removes that managed desktop integration (including any managed
+autostart entry) and leaves configuration, database, backups and attachments.
+
+For development testing, always point the installer at disposable paths:
+
+```bash
+HOME="$PWD/target/install-test/home" \
+XDG_DATA_HOME="$PWD/target/install-test/data" \
+XDG_CONFIG_HOME="$PWD/target/install-test/config" \
+PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
+PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
+./dist/pcc-0.1.0/install.sh
+```
+
+The in-app flow is `Settings → Updates`:
+
+1. explicit release check;
+2. release notes and asset review;
+3. explicit download with required `SHA256SUMS` verification;
+4. explicit confirmation before installation;
+5. staged extraction and atomic version switch;
+6. retained previous version and after-exit restart.
+
+The release source is derived from `env!("CARGO_PKG_REPOSITORY")`, which is the
+actual GitHub remote. The repository currently has no published releases.
+Maintainers publish by bumping the package version, committing, and pushing a
+matching `vX.Y.Z` tag. Coding agents must not push tags, releases or branches.
+A future additional channel (AppImage, RPM or Flatpak) must not weaken this
+user-level reference path or bypass checksum/confirmation safeguards.
+
+The lower-level end-to-end update tests use a localhost release server and cover
+release discovery, download, checksum mismatch, extraction, install, previous
+retention and rollback. The app has a restart-helper test; a live GitHub release
+update could not be exercised because the repository has no release.
+
+After `./scripts/package-linux.sh`, run `./scripts/smoke-linux-package.sh`. It installs
+the extracted package into disposable paths, validates the launcher/desktop
+integration, removes managed integration and confirms that user data survives
+uninstall. CI and the release workflow run the same smoke test.

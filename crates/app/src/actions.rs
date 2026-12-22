@@ -323,11 +323,14 @@ impl PccApp {
                 .startup_service
                 .as_ref()
                 .map_err(|error| PccError::integration(error.clone()))?;
-            let executable = std::env::current_exe().map_err(|error| {
-                PccError::integration(format!(
-                    "Could not resolve the application executable: {error}"
-                ))
-            })?;
+            let executable = self
+                .install_layout
+                .as_ref()
+                .map(|layout| layout.current_executable())
+                .or_else(|| std::env::current_exe().ok())
+                .ok_or_else(|| {
+                    PccError::integration("Could not resolve the application executable.")
+                })?;
             if enabled {
                 service.enable(&executable)
             } else {

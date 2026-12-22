@@ -14,9 +14,29 @@ Default Linux paths:
 ~/.local/share/personal-command-center/backups/
 ~/.local/share/personal-command-center/attachments/
 ~/.local/share/personal-command-center/window-state.ron
+~/.local/share/personal-command-center/updates/
 ```
 
-`PCC_CONFIG_DIR` and `PCC_DATA_DIR` override the two roots and must be absolute. The backup and attachment directories and the eframe state file are derived from those roots.
+`PCC_CONFIG_DIR` and `PCC_DATA_DIR` override the two roots and must be absolute. The backup, attachment, update-download and eframe state paths are derived from those roots.
+
+### Installation and update files
+
+The user-level application installation is separate from user data:
+
+```text
+~/.local/opt/pcc/versions/<version>/bin/personal-command-center
+~/.local/opt/pcc/current  -> versions/<version>
+~/.local/opt/pcc/previous -> versions/<older-version>
+~/.local/bin/personal-command-center -> ~/.local/opt/pcc/current/bin/personal-command-center
+~/.local/share/applications/personal-command-center.desktop
+~/.local/share/icons/hicolor/scalable/apps/personal-command-center.svg
+```
+
+`PCC_INSTALL_ROOT` and `PCC_BIN_DIR` can override the install and launcher paths for development or custom user layouts. `install.sh` writes managed markers into the desktop entry and icon and refuses to replace unmanaged files.
+
+The updater download cache (`.../updates/`) is application-owned cache data. Installation, update, rollback and uninstall never modify the SQLite database, configuration, backups or attachments. Version directories are immutable once installed; the `current` symlink selects the running version. The previous version directory and `previous` symlink are retained for recovery.
+
+Release packages contain a `VERSION` file and `bin/personal-command-center`; their archive name is `pcc-<version>-<target-triple>.tar.gz`. A `SHA256SUMS` asset lists the archive digest. `VERSION` must match the release version before the updater accepts the package.
 
 The attachment directory is reserved for future recipes/photos/manuals. Binary assets are not stored in ordinary SQLite records.
 

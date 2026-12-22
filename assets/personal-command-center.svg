@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Personal Command Center">
+  <!-- X-PCC-Managed=true -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#0B1219"/>
+  <circle cx="128" cy="128" r="66" fill="none" stroke="#2DD4BF" stroke-width="14"/>
+  <path d="M128 76 180 128 128 180 76 128Z" fill="#E8F5F2"/>
+  <circle cx="128" cy="128" r="20" fill="#0B1219"/>
+  <circle cx="176" cy="72" r="9" fill="#7DD3FC"/>
+</svg>

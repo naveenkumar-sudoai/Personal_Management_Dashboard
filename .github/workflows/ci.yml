@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libwayland-dev libx11-dev libxcursor-dev libxi-dev libxkbcommon-dev \
+            libxrandr-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+      - name: Verify formatting, lints, checks and tests
+        run: ./scripts/verify.sh
+      - name: Build package and smoke-test install/uninstall
+        run: |
+          ./scripts/package-linux.sh
+          ./scripts/smoke-linux-package.sh

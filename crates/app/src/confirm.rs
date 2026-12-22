@@ -6,11 +6,15 @@ use pcc_tasks::TaskId;
 use crate::theme::Palette;
 use crate::ui;
 
-/// Destructive operations that require confirmation.
+/// Operations that require explicit confirmation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ConfirmAction {
     /// Permanently delete a task.
     DeleteTask(TaskId),
+    /// Install an already downloaded and verified application update.
+    InstallUpdate,
+    /// Switch back to the retained previous application version.
+    RollbackUpdate,
 }
 
 /// State for the confirmation modal.
@@ -20,6 +24,7 @@ pub(crate) struct ConfirmDialog {
     pub(crate) confirm_label: String,
     pub(crate) action: ConfirmAction,
     pub(crate) error: Option<String>,
+    pub(crate) destructive: bool,
 }
 
 impl ConfirmDialog {
@@ -36,6 +41,41 @@ impl ConfirmDialog {
             confirm_label: "Delete task".to_owned(),
             action: ConfirmAction::DeleteTask(task.id),
             error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a confirmation for restoring the retained previous version.
+    pub(crate) fn rollback_update(current: &semver::Version, previous: &semver::Version) -> Self {
+        Self {
+            title: "Restore previous version?".to_owned(),
+            message: format!(
+                "PCC {current} will switch back to {previous}. The current version will be \
+                 retained as the new recovery copy. PCC will restart, and your databases, \
+                 settings and attachments are not touched."
+            ),
+            confirm_label: format!("Restore {previous}"),
+            action: ConfirmAction::RollbackUpdate,
+            error: None,
+            destructive: false,
+        }
+    }
+
+    /// Build an install-update confirmation after the package has been
+    /// downloaded and its SHA-256 digest verified.
+    pub(crate) fn install_update(version: &semver::Version) -> Self {
+        Self {
+            title: format!("Install version {version}?"),
+            message: format!(
+                "Personal Command Center {version} has been downloaded and its SHA-256 \
+                 checksum verified. The currently installed version will be retained for \
+                 recovery. PCC will restart after installation. Your databases, settings \
+                 and attachments are not touched."
+            ),
+            confirm_label: "Install and restart".to_owned(),
+            action: ConfirmAction::InstallUpdate,
+            error: None,
+            destructive: false,
         }
     }
 }
@@ -65,7 +105,12 @@ pub(crate) fn show(ctx: &Context, state: &mut ConfirmDialog, palette: &Palette) 
             }
             ui.add_space(14.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui::danger_button(ui, palette, &state.confirm_label).clicked() {
+                let clicked = if state.destructive {
+                    ui::danger_button(ui, palette, &state.confirm_label).clicked()
+                } else {
+                    ui::primary_button(ui, palette, &state.confirm_label).clicked()
+                };
+                if clicked {
                     result = ConfirmResult::Confirm(state.action);
                 }
                 if ui::secondary_button(ui, "Cancel").clicked() {

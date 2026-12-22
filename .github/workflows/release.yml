@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libwayland-dev libx11-dev libxcursor-dev libxi-dev libxkbcommon-dev \
+            libxrandr-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+      - name: Verify
+        run: ./scripts/verify.sh
+      - name: Build user-level Linux package
+        run: ./scripts/package-linux.sh
+      - name: Check tag matches package version
+        run: |
+          version="$(target/release/personal-command-center --version | awk '{print $NF}')"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package version v${version}" >&2
+            exit 1
+          fi
+      - name: Smoke-test the package installer
+        run: ./scripts/smoke-linux-package.sh
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/pcc-*.tar.gz
+            dist/SHA256SUMS
+          generate_release_notes: true
+          fail_on_unmatched_files: true

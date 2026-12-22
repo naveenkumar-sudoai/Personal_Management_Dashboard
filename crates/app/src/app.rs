@@ -11,6 +11,7 @@ use pcc_core::{
 use pcc_integrations::{AutostartService, AutostartStatus};
 use pcc_storage::IntegrityReport;
 use pcc_tasks::{TaskFilter, TaskStatusFilter};
+use pcc_updates::InstallLayout;
 
 use crate::backup;
 use crate::confirm::ConfirmDialog;
@@ -23,6 +24,7 @@ use crate::state::{
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
 use crate::ui;
+use crate::update::{UpdateJob, UpdatePhase, UpdateState};
 
 /// Startup data handed from `main` to the eframe application.
 pub(crate) struct Boot {
@@ -69,6 +71,9 @@ pub(crate) struct PccApp {
     pub(crate) integrity_job: Option<IntegrityJob>,
     pub(crate) last_backup: Option<BackupFileInfo>,
     pub(crate) last_integrity: Option<std::result::Result<IntegrityReport, String>>,
+    pub(crate) install_layout: Option<InstallLayout>,
+    pub(crate) update_state: UpdateState,
+    pub(crate) update_job: Option<UpdateJob>,
     force_initial_maximize: bool,
 }
 
@@ -84,6 +89,7 @@ impl PccApp {
         } = boot;
 
         let workspace = Workspace::open(&paths).map_err(error_text);
+        let install_layout = InstallLayout::detect_current(&crate::update::current_version());
         let startup_service = AutostartService::system().map_err(error_text);
         let startup_status = match &startup_service {
             Ok(service) => service.status().map_err(error_text),
@@ -129,8 +135,30 @@ impl PccApp {
             integrity_job: None,
             last_backup,
             last_integrity: None,
+            install_layout,
+            update_state: UpdateState::default(),
+            update_job: None,
             force_initial_maximize,
         };
+
+        // A release update changes versions/<version>, but the opt-in autostart
+        // entry must keep using the stable launcher. Repair an existing managed
+        // entry created by an older version; never create or touch unmanaged files.
+        let autostart_refresh = match (
+            &app.startup_service,
+            &app.startup_status,
+            &app.install_layout,
+        ) {
+            (Ok(service), Ok(AutostartStatus::Enabled), Some(layout)) => {
+                service.refresh_managed_executable(&layout.current_executable())
+            }
+            _ => Ok(false),
+        };
+        if let Err(error) = autostart_refresh {
+            app.startup_error = Some(format!(
+                "The managed autostart entry could not be moved to the stable launcher: {error}"
+            ));
+        }
 
         app.apply_theme_if_needed(&cc.egui_ctx);
         app.ensure_data();
@@ -493,6 +521,18 @@ impl eframe::App for PccApp {
         self.ensure_current_date();
         self.tick_toast(&ctx);
         self.poll_background_jobs(&ctx);
+        self.poll_update_job(&ctx);
+        if matches!(
+            self.update_state.phase,
+            UpdatePhase::Installing | UpdatePhase::RollingBack
+        ) && ctx.input(|input| input.viewport().close_requested())
+        {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.toast(
+                ToastKind::Info,
+                "A version switch is in progress. PCC will close when it is safe.",
+            );
+        }
         self.handle_shortcuts(&ctx);
 
         if let Err(error) = &self.workspace {

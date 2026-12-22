@@ -8,13 +8,17 @@ Personal_Management_Dashboard/
 ├── Cargo.lock                  pinned application dependency graph
 ├── AGENTS.md                   coding-agent rules
 ├── README.md
+├── assets/                     application icon for desktop packaging
+├── packaging/linux/             user-level install/uninstall scripts
 ├── docs/
-├── scripts/
+├── scripts/                     local Cargo, tooling, verification and package scripts
+├── .github/workflows/           CI and tagged-release workflows
 └── crates/
     ├── core/                   pcc-core
     ├── tasks/                  pcc-tasks
     ├── storage/                pcc-storage
     ├── integrations/           pcc-integrations
+    ├── updates/                pcc-updates
     └── app/                    pcc-app (binary personal-command-center)
 ```
 
@@ -25,7 +29,8 @@ pcc-app
  ├── pcc-core
  ├── pcc-tasks
  ├── pcc-storage
- └── pcc-integrations
+ ├── pcc-integrations
+ └── pcc-updates
 
 pcc-storage
  ├── pcc-tasks
@@ -36,6 +41,9 @@ pcc-tasks
 
 pcc-integrations
  └── pcc-core
+
+pcc-updates
+ └── (external crates only)
 ```
 
 The crate boundaries are intentionally conservative:
@@ -43,8 +51,9 @@ The crate boundaries are intentionally conservative:
 - `pcc-core` has no egui, windowing or SQLite dependency.
 - `pcc-tasks` has no egui or SQLite dependency; it owns task business rules and a repository trait.
 - `pcc-storage` owns every SQL statement and migration.
-- `pcc-integrations` owns OS startup and future external integrations.
-- `pcc-app` composes them and owns all desktop UI and background orchestration.
+- `pcc-integrations` owns OS startup, AI contracts and future external integrations.
+- `pcc-updates` owns GitHub release discovery, verified download, package/archive validation, installed-layout detection and atomic version replacement. It has no egui or workspace-crate dependency.
+- `pcc-app` composes them and owns desktop UI, update-facing state and background orchestration.
 
 Do not add a new crate for a trivial feature. Add one only when the boundary is meaningful (for example a large new module with its own domain and reusable storage contract).
 
@@ -147,7 +156,7 @@ AI contracts:
 - `AiProvider` trait for future implementations. It is explicit-request oriented.
 - `AiCredentialStore` abstraction for future OS credential-manager use.
 - `AiToolDescriptor` / `AiTool`: application-level tool contract with read-only / requires-confirmation / destructive access classification.
-- No provider implementation or HTTP client.
+- No provider implementation or HTTP client in this crate; the explicit GitHub release updater uses its own HTTP dependency in `pcc-updates`.
 - `network_providers_enabled()` is false and `provider_not_implemented()` returns a clear error rather than faking a connection.
 
 Autostart:
@@ -156,7 +165,20 @@ Autostart:
 - Checks a managed marker before overwriting or removing.
 - Refuses to overwrite a file it does not own.
 - Default configuration is disabled.
-- Hyprland support is a copyable snippet only.
+- An installed build points the entry at the stable `current` launcher; at startup an existing managed entry is refreshed if it still points at a versioned path.
+- Hyprland support is a copyable snippet only and also uses the stable path when installed.
+
+### pcc-updates
+
+Files:
+
+- `github.rs` — GitHub repository source, latest-release query, asset selection, SHA256SUMS parsing and verified download.
+- `install.rs` — versioned install-layout detection, archive extraction with path/link/size checks, permission normalization, atomic `current`/`previous` symlink replacement and rollback.
+- `target.rs` — release target-triple and asset-name contract.
+- `error.rs` — updater error categories used by the UI and tests.
+- `lib.rs` — UI-independent public API.
+
+The crate rejects source builds, refuses missing checksum assets, validates archive content and never touches the database, configuration or attachments. Its integration tests run against a localhost release server.
 
 ### pcc-app
 
@@ -170,6 +192,7 @@ Files:
 - `shortcuts.rs` — global keyboard shortcuts.
 - `toast.rs` — transient operation messages.
 - `state.rs` — workspace, UI caches, planning state, background job channels.
+- `update.rs` — update phases, worker channels, install/rollback orchestration and after-exit restart helper.
 - `theme.rs` — semantic palette, egui style and generated icon.
 - `ui.rs` — reusable themed widgets and painter helpers.
 - `task_editor.rs` — task creation/editing modal.
@@ -181,6 +204,7 @@ Files:
 - `views/` — module UI:
   - `home.rs`, `planning/`, `settings/`, `assistant.rs`, `planned.rs`, `shell.rs`, `ai_panel.rs`.
 - `views/settings/system.rs` — AI, startup and data settings.
+- `views/settings/updates.rs` — explicit update check, download/install/rollback UI and release notes.
 
 `PccApp` owns:
 
@@ -190,7 +214,8 @@ Files:
 - dialog/modal state;
 - toast and background jobs;
 - startup service/status;
-- last backup and last integrity result.
+- last backup and last integrity result;
+- optional installed-layout detection, update state and the update worker channel.
 
 UI dispatch is a single match on the current module id. Adding a module requires a registry entry, a dispatch branch, a view and a module README.
 
@@ -261,7 +286,8 @@ No Tokio dependency is needed for the current workload.
 - Backup workers use `Database::backup_to`, which for file DBs opens a separate read connection.
 - Integrity checks for file DBs also use a separate read connection.
 - Automatic backups run during startup only when `auto_backup` is on and the last backup is older than the configured interval.
-- There are no background AI or network jobs.
+- There are no background AI network jobs and no automatic update checks.
+- Update workers are user-triggered: one check, download or install/rollback at a time, using the same thread + mpsc + repaint pattern. The install worker never opens the database.
 
 ### Error strategy
 
@@ -277,6 +303,27 @@ Mapping rules:
 - configuration load/save errors are persistent and never silently discarded;
 - startup workspace errors use the recovery page;
 - no secrets are included in errors/logs.
+
+### Distribution and update flow
+
+```text
+Settings → Updates
+  → explicit Check for updates
+  → pcc-updates GitHub release query (worker thread)
+  → release notes/asset metadata in the Updates card
+  → explicit Download update
+  → HTTPS download + SHA256SUMS verification into the app data cache
+  → explicit Install update + confirmation
+  → staging extraction and validation (versions/.staging-*)
+  → atomic current/previous symlink switch
+  → after-exit restart helper waits for old PID, execs stable launcher
+```
+
+- The install layout is `~/.local/opt/pcc` by default, with version directories and `current`/`previous` symlinks.
+- `InstallLayout` accepts only the matching versioned layout; `cargo run` and target builds cannot self-update.
+- Desktop integration (managed menu entry/icon/stable launcher) is created by `packaging/linux/install.sh`. The update path never touches XDG user data.
+- `scripts/package-linux.sh` creates `pcc-<version>-<target>.tar.gz` and `SHA256SUMS`.
+- The release workflow only runs when a maintainer pushes a matching `v*` tag. The actual repository had no release at this checkpoint.
 
 ## 4. Configuration and persistence
 
@@ -308,7 +355,7 @@ Eframe state is separate from TOML:
 
 ## 5. AI boundary
 
-The current build is intentionally "contracts + shell". Nothing in `pcc-integrations` makes a network call.
+The current build is intentionally "contracts + shell". Nothing in `pcc-integrations` makes an AI network call, and no AI request is sent automatically. User-initiated update traffic belongs to `pcc-updates`, not to the AI layer.
 
 Future provider flow must be:
 
@@ -375,5 +422,8 @@ Future sync should use repository/sync adapters with stable UUIDs and UTC event 
 - **No automated restore yet:** the biggest reliability gap; see status and next task.
 - **No UI framework-level persistence for dashboard:** dashboard config is app-owned TOML, not egui memory, so it is inspectable and portable.
 - **Fixed shortcuts:** exposed clearly in Settings/docs, customization deferred.
+- **User-level tarball:** chosen over AppImage/system packages for the V1 update path; it relies on system graphics/windowing/font libraries. An AppImage/RPM/Flatpak can be added later. See ADR 0010.
+- **Checksums rather than signatures:** the updater requires SHA256SUMS, which verifies integrity against the same release but is not an independent signature. Signed releases are a future improvement.
+- **No publish from agents:** the release workflow and API source are ready, but no release or tag is pushed by development sessions. The actual repository had no releases at this checkpoint.
 
-This file must be revised whenever these boundaries or thread/backup decisions change.
+This file must be revised whenever these boundaries, thread/backup decisions, the installation layout or the update source change.

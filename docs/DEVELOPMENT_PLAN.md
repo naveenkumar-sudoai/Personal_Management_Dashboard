@@ -13,6 +13,7 @@ This is a living roadmap. Requirements come from the project brief; details are 
 - Feature work ends with tests, documentation updates and a build/run check.
 - Git integration is read-only until explicitly expanded.
 - Do not implement cloud or mobile synchronization in V1 unless separately approved.
+- Updates are explicit, checksum-verified and confirmed; never install silently.
 
 ## Phase 0 — environment inspection (complete)
 
@@ -21,7 +22,7 @@ This is a living roadmap. Requirements come from the project brief; details are 
 - Do not install system packages automatically; report missing ones.
 - Preserve existing files.
 
-Status: done. Rust 1.100.1, all graphical/native prerequisites present. `rustfmt`/`clippy` missing and reported.
+Status: done. Rust 1.100.1 and all graphical/native prerequisites are present. `rustfmt`/`clippy` were initially missing; the follow-up pass installed matching components project-locally (no system modification) and the full formatting/lint gates pass.
 
 ## Phase 1 — foundation (mostly complete)
 
@@ -43,12 +44,15 @@ Required:
 - [ ] Automated restore with confirmation and safe rollback/restart semantics.
 - [x] Documentation set.
 - [x] First functional feature module: task management.
+- [x] Versioned user-level Linux packaging, launcher/menu/icon integration and in-app updates (follow-up V1 work).
 
 Residual work before declaring Phase 1 fully complete:
 
 1. Safe restore of a selected backup.
 2. Configurable keyboard shortcuts (acceptable to defer if documented).
-3. Final formatting/lint run on a machine with `rustfmt` and `clippy`.
+3. Publish the first tagged GitHub release when the maintainer chooses; no release has been pushed.
+
+Formatting/lint are complete. Distribution/update code is implemented; its live GitHub-release path remains unexercised until a release exists.
 
 ## Phase 2 — Planning and Journal
 
@@ -182,6 +186,15 @@ Residual work before declaring Phase 1 fully complete:
 - Meaningful empty states, not sample fake data.
 - Responsive layout.
 
+### Distribution and updates
+
+- Versioned user-level package, install/uninstall integration and data preservation are in place.
+- Update checks/downloads are explicit; packages require `SHA256SUMS`; installation requires confirmation.
+- The `current`/`previous` layout supports recoverable rollback; source builds cannot self-replace.
+- The actual GitHub repository is the release source. No fake URLs and no silent upgrades.
+- An AppImage, RPM/Flatpak channel or signed releases can be added later without weakening this path.
+- Publishing a release requires a maintainer to bump the version and push a matching tag; agents do not push tags/releases.
+
 ### Documentation
 
 - Update module READMEs, `DATA_MODEL.md`, `IMPLEMENTATION_STATUS.md`, `AI_CONTEXT.md` and ADRs every milestone.
@@ -197,7 +210,8 @@ Residual work before declaring Phase 1 fully complete:
 6. Tests added for business rules and storage.
 7. Documentation and status updated.
 8. `check`, tests, and launch smoke test completed.
-9. Formatting/lint tools run if available; gaps reported.
+9. Formatting/lint tools run; gaps reported.
+10. For distribution changes, install/uninstall and update safety are exercised in a disposable home.
 
 ## Immediate next tasks
 

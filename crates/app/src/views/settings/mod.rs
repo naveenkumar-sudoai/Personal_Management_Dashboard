@@ -2,6 +2,7 @@
 //! written via the debounced, atomic TOML store.
 
 mod system;
+mod updates;
 
 use eframe::egui::{self, Align, Checkbox, Layout, RichText, ScrollArea, Ui};
 use pcc_core::{Accent, Density, ModuleStatus, ThemeMode, WidgetSize, dashboard_widget, module};
@@ -45,6 +46,7 @@ impl PccApp {
                         self.settings_ai(ui, &palette);
                         self.settings_startup(ui, &palette);
                         self.settings_data(ui, &palette);
+                        self.settings_updates(ui, &palette);
                         settings_shortcuts(ui, &palette);
                         settings_about(ui, &palette);
                     });
@@ -465,7 +467,8 @@ fn settings_about(ui: &mut Ui, palette: &Palette) {
             ui.label(
                 RichText::new(
                     "No account, cloud backend or telemetry is required. Optional AI networking \
-                     and GitHub integration will be added later behind explicit user actions.",
+                     and user-repository Git/GitHub integration will be added later behind \
+                     explicit user actions. The explicit update feed uses GitHub Releases.",
                 )
                 .size(11.5)
                 .color(palette.muted),

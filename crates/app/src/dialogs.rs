@@ -60,9 +60,18 @@ impl PccApp {
             match result {
                 ConfirmResult::None => {}
                 ConfirmResult::Cancel => self.confirm = None,
-                ConfirmResult::Confirm(action) => match action {
-                    confirm::ConfirmAction::DeleteTask(task_id) => self.delete_task(task_id),
-                },
+                ConfirmResult::Confirm(action) => {
+                    self.confirm = None;
+                    match action {
+                        confirm::ConfirmAction::DeleteTask(task_id) => self.delete_task(task_id),
+                        confirm::ConfirmAction::InstallUpdate => {
+                            self.start_update_install(ctx);
+                        }
+                        confirm::ConfirmAction::RollbackUpdate => {
+                            self.start_update_rollback(ctx);
+                        }
+                    }
+                }
             }
         }
 

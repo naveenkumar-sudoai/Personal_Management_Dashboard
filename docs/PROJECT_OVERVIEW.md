@@ -40,11 +40,20 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | Journal | Markdown daily entries, prompts, search, project/activity links and export | Planned |
 | Inventory | Personal tools/equipment and electronics components | Planned |
 | AI Assistant | Optional assistant using explicit application services | Shell + contracts only |
-| Settings | Appearance, navigation, dashboard, startup, data, AI, shortcuts and about | Implemented |
+| Settings | Appearance, navigation, dashboard, startup, data, AI, updates, shortcuts and about | Implemented; backup restore and shortcut editing remain gaps |
 
 ## Current milestone scope
 
 Phase 0 is complete, and the Phase 1 foundation is implemented except for the documented restore and shortcut-customisation gaps. The application launches, persists configuration and window geometry, opens a real SQLite database with migrations, and provides a complete task-management path. Backups and integrity checks work. The AI panel and optional XDG startup integration have real UI and safety behaviour but no network/provider implementation. Native planned-module pages do not store fake data.
+
+V1 also has a user-level Linux package and desktop integration: a versioned
+`~/.local/opt/pcc` installation, stable launcher, application menu entry, icon
+and preserving uninstall. Settings → Updates performs an explicit GitHub release
+check, shows release notes, downloads and SHA-256 verifies the package, asks for
+confirmation, atomically installs while retaining the previous version, can
+restore the previous version and restarts PCC. Source/development builds cannot
+self-replace. The actual GitHub repository currently has no published releases,
+so the update card reports that honestly rather than inventing an update feed.
 
 The main remaining foundation gap is **automated backup restore**. The next phase after that is goals and milestones, then the journal.
 
@@ -82,6 +91,7 @@ That separation is the preparation for future mobile apps and multiple-device sy
 - Structured personal records are in a local SQLite database under its own XDG data directory.
 - Attachments will live in a managed directory rather than as binary blobs in ordinary records.
 - Backups are verified SQLite databases in the application's backup directory.
+- Downloaded update archives are cache data under the application's own data directory; installation, update and uninstall never touch the database, configuration or attachments.
 - The application manages its own autostart entry only when explicitly enabled.
 - No unrelated configuration files, repositories, vaults or startup entries should be modified.
 
@@ -96,6 +106,7 @@ That separation is the preparation for future mobile apps and multiple-device sy
 - [DEVELOPMENT_GUIDE](DEVELOPMENT_GUIDE.md) — workflows and conventions.
 - [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) — phased roadmap.
 - [IMPLEMENTATION_STATUS](IMPLEMENTATION_STATUS.md) — exact current status.
+- [INSTALLATION](INSTALLATION.md) — package format, install/launch/update/rollback/uninstall.
 - [decisions/](decisions/) — ADRs for significant choices.
 - [modules/](modules/) — per-module documentation.
 

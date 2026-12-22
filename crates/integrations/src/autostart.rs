@@ -150,6 +150,31 @@ impl AutostartService {
         Ok(())
     }
 
+    /// Update an already-enabled managed entry to a new executable path.
+    ///
+    /// This is used when an installed, versioned application has a stable
+    /// launcher: an autostart entry created by an older version must not keep
+    /// pointing at `versions/<old-version>/...`. Absent and unmanaged entries
+    /// are never created or modified. Returns whether the file was rewritten.
+    pub fn refresh_managed_executable(&self, executable: &Path) -> Result<bool> {
+        if !executable.is_absolute() {
+            return Err(PccError::validation(
+                "The launch-at-login command must use an absolute executable path.",
+            ));
+        }
+        if self.status()? != AutostartStatus::Enabled {
+            return Ok(false);
+        }
+        let existing = fs::read_to_string(self.entry_path()).map_err(|error| {
+            PccError::io("read autostart entry", self.entry_path().display(), error)
+        })?;
+        if existing == desktop_entry(executable) {
+            return Ok(false);
+        }
+        self.enable(executable)?;
+        Ok(true)
+    }
+
     /// Remove the application-owned entry. Unmanaged files are left untouched.
     pub fn disable(&self) -> Result<()> {
         let path = self.entry_path();
@@ -287,6 +312,41 @@ mod tests {
     }
 
     #[test]
+    fn refresh_moves_a_managed_entry_to_the_stable_launcher_once() {
+        let root = temp_directory("autostart-refresh");
+        let service = AutostartService::with_directory(&root);
+        let old = Path::new("/home/user/.local/opt/pcc/versions/0.1.0/bin/personal-command-center");
+        let stable = Path::new("/home/user/.local/opt/pcc/current/bin/personal-command-center");
+
+        // Absent entries must not be created by a refresh.
+        assert!(
+            !service
+                .refresh_managed_executable(stable)
+                .expect("refresh absent")
+        );
+
+        service.enable(old).expect("enable old path");
+        let contents = fs::read_to_string(service.entry_path()).expect("read entry");
+        assert!(contents.contains("versions/0.1.0"));
+        assert!(
+            service
+                .refresh_managed_executable(stable)
+                .expect("refresh entry")
+        );
+        let contents = fs::read_to_string(service.entry_path()).expect("read refreshed entry");
+        assert!(contents.contains("current/bin/personal-command-center"));
+        assert!(!contents.contains("versions/0.1.0"));
+        assert!(
+            !service
+                .refresh_managed_executable(stable)
+                .expect("refresh again")
+        );
+        assert_eq!(service.status().expect("status"), AutostartStatus::Enabled);
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn an_unmanaged_entry_is_never_overwritten_or_deleted() {
         let root = temp_directory("autostart-protect");
         let service = AutostartService::with_directory(&root);
@@ -316,6 +376,15 @@ mod tests {
         assert!(
             disable_error.to_string().contains("not managed"),
             "{disable_error}"
+        );
+        assert_eq!(
+            fs::read_to_string(service.entry_path()).expect("read foreign entry"),
+            original
+        );
+        assert!(
+            !service
+                .refresh_managed_executable(Path::new("/opt/pcc"))
+                .expect("refresh must not modify foreign entry")
         );
         assert_eq!(
             fs::read_to_string(service.entry_path()).expect("read foreign entry"),

@@ -15,6 +15,7 @@ mod task_editor;
 mod theme;
 mod toast;
 mod ui;
+mod update;
 mod views;
 
 use pcc_core::{AppConfig, AppPaths, ConfigStore};

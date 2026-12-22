@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+repository.workspace = true
 
 [[bin]]
 name = "personal-command-center"
@@ -18,6 +19,8 @@ pcc-core.workspace = true
 pcc-integrations.workspace = true
 pcc-storage.workspace = true
 pcc-tasks.workspace = true
+pcc-updates.workspace = true
+semver.workspace = true
 
 [dev-dependencies]
 uuid.workspace = true

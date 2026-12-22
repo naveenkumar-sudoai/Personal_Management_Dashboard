@@ -1,0 +1,21 @@
+[package]
+name = "pcc-updates"
+description = "GitHub release discovery, verified downloads and safe user-level installation for Personal Command Center"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+flate2.workspace = true
+hex.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+uuid.workspace = true

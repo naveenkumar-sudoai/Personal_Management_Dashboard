@@ -13,5 +13,6 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 | [0007](0007-dependencies.md) | Dependency choices and deliberately avoided libraries |
 | [0008](0008-startup-integration.md) | Opt-in, application-owned autostart integration |
 | [0009](0009-persistence-boundaries.md) | TOML for app preferences, eframe RON for window/egui state |
+| [0010](0010-distribution-and-in-app-updates.md) | User-level tarball installation, explicit first-party GitHub update source and retained-version rollback |
 
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.

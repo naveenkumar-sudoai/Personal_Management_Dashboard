@@ -21,14 +21,21 @@ Selected versions (see `Cargo.toml` and `Cargo.lock`):
 | uuid | 1.29.3 | UUIDv4 stable identifiers |
 | directories | 6.0.0 | XDG config/data paths |
 | thiserror | 2.0.21 | Shared error enum definitions |
+| ureq | 2.12.1 | Explicit GitHub release updates; TLS via rustls, gzip disabled |
+| serde_json | 1.0.157 | GitHub release metadata |
+| semver | 1.0.28 | Release version parsing and ordering |
+| sha2 | 0.11.3 | SHA-256 verification of update archives |
+| hex | 0.4.3 | Checksum formatting/parsing helpers |
+| tar | 0.4.47 | Update package extraction |
+| flate2 | 1.1.11 | Gzip decoding for update packages |
 
 Cargo resolves to highest Rust 1.95-compatible versions and commits the graph in `Cargo.lock`.
 
 Deliberate omissions in this milestone:
 
-- Tokio — no async/network operations yet.
+- Tokio — update network work is explicit and runs on dedicated worker threads; no async runtime is needed yet.
+- AI SDKs or background network clients — the AI layer remains contracts + shell only. The HTTP client is isolated to `pcc-updates` for explicit user-triggered release checks/downloads.
 - keyring / secret-service clients — credential UI/provider implementations are Phase 6.
-- HTTP clients and AI SDKs — no network call is permitted in Phase 1.
 - Git/GitHub libraries — Projects is not started.
 - image/chart/PDF libs — no attachment or dashboard-chart feature yet.
 - No WebView/JS frontend.
@@ -44,5 +51,6 @@ Deliberate omissions in this milestone:
 
 - A smaller, focused dependency set and a fully native build.
 - The workspace pins versions and treats eframe upgrade as a deliberate change.
-- No AI/Git/network capability exists yet; future crates will need a new ADR.
-- Missing Rust components (`rustfmt`, `clippy`) remain an environment limitation, not a project dependency.
+- No AI/Git network capability exists yet; future crates will need a new ADR.
+- Update networking is isolated in `pcc-updates`; update packages require `SHA256SUMS` and a user-approved installed layout. See ADR 0010.
+- `rustfmt` and `clippy` are development tooling, installed project-locally when needed, not runtime dependencies.

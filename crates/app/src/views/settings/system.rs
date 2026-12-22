@@ -21,7 +21,7 @@ impl PccApp {
             palette,
             "✦",
             "AI Assistant",
-            "Optional and provider-independent. Networking is not implemented in this milestone; no request is made and no API key is stored.",
+            "Optional and provider-independent. AI networking is not implemented in this milestone; no AI request is made and no API key is stored.",
             |ui| {
                 ui.label(
                     RichText::new(
@@ -180,8 +180,11 @@ impl PccApp {
             .as_ref()
             .ok()
             .map(|service| service.entry_path());
-        let snippet = std::env::current_exe()
-            .ok()
+        let snippet = self
+            .install_layout
+            .as_ref()
+            .map(|layout| layout.current_executable())
+            .or_else(|| std::env::current_exe().ok())
             .map(|executable| AutostartService::hyprland_snippet(&executable));
         let mismatch = can_inspect && saved_preference != actual_enabled;
 

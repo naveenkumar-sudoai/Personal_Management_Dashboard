@@ -17,9 +17,9 @@ Favor working, tested features over broad but empty interfaces. Never describe a
    export CARGO_HOME="$PWD/.cargo-home"
    export CARGO_TARGET_DIR="$PWD/target"
    ```
-   `./scripts/local-cargo` does both. Do not change the installed toolchain automatically.
+   `./scripts/local-cargo` does both and finds project-local `rustfmt`/`clippy` when present. When the user has requested missing Rust components, `./scripts/install-dev-tools.sh` installs matching Fedora RPMs into `.tools/rust-components` (no `sudo`, no global toolchain change). Do not install toolchains or system packages.
 4. Do not enable the application's own autostart feature during development or testing with production configuration. Tests use a temp/injected autostart directory. Remember the setting is off by default.
-5. Do not push to GitHub. Do not implement cloud synchronization or make GitHub the database.
+5. Do not push to GitHub. Do not create or push release tags. Do not implement cloud synchronization or make GitHub the database. Release publication is a maintainer action.
 6. Git integration, when added, starts read-only. Never automatically commit, push, pull, reset or check out a user's repositories.
 7. Never send the user's data to an AI provider without an explicit user action. Never make background AI requests. Never put API keys in TOML, logs, source or error messages.
 8. Do not silently overwrite user data. Configuration writes are atomic; database writes use transactions; destructive UI actions require confirmation.
@@ -41,11 +41,10 @@ Favor working, tested features over broad but empty interfaces. Never describe a
 ./scripts/verify.sh
 ```
 
-`./scripts/verify.sh` runs `cargo fmt --check` and `cargo clippy` when those components are installed, reports them as skipped when missing, and always runs check + tests. **Do not install missing Rust components automatically.** Record the missing tooling in the handoff.
+`./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`. If the components are missing, run `./scripts/install-dev-tools.sh` or report the gap. Do not use `sudo` or modify a global toolchain.
 
-- Run `cargo fmt` when available.
-- Run `cargo clippy --workspace --all-targets -- -D warnings` when available.
-- Do not suppress warnings without a written justification. The project currently compiles warning-free with `cargo check --workspace --all-targets`.
+- Run `cargo fmt` and `cargo clippy --workspace --all-targets -- -D warnings` through the project-local wrapper.
+- Do not suppress warnings without a written justification. The project must remain warning-free under check and clippy.
 - Tests must not write outside the repository. Integration tests use Cargo's `CARGO_TARGET_TMPDIR` under `target/`; unit tests use `target/test-tmp/`. Use `Database::open_in_memory()` when a file is not required.
 
 To run the application against disposable data:
@@ -60,15 +59,29 @@ The helper `scripts/local-cargo` does not isolate runtime data by itself.
 
 ## Architecture rules
 
-- Keep dependency direction: `app → core, tasks, storage, integrations`; `storage → tasks → core`; `integrations → core`. Do not introduce cycles.
+- Keep dependency direction: `app → core, tasks, storage, integrations, updates`; `storage → tasks → core`; `integrations → core`. `pcc-updates` is UI-independent and currently has no workspace dependency. Do not introduce cycles.
 - Domain models and business rules belong in `pcc-tasks`. UI code must not issue SQL. AI tools must not issue SQL either.
 - SQL, pragmas, migrations and repositories belong in `pcc-storage`.
 - Shared errors, configuration, paths, settings and the module/widget registry belong in `pcc-core`.
 - AI contracts, credential contracts, autostart and future Git/GitHub adapters belong in `pcc-integrations`.
-- Desktop composition, dialogs, views, theme and background-job orchestration belong in `pcc-app`.
+- Release discovery, checksum verification, archive validation, installed-layout detection and atomic version replacement belong in `pcc-updates`.
+- Desktop composition, dialogs, views, theme and background-job orchestration belong in `pcc-app`; update UI state and worker/restart orchestration have their own app module.
 - Define a new Cargo crate only for a meaningful architectural boundary.
 - Avoid circular dependencies, giant source files and unnecessary abstractions. Split a file when it starts coordinating several concerns.
 - Keep desktop/window code out of domain crates so future mobile and sync adapters can reuse the domain and storage interfaces.
+
+## Packaging and update rules
+
+- Distribution is a request to package for the current user, not a system install. Use `./scripts/package-linux.sh`, and test installers only with disposable `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` under `target/`.
+- Uninstall removes only managed application integration; it must preserve user databases, settings, backups and attachments.
+- Never run an installer against the real user profile during development. Never modify desktop startup or menu files outside the application's own managed markers.
+- The install layout is `versions/<version>`, `current` and `previous`. User data (config, database, backups, attachments) is never under the install root.
+- The update source is derived from the Cargo package repository (currently the real GitHub remote). Do not hardcode an invented release URL or claim updates work when no release exists.
+- Update checks and downloads require explicit user actions. Installation requires a confirmation dialog after checksum verification. Never add silent/automatic installation.
+- Require the release's `SHA256SUMS` asset. Missing checksums, mismatches, unsafe archive paths, missing package assets or version mismatches must refuse the install.
+- Development/source builds must not self-replace. Do not bypass `InstallLayout` detection for convenience.
+- Preserve the previous version and never make an installation switch non-atomic. Rollback requires explicit confirmation.
+- Do not push tags, releases or branches. Do not disable checksum or confirmation checks in tests to make a test pass.
 
 ## Data and migrations
 
@@ -78,6 +91,7 @@ The helper `scripts/local-cargo` does not isolate runtime data by itself.
 - **Never edit a released migration in place.** Add a new append-only entry to `MIGRATIONS`. Update [docs/DATA_MODEL.md](docs/DATA_MODEL.md) with a migration-log entry.
 - Default structural data (the Inbox list) is allowed. Do not seed sample tasks, recipes, projects or other fake personal data into production.
 - Keep binary attachments in `attachments/`, outside SQLite, unless there is a strong technical reason.
+- Downloaded update archives belong under the application's `updates/` data subdirectory. They are not user records; never delete or replace user databases, configuration, backups or attachments from the updater.
 
 ## Schema and storage extension recipe
 
@@ -95,6 +109,7 @@ The helper `scripts/local-cargo` does not isolate runtime data by itself.
 
 - Dark theme by default; visual language is built in `crates/app/src/theme.rs` and `ui.rs`.
 - All user-visible operations need clear empty, loading and failure states.
+- Updates must be explicit: show current version, latest release notes, verification status and clear failure states; disable automatic installation for source builds; ask before replacing anything; restart only after the old process exits.
 - Use theme-aware colors, not hard-coded ad-hoc colors, except for model-level priority/status semantics.
 - Never block the UI on file operations, Git inspection or network operations. Use the existing background worker pattern (`std::thread` + `mpsc` + `ctx.request_repaint`) until an async runtime is genuinely needed. Tokio is not used in this milestone.
 - Data deletion requires explicit confirmation. Destructive controls show the record name where practical.
@@ -105,7 +120,7 @@ The helper `scripts/local-cargo` does not isolate runtime data by itself.
 ## AI rules
 
 - AI is optional. Ordinary functionality must work without a key or network.
-- The provider interface is explicit-request only. Do not add ambient or background calls.
+- The provider interface is explicit-request only. Do not add ambient or background AI calls. User-triggered update network work is separate and must stay explicit.
 - Use the OS credential manager in a future implementation; if unavailable, session-only credentials are the fallback. No plaintext storage.
 - Tools are classified read-only / requires confirmation / destructive. Enforce permissions in the tool implementation, not only in the UI.
 - The data minimisation rule applies to prompts and tool results. Do not send unrelated records.

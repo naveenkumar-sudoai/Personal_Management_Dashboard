@@ -86,6 +86,12 @@ impl AppPaths {
         self.data_dir.join("window-state.ron")
     }
 
+    /// Downloads and verified update packages. This is application-owned cache
+    /// data; user databases, settings and attachments are stored elsewhere.
+    pub fn update_cache_dir(&self) -> PathBuf {
+        self.data_dir.join("updates")
+    }
+
     /// Create the directories the application owns. Safe to call repeatedly.
     pub fn ensure_directories(&self) -> Result<()> {
         for directory in [
@@ -126,5 +132,6 @@ mod tests {
         assert!(paths.backup_dir().starts_with(paths.data_dir()));
         assert!(paths.attachments_dir().starts_with(paths.data_dir()));
         assert!(paths.window_state_file().starts_with(paths.data_dir()));
+        assert!(paths.update_cache_dir().starts_with(paths.data_dir()));
     }
 }

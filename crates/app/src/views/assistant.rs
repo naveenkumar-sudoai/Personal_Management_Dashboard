@@ -135,7 +135,7 @@ impl PccApp {
                     );
                     ui.label(
                         RichText::new(
-                            "No network client is included in Phase 1. No request is made, \
+                            "No AI network client is included in Phase 1. No AI request is made, \
                              automatically or otherwise. API credentials are not stored in \
                              config.toml.",
                         )
