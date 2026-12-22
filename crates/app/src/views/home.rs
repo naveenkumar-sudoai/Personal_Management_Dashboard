@@ -127,6 +127,7 @@ impl PccApp {
                 let summary = self.summary.clone();
                 self.home_task_summary(ui, palette, &summary);
             }
+            "goal_progress" => self.home_goal_progress(ui, palette),
             _ => {}
         }
     }
@@ -315,6 +316,82 @@ impl PccApp {
         }
         if open_upcoming {
             self.go_to_planning(PlanningView::Upcoming);
+        }
+    }
+
+    fn home_goal_progress(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open_goals = false;
+        let goals: Vec<_> = self
+            .goal_state
+            .goals
+            .iter()
+            .filter(|goal| goal.status == pcc_life::GoalStatus::Active)
+            .take(4)
+            .cloned()
+            .collect();
+        let progress = self.goal_state.progress.clone();
+        let today = self.current_date;
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "◎", "Goal progress", Some("View goals")) {
+                open_goals = true;
+            }
+            if goals.is_empty() {
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new("No active goals yet. Create one in Planning → Goals.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+            } else {
+                for goal in &goals {
+                    let goal_progress = progress.get(&goal.id).copied().unwrap_or_default();
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(&goal.title)
+                                .size(12.5)
+                                .color(palette.text)
+                                .strong(),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if let Some(target) = goal.target_date {
+                                let (label, overdue) = formatting::due_text(target, today);
+                                ui.label(
+                                    RichText::new(format!("Target {label}")).size(10.5).color(
+                                        if overdue {
+                                            palette.warning
+                                        } else {
+                                            palette.muted
+                                        },
+                                    ),
+                                );
+                            }
+                        });
+                    });
+                    ui.add_space(3.0);
+                    ui.add(
+                        egui::ProgressBar::new(goal_progress.percent() as f32 / 100.0)
+                            .show_percentage()
+                            .desired_width(260.0)
+                            .fill(palette.accent),
+                    );
+                    ui.label(
+                        RichText::new(format!(
+                            "{}/{} milestones · {}/{} linked tasks",
+                            goal_progress.milestone_completed,
+                            goal_progress.milestone_total,
+                            goal_progress.task_completed,
+                            goal_progress.task_total
+                        ))
+                        .size(10.5)
+                        .color(palette.muted),
+                    );
+                }
+            }
+        });
+        if open_goals {
+            self.go_to_goals();
         }
     }
 

@@ -10,6 +10,7 @@ authors.workspace = true
 [dependencies]
 chrono.workspace = true
 pcc-core.workspace = true
+pcc-life.workspace = true
 pcc-tasks.workspace = true
 rusqlite.workspace = true
 uuid.workspace = true

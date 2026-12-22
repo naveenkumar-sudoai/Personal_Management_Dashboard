@@ -1,6 +1,7 @@
 //! Explicit confirmation for destructive task operations.
 
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
+use pcc_life::{Goal, GoalId, Milestone, MilestoneId};
 use pcc_tasks::TaskId;
 
 use crate::theme::Palette;
@@ -13,6 +14,10 @@ pub(crate) enum ConfirmAction {
     DeleteTask(TaskId),
     /// Install an already downloaded and verified application update.
     InstallUpdate,
+    /// Delete a goal and its milestones. Linked tasks remain.
+    DeleteGoal(GoalId),
+    /// Delete a milestone.
+    DeleteMilestone(MilestoneId),
     /// Switch back to the retained previous application version.
     RollbackUpdate,
 }
@@ -40,6 +45,34 @@ impl ConfirmDialog {
             message: format!("“{}”. {detail} This cannot be undone.", task.title),
             confirm_label: "Delete task".to_owned(),
             action: ConfirmAction::DeleteTask(task.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a goal-deletion confirmation.
+    pub(crate) fn delete_goal(goal: &Goal) -> Self {
+        Self {
+            title: "Delete goal?".to_owned(),
+            message: format!(
+                "“{}”. Its milestones and task links will be removed. Linked tasks will remain. \
+                 This cannot be undone.",
+                goal.title
+            ),
+            confirm_label: "Delete goal".to_owned(),
+            action: ConfirmAction::DeleteGoal(goal.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a milestone-deletion confirmation.
+    pub(crate) fn delete_milestone(milestone: &Milestone) -> Self {
+        Self {
+            title: "Delete milestone?".to_owned(),
+            message: format!("“{}”. This cannot be undone.", milestone.title),
+            confirm_label: "Delete milestone".to_owned(),
+            action: ConfirmAction::DeleteMilestone(milestone.id),
             error: None,
             destructive: true,
         }

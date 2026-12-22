@@ -16,6 +16,7 @@ path = "src/main.rs"
 chrono.workspace = true
 eframe.workspace = true
 pcc-core.workspace = true
+pcc-life.workspace = true
 pcc-integrations.workspace = true
 pcc-storage.workspace = true
 pcc-tasks.workspace = true

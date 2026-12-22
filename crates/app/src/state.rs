@@ -1,12 +1,16 @@
 //! Application state shared by the shell and feature views.
 
+use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime};
 
 use chrono::{NaiveDate, Utc};
 use pcc_core::{AppPaths, PccError, Result};
-use pcc_storage::{Database, SqliteTaskRepository};
+use pcc_life::{
+    Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress, GoalService, GoalStatusFilter,
+};
+use pcc_storage::{Database, SqliteGoalRepository, SqliteTaskRepository};
 use pcc_tasks::{
     DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
     TaskPriority, TaskService, TaskStatusFilter,
@@ -17,6 +21,7 @@ use pcc_tasks::{
 pub(crate) struct Workspace {
     pub(crate) database: Database,
     pub(crate) tasks: TaskService<SqliteTaskRepository>,
+    pub(crate) goals: GoalService<SqliteGoalRepository>,
 }
 
 impl Workspace {
@@ -25,9 +30,11 @@ impl Workspace {
         paths.ensure_directories()?;
         let database = Database::open(paths.database_file())?;
         let repository = SqliteTaskRepository::new(database.clone());
+        let goal_repository = SqliteGoalRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
+            goals: GoalService::new(goal_repository),
         })
     }
 }
@@ -172,9 +179,20 @@ impl PlanningView {
     }
 }
 
+/// Top-level mode inside the Planning module.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PlanningMode {
+    /// Task views, filters and lists.
+    #[default]
+    Tasks,
+    /// Goals and milestones.
+    Goals,
+}
+
 /// Filter state for the task view.
 #[derive(Clone, Debug)]
 pub(crate) struct PlanningState {
+    pub(crate) mode: PlanningMode,
     pub(crate) view: PlanningView,
     pub(crate) search: String,
     pub(crate) category_filter: Option<TaskCategoryId>,
@@ -187,6 +205,7 @@ pub(crate) struct PlanningState {
 impl Default for PlanningState {
     fn default() -> Self {
         Self {
+            mode: PlanningMode::Tasks,
             view: PlanningView::AllOpen,
             search: String::new(),
             category_filter: None,
@@ -272,6 +291,86 @@ impl PlanningState {
             priority_filter: self.priority_filter,
             tag_filter: self.tag_filter.clone(),
         }
+    }
+}
+
+/// Cached goals, filters and derived progress.
+#[derive(Clone, Debug)]
+pub(crate) struct GoalState {
+    pub(crate) goals: Vec<Goal>,
+    pub(crate) progress: HashMap<GoalId, GoalProgress>,
+    pub(crate) loaded_version: Option<u64>,
+    pub(crate) status_filter: GoalStatusFilter,
+    pub(crate) horizon_filter: Option<GoalHorizon>,
+    pub(crate) search: String,
+}
+
+impl Default for GoalState {
+    fn default() -> Self {
+        Self {
+            goals: Vec::new(),
+            progress: HashMap::new(),
+            loaded_version: None,
+            status_filter: GoalStatusFilter::Active,
+            horizon_filter: None,
+            search: String::new(),
+        }
+    }
+}
+
+impl GoalState {
+    /// Human-readable label for the current status filter.
+    pub(crate) fn status_filter_label(&self) -> &'static str {
+        match self.status_filter {
+            GoalStatusFilter::Active => "Active",
+            GoalStatusFilter::Completed => "Completed",
+            GoalStatusFilter::Archived => "Archived",
+            GoalStatusFilter::All => "All goals",
+        }
+    }
+
+    /// Refresh every goal and its progress while preserving the user's filters.
+    pub(crate) fn refresh(
+        &mut self,
+        goals: &GoalService<SqliteGoalRepository>,
+        data_version: u64,
+    ) -> Result<()> {
+        let loaded = goals.goals(&GoalFilter {
+            status: GoalStatusFilter::All,
+            horizon: None,
+            search: String::new(),
+        })?;
+        let mut progress = HashMap::new();
+        for goal in &loaded {
+            progress.insert(goal.id, goals.progress(goal.id)?);
+        }
+        self.goals = loaded;
+        self.progress = progress;
+        self.loaded_version = Some(data_version);
+        Ok(())
+    }
+
+    /// Goals matching the current in-memory filters.
+    pub(crate) fn visible(&self) -> Vec<&Goal> {
+        let query = self.search.trim().to_lowercase();
+        self.goals
+            .iter()
+            .filter(|goal| {
+                let status_matches = match self.status_filter {
+                    GoalStatusFilter::Active => goal.status == pcc_life::GoalStatus::Active,
+                    GoalStatusFilter::Completed => goal.status == pcc_life::GoalStatus::Completed,
+                    GoalStatusFilter::Archived => goal.status == pcc_life::GoalStatus::Archived,
+                    GoalStatusFilter::All => true,
+                };
+                let horizon_matches = self
+                    .horizon_filter
+                    .is_none_or(|horizon| goal.horizon == horizon);
+                let search_matches = query.is_empty()
+                    || goal.title.to_lowercase().contains(&query)
+                    || goal.description.to_lowercase().contains(&query);
+                status_matches && horizon_matches && search_matches
+            })
+            .collect()
     }
 }
 

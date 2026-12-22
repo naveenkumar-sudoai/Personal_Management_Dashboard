@@ -7,6 +7,7 @@ members = [
     "crates/storage",
     "crates/integrations",
     "crates/updates",
+    "crates/life",
 ]
 default-members = ["crates/app"]
 
@@ -47,6 +48,7 @@ uuid = { version = "1.20.0", features = ["serde", "v4"] }
 
 pcc-core = { path = "crates/core" }
 pcc-integrations = { path = "crates/integrations" }
+pcc-life = { path = "crates/life" }
 pcc-storage = { path = "crates/storage" }
 pcc-tasks = { path = "crates/tasks" }
 pcc-updates = { path = "crates/updates" }

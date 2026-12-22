@@ -1,6 +1,7 @@
 //! Task, organizer, and startup mutations requested by the UI.
 
 use pcc_core::{PLANNING_MODULE, PccError};
+use pcc_life::GoalId;
 use pcc_tasks::{CompleteTaskOutcome, Task, TaskDraft, TaskId, TaskListId};
 
 use crate::app::PccApp;
@@ -10,8 +11,12 @@ use crate::state::{PlanningView, ToastKind, error_text, now_utc};
 use crate::task_editor::TaskEditorState;
 
 impl PccApp {
-    pub(crate) fn invalidate_tasks(&mut self) {
+    pub(crate) fn invalidate_data(&mut self) {
         self.data_version = self.data_version.wrapping_add(1);
+    }
+
+    pub(crate) fn invalidate_tasks(&mut self) {
+        self.invalidate_data();
     }
 
     pub(crate) fn preferred_new_task_list(&self) -> Option<TaskListId> {
@@ -25,6 +30,7 @@ impl PccApp {
     }
 
     pub(crate) fn go_to_planning(&mut self, view: PlanningView) {
+        self.planning.mode = crate::state::PlanningMode::Tasks;
         self.planning.view = view;
         self.planning.loaded_key = None;
         self.navigate_to(PLANNING_MODULE);
@@ -41,6 +47,8 @@ impl PccApp {
         self.search.close();
         self.organizer = None;
         self.confirm = None;
+        self.goal_editor = None;
+        self.milestone_editor = None;
         self.task_editor = Some(TaskEditorState::new(list_id));
     }
 
@@ -65,35 +73,66 @@ impl PccApp {
         self.search.close();
         self.organizer = None;
         self.confirm = None;
-        self.task_editor = Some(TaskEditorState::from_task(task));
+        self.milestone_editor = None;
+        self.goal_editor = None;
+        let goal_id = self
+            .workspace
+            .as_ref()
+            .ok()
+            .and_then(|workspace| workspace.goals.goals_for_task(task.id).ok())
+            .and_then(|goals| goals.into_iter().next())
+            .map(|goal| goal.id);
+        self.task_editor = Some(TaskEditorState::from_task(task, goal_id));
     }
 
-    pub(crate) fn save_task_from_editor(&mut self, draft: TaskDraft) {
+    pub(crate) fn save_task_from_editor(&mut self, draft: TaskDraft, goal_id: Option<GoalId>) {
         let task_id = self.task_editor.as_ref().and_then(|editor| editor.task_id);
-        let result = {
-            let Ok(workspace) = &self.workspace else {
-                if let Some(editor) = self.task_editor.as_mut() {
-                    editor.error = Some("The database is unavailable.".to_owned());
-                }
-                return;
-            };
-            let now = now_utc();
-            match task_id {
-                Some(id) => workspace
-                    .tasks
-                    .update_task(id, draft, now)
-                    .map(|_| "Task updated."),
-                None => workspace
-                    .tasks
-                    .create_task(draft, now)
-                    .map(|_| "Task added."),
+        let result = if let Ok(workspace) = &self.workspace {
+            (|| -> pcc_core::Result<(TaskId, &'static str, Option<String>)> {
+                let now = now_utc();
+                let saved = match task_id {
+                    Some(id) => workspace.tasks.update_task(id, draft, now)?,
+                    None => workspace.tasks.create_task(draft, now)?,
+                };
+                let link_error = workspace
+                    .goals
+                    .set_task_goal(saved.id, goal_id, now)
+                    .err()
+                    .map(|error| error.to_string());
+                let message = if task_id.is_some() {
+                    "Task updated."
+                } else {
+                    "Task added."
+                };
+                Ok((saved.id, message, link_error))
+            })()
+        } else {
+            if let Some(editor) = self.task_editor.as_mut() {
+                editor.error = Some("The database is unavailable.".to_owned());
             }
+            return;
         };
         match result {
-            Ok(message) => {
+            Ok((_saved_id, message, None)) => {
                 self.task_editor = None;
                 self.invalidate_tasks();
                 self.toast(ToastKind::Success, message);
+            }
+            Ok((saved_id, _, Some(link_error))) => {
+                // The task itself is saved. Keep the editor on the same task ID
+                // so retrying cannot create a duplicate.
+                if let Some(editor) = self.task_editor.as_mut() {
+                    editor.task_id = Some(saved_id);
+                    editor.error = Some(format!(
+                        "The task was saved, but its goal could not be linked: {link_error}"
+                    ));
+                } else {
+                    self.toast(
+                        ToastKind::Error,
+                        format!("Task saved, but its goal could not be linked: {link_error}"),
+                    );
+                }
+                self.invalidate_data();
             }
             Err(error) => {
                 if let Some(editor) = self.task_editor.as_mut() {

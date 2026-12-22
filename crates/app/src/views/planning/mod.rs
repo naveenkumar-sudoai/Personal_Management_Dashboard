@@ -1,14 +1,16 @@
 //! Planning module: task views, filters and the task list.
 
+mod goals;
 mod task_row;
 
 use eframe::egui::{self, Align, ComboBox, Layout, Margin, RichText, ScrollArea, TextEdit, Ui};
+use pcc_life::{GoalHorizon, GoalStatusFilter};
 use pcc_tasks::TaskPriority;
 
 use crate::app::PccApp;
 use crate::formatting;
 use crate::organizer::OrganizerState;
-use crate::state::PlanningView;
+use crate::state::{PlanningMode, PlanningView};
 use crate::theme::Palette;
 use crate::ui;
 use task_row::{TaskRowAction, task_row};
@@ -27,10 +29,41 @@ impl PccApp {
         let palette = self.palette();
         let mut selected_view = None;
         let mut open_organizer = false;
+        let mut mode = self.planning.mode;
+        let goal_status = self.goal_state.status_filter;
+        let mut goal_horizon = self.goal_state.horizon_filter;
+        let mut selected_goal_status = None;
 
         let lists = self.summary.lists.clone();
         let counts = self.summary.counts;
         let current_view = self.planning.view;
+        let goal_counts = [
+            (
+                GoalStatusFilter::Active,
+                self.goal_state
+                    .goals
+                    .iter()
+                    .filter(|goal| goal.status == pcc_life::GoalStatus::Active)
+                    .count() as u32,
+            ),
+            (
+                GoalStatusFilter::Completed,
+                self.goal_state
+                    .goals
+                    .iter()
+                    .filter(|goal| goal.status == pcc_life::GoalStatus::Completed)
+                    .count() as u32,
+            ),
+            (
+                GoalStatusFilter::Archived,
+                self.goal_state
+                    .goals
+                    .iter()
+                    .filter(|goal| goal.status == pcc_life::GoalStatus::Archived)
+                    .count() as u32,
+            ),
+            (GoalStatusFilter::All, self.goal_state.goals.len() as u32),
+        ];
 
         egui::Panel::left("planning_view_sidebar")
             .resizable(false)
@@ -38,63 +71,106 @@ impl PccApp {
             .show_separator_line(false)
             .frame(egui::Frame::new().inner_margin(Margin::symmetric(0, 0)))
             .show(ui, |ui| {
-                ui::section_label(ui, &palette, "Views");
-                let nav_height = (ui.available_height() - 44.0).max(140.0);
-                ScrollArea::vertical()
-                    .id_salt("planning_view_scroll")
-                    .max_height(nav_height)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        for view in FIXED_VIEWS {
-                            let label = view.label(&lists);
-                            if ui::filter_item(
-                                ui,
-                                &palette,
-                                &label,
-                                view.count(&counts),
-                                current_view == view,
-                            )
-                            .clicked()
-                            {
-                                selected_view = Some(view);
-                            }
-                        }
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut mode, PlanningMode::Tasks, "Tasks");
+                    ui.selectable_value(&mut mode, PlanningMode::Goals, "Goals");
+                });
+                ui.add_space(10.0);
 
-                        ui.add_space(12.0);
-                        ui::section_label(ui, &palette, "Lists");
-                        for list in &lists {
-                            let view = PlanningView::List(list.id);
-                            let color = ui::parse_hex_color(&list.color, palette.accent);
-                            if ui::filter_item_with_dot(
-                                ui,
-                                &palette,
-                                &list.name,
-                                None,
-                                current_view == view,
-                                Some(color),
-                            )
+                if mode == PlanningMode::Goals {
+                    ui::section_label(ui, &palette, "Status");
+                    for (filter, label, count) in [
+                        (GoalStatusFilter::Active, "Active", goal_counts[0].1),
+                        (GoalStatusFilter::Completed, "Completed", goal_counts[1].1),
+                        (GoalStatusFilter::Archived, "Archived", goal_counts[2].1),
+                        (GoalStatusFilter::All, "All goals", goal_counts[3].1),
+                    ] {
+                        if ui::filter_item(ui, &palette, label, Some(count), goal_status == filter)
                             .clicked()
-                            {
-                                selected_view = Some(view);
-                            }
+                        {
+                            selected_goal_status = Some(filter);
                         }
-                    });
+                    }
 
-                if ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new("Manage lists & categories")
-                                .size(11.0)
-                                .color(palette.muted),
+                    ui.add_space(12.0);
+                    ui::section_label(ui, &palette, "Horizon");
+                    for (value, label) in [
+                        (None, "Any horizon"),
+                        (Some(GoalHorizon::ShortTerm), "Short-term"),
+                        (Some(GoalHorizon::LongTerm), "Long-term"),
+                    ] {
+                        if ui.selectable_label(goal_horizon == value, label).clicked() {
+                            goal_horizon = value;
+                        }
+                    }
+                } else {
+                    ui::section_label(ui, &palette, "Views");
+                    let nav_height = (ui.available_height() - 44.0).max(140.0);
+                    ScrollArea::vertical()
+                        .id_salt("planning_view_scroll")
+                        .max_height(nav_height)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            for view in FIXED_VIEWS {
+                                let label = view.label(&lists);
+                                if ui::filter_item(
+                                    ui,
+                                    &palette,
+                                    &label,
+                                    view.count(&counts),
+                                    current_view == view,
+                                )
+                                .clicked()
+                                {
+                                    selected_view = Some(view);
+                                }
+                            }
+
+                            ui.add_space(12.0);
+                            ui::section_label(ui, &palette, "Lists");
+                            for list in &lists {
+                                let view = PlanningView::List(list.id);
+                                let color = ui::parse_hex_color(&list.color, palette.accent);
+                                if ui::filter_item_with_dot(
+                                    ui,
+                                    &palette,
+                                    &list.name,
+                                    None,
+                                    current_view == view,
+                                    Some(color),
+                                )
+                                .clicked()
+                                {
+                                    selected_view = Some(view);
+                                }
+                            }
+                        });
+
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new("Manage lists & categories")
+                                    .size(11.0)
+                                    .color(palette.muted),
+                            )
+                            .frame(false),
                         )
-                        .frame(false),
-                    )
-                    .clicked()
-                {
-                    open_organizer = true;
+                        .clicked()
+                    {
+                        open_organizer = true;
+                    }
                 }
             });
 
+        if mode != self.planning.mode {
+            self.planning.mode = mode;
+        }
+        if let Some(status) = selected_goal_status {
+            self.goal_state.status_filter = status;
+        }
+        if goal_horizon != self.goal_state.horizon_filter {
+            self.goal_state.horizon_filter = goal_horizon;
+        }
         if let Some(view) = selected_view {
             self.planning.view = view;
             self.planning.loaded_key = None;
@@ -106,8 +182,9 @@ impl PccApp {
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().inner_margin(Margin::symmetric(18, 0)))
-            .show(ui, |ui| {
-                self.planning_main(ui, &palette);
+            .show(ui, |ui| match self.planning.mode {
+                PlanningMode::Tasks => self.planning_main(ui, &palette),
+                PlanningMode::Goals => self.goals_main(ui, &palette),
             });
     }
 
@@ -275,8 +352,8 @@ impl PccApp {
                 ui.add_space(14.0);
                 ui.label(
                     RichText::new(
-                        "Goals, milestones and saved custom filters are planned for the next \
-                         Planning milestone.",
+                        "Goals and milestones are in the Goals tab. Saved custom task views \
+                         are a later Planning refinement.",
                     )
                     .size(10.5)
                     .color(palette.muted),

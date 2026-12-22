@@ -19,10 +19,11 @@ pub struct Migration {
 }
 
 /// All migrations known to this build.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "tasks_and_lists",
-    sql: r#"
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "tasks_and_lists",
+        sql: r#"
 CREATE TABLE task_lists (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -123,7 +124,61 @@ VALUES (
     strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 );
 "#,
-}];
+    },
+    Migration {
+        version: 2,
+        name: "goals_and_milestones",
+        sql: r#"
+CREATE TABLE goals (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    description TEXT NOT NULL DEFAULT '',
+    horizon TEXT NOT NULL DEFAULT 'short' CHECK (horizon IN ('short', 'long')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed', 'archived')),
+    target_date TEXT,
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (target_date IS NULL OR target_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+);
+
+CREATE INDEX idx_goals_status ON goals (status);
+CREATE INDEX idx_goals_target_date ON goals (target_date);
+
+CREATE TABLE goal_milestones (
+    id TEXT PRIMARY KEY NOT NULL,
+    goal_id TEXT NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    due_date TEXT,
+    completed_at TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (goal_id) REFERENCES goals (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+);
+
+CREATE INDEX idx_goal_milestones_goal_order ON goal_milestones (goal_id, position);
+
+CREATE TABLE goal_tasks (
+    goal_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (goal_id, task_id),
+    FOREIGN KEY (goal_id) REFERENCES goals (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    FOREIGN KEY (task_id) REFERENCES tasks (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_goal_tasks_task_id ON goal_tasks (task_id);
+"#,
+    },
+];
 
 /// Apply all pending migrations and return the current schema version.
 pub fn apply(connection: &Connection) -> Result<i64> {

@@ -2,6 +2,7 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use eframe::egui::{self, Align, Context, Id, Key, Layout, Modifiers, RichText, TextEdit};
+use pcc_life::{Goal, GoalId};
 use pcc_tasks::{
     SubtaskDraft, Task, TaskCategory, TaskDraft, TaskList, TaskPriority, TaskRecurrence,
 };
@@ -23,6 +24,7 @@ pub(crate) enum TaskEditorAction {
 /// Editable form state.
 pub(crate) struct TaskEditorState {
     pub(crate) task_id: Option<pcc_tasks::TaskId>,
+    pub(crate) goal_id: Option<GoalId>,
     pub(crate) completed_at: Option<DateTime<Utc>>,
     pub(crate) draft: TaskDraft,
     pub(crate) due_text: String,
@@ -37,6 +39,7 @@ impl TaskEditorState {
     pub(crate) fn new(list_id: pcc_tasks::TaskListId) -> Self {
         Self {
             task_id: None,
+            goal_id: None,
             completed_at: None,
             draft: TaskDraft::new(list_id),
             due_text: String::new(),
@@ -48,9 +51,10 @@ impl TaskEditorState {
     }
 
     /// Start editing an existing task.
-    pub(crate) fn from_task(task: &Task) -> Self {
+    pub(crate) fn from_task(task: &Task, goal_id: Option<GoalId>) -> Self {
         Self {
             task_id: Some(task.id),
+            goal_id,
             completed_at: task.completed_at,
             draft: TaskDraft::from_task(task),
             due_text: task
@@ -95,6 +99,7 @@ pub(crate) fn show(
     state: &mut TaskEditorState,
     lists: &[TaskList],
     categories: &[TaskCategory],
+    goals: &[Goal],
     palette: &Palette,
     today: NaiveDate,
 ) -> TaskEditorAction {
@@ -224,6 +229,27 @@ pub(crate) fn show(
                                 });
                         });
                     });
+
+                    ui.add_space(10.0);
+                    ui::field_label(ui, palette, "Goal");
+                    let goal_label = state
+                        .goal_id
+                        .and_then(|id| goals.iter().find(|goal| goal.id == id))
+                        .map(|goal| format!("{} ({})", goal.title, goal.status.label()))
+                        .unwrap_or_else(|| "No goal".to_owned());
+                    egui::ComboBox::from_id_salt("task_editor_goal")
+                        .selected_text(goal_label)
+                        .width(ui.available_width())
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut state.goal_id, None, "No goal");
+                            for goal in goals {
+                                ui.selectable_value(
+                                    &mut state.goal_id,
+                                    Some(goal.id),
+                                    format!("{} ({})", goal.title, goal.status.label()),
+                                );
+                            }
+                        });
 
                     ui.add_space(10.0);
                     ui::field_label(ui, palette, "Due date");

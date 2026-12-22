@@ -7,9 +7,11 @@
 
 mod database;
 mod migrations;
+mod sqlite_goal_repository;
 mod sqlite_task_repository;
 mod time;
 
 pub use database::{Database, IntegrityReport};
 pub use migrations::{MIGRATIONS, Migration, latest_version};
+pub use sqlite_goal_repository::SqliteGoalRepository;
 pub use sqlite_task_repository::SqliteTaskRepository;

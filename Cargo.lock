@@ -2417,6 +2417,7 @@ dependencies = [
  "eframe",
  "pcc-core",
  "pcc-integrations",
+ "pcc-life",
  "pcc-storage",
  "pcc-tasks",
  "pcc-updates",
@@ -2445,11 +2446,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pcc-life"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "pcc-core",
+ "pcc-tasks",
+ "serde",
+ "uuid",
+]
+
+[[package]]
 name = "pcc-storage"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "pcc-core",
+ "pcc-life",
  "pcc-tasks",
  "rusqlite",
  "uuid",

@@ -1,0 +1,20 @@
+//! Personal-life domain modules for Personal Command Center.
+//!
+//! These records are independent of the desktop shell and SQLite. The crate
+//! currently provides goals and will grow with calendar, journal, projects,
+//! wellness, kitchen and inventory modules as those vertical slices are built.
+
+#![forbid(unsafe_code)]
+
+pub mod goals;
+pub mod ids;
+
+pub use goals::{
+    Goal, GoalDraft, GoalFilter, GoalHorizon, GoalProgress, GoalRepository, GoalService,
+    GoalStatus, GoalStatusFilter, Milestone, MilestoneDraft,
+};
+pub use ids::{
+    CalendarEventId, GoalId, IngredientId, InventoryItemId, JournalEntryId, LabelId,
+    MealPlanEntryId, MilestoneId, ProjectId, ProjectSessionId, RecipeId, RoutineId, ShoppingItemId,
+    StockMovementId, WellnessLogId,
+};

@@ -15,11 +15,12 @@ use pcc_updates::InstallLayout;
 
 use crate::backup;
 use crate::confirm::ConfirmDialog;
+use crate::goal_editor::{GoalEditorState, MilestoneEditorState};
 use crate::organizer::OrganizerState;
 use crate::search::SearchState;
 use crate::state::{
-    BackupFileInfo, BackupJob, IntegrityJob, PlanningState, TaskSummary, Toast, ToastKind,
-    Workspace, error_text, today_local,
+    BackupFileInfo, BackupJob, GoalState, IntegrityJob, PlanningState, TaskSummary, Toast,
+    ToastKind, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -61,6 +62,9 @@ pub(crate) struct PccApp {
     pub(crate) summary: TaskSummary,
     pub(crate) summary_version: Option<u64>,
     pub(crate) planning: PlanningState,
+    pub(crate) goal_state: GoalState,
+    pub(crate) goal_editor: Option<GoalEditorState>,
+    pub(crate) milestone_editor: Option<MilestoneEditorState>,
     pub(crate) home: HomeState,
     pub(crate) search: SearchState,
     pub(crate) task_editor: Option<TaskEditorState>,
@@ -125,6 +129,9 @@ impl PccApp {
             summary: TaskSummary::default(),
             summary_version: None,
             planning: PlanningState::default(),
+            goal_state: GoalState::default(),
+            goal_editor: None,
+            milestone_editor: None,
             home: HomeState::default(),
             search: SearchState::default(),
             task_editor: None,
@@ -201,6 +208,8 @@ impl PccApp {
         self.search.close();
         self.task_editor = None;
         self.organizer = None;
+        self.goal_editor = None;
+        self.milestone_editor = None;
         self.confirm = None;
         if self.current_module != module_id {
             self.current_module = module_id.to_owned();
@@ -224,6 +233,8 @@ impl PccApp {
     pub(crate) fn has_modal(&self) -> bool {
         self.task_editor.is_some()
             || self.organizer.is_some()
+            || self.goal_editor.is_some()
+            || self.milestone_editor.is_some()
             || self.confirm.is_some()
             || self.search.open
     }
@@ -293,6 +304,22 @@ impl PccApp {
                 }
             }
             self.planning.loaded_key = Some(key);
+        }
+
+        if self.goal_state.loaded_version != Some(self.data_version) {
+            let result = {
+                let Ok(workspace) = &self.workspace else {
+                    return;
+                };
+                self.goal_state.refresh(&workspace.goals, self.data_version)
+            };
+            if let Err(error) = result {
+                self.toast(
+                    ToastKind::Error,
+                    format!("Could not refresh goals: {error}"),
+                );
+                self.goal_state.loaded_version = Some(self.data_version);
+            }
         }
 
         self.refresh_search_results();
@@ -446,6 +473,7 @@ impl PccApp {
                 self.workspace = Ok(workspace);
                 self.summary = TaskSummary::default();
                 self.summary_version = None;
+                self.goal_state = GoalState::default();
                 self.planning.loaded_key = None;
                 self.data_version = self.data_version.wrapping_add(1);
                 self.toast(ToastKind::Success, "Local data opened.");

@@ -1,0 +1,16 @@
+[package]
+name = "pcc-life"
+description = "Goals, calendar, journal, projects, wellness, kitchen and inventory domain for Personal Command Center"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+pcc-core.workspace = true
+pcc-tasks.workspace = true
+serde.workspace = true
+uuid.workspace = true

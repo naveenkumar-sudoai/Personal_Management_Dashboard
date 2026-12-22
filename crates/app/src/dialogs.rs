@@ -4,6 +4,7 @@ use eframe::egui::Context;
 
 use crate::app::PccApp;
 use crate::confirm::{self, ConfirmResult};
+use crate::goal_editor::{self, GoalEditorAction, MilestoneEditorAction};
 use crate::organizer;
 use crate::search::{self, SearchAction};
 use crate::task_editor::{self, TaskEditorAction};
@@ -15,6 +16,7 @@ impl PccApp {
         if self.task_editor.is_some() {
             let lists = self.summary.lists.clone();
             let categories = self.summary.categories.clone();
+            let goals = self.goal_state.goals.clone();
             let action = {
                 let editor = self
                     .task_editor
@@ -25,6 +27,7 @@ impl PccApp {
                     editor,
                     &lists,
                     &categories,
+                    &goals,
                     &palette,
                     self.current_date,
                 )
@@ -32,7 +35,10 @@ impl PccApp {
             match action {
                 TaskEditorAction::None => {}
                 TaskEditorAction::Cancel => self.task_editor = None,
-                TaskEditorAction::Save(draft) => self.save_task_from_editor(draft),
+                TaskEditorAction::Save(draft) => {
+                    let goal_id = self.task_editor.as_ref().and_then(|editor| editor.goal_id);
+                    self.save_task_from_editor(draft, goal_id);
+                }
             }
         }
 
@@ -47,6 +53,36 @@ impl PccApp {
                 organizer::show(ctx, organizer, &lists, &categories, &palette)
             };
             self.handle_organizer_action(action);
+        }
+
+        if self.goal_editor.is_some() {
+            let action = {
+                let editor = self
+                    .goal_editor
+                    .as_mut()
+                    .expect("goal editor presence was checked");
+                goal_editor::show_goal(ctx, editor, &palette)
+            };
+            match action {
+                GoalEditorAction::None => {}
+                GoalEditorAction::Cancel => self.goal_editor = None,
+                GoalEditorAction::Save(draft) => self.save_goal_from_editor(draft),
+            }
+        }
+
+        if self.milestone_editor.is_some() {
+            let action = {
+                let editor = self
+                    .milestone_editor
+                    .as_mut()
+                    .expect("milestone editor presence was checked");
+                goal_editor::show_milestone(ctx, editor, &palette)
+            };
+            match action {
+                MilestoneEditorAction::None => {}
+                MilestoneEditorAction::Cancel => self.milestone_editor = None,
+                MilestoneEditorAction::Save(draft) => self.save_milestone_from_editor(draft),
+            }
         }
 
         if self.confirm.is_some() {
@@ -69,6 +105,12 @@ impl PccApp {
                         }
                         confirm::ConfirmAction::RollbackUpdate => {
                             self.start_update_rollback(ctx);
+                        }
+                        confirm::ConfirmAction::DeleteGoal(goal_id) => {
+                            self.delete_goal(goal_id);
+                        }
+                        confirm::ConfirmAction::DeleteMilestone(milestone_id) => {
+                            self.delete_milestone(milestone_id);
                         }
                     }
                 }

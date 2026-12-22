@@ -7,6 +7,8 @@ mod backup;
 mod confirm;
 mod dialogs;
 mod formatting;
+mod goal_actions;
+mod goal_editor;
 mod organizer;
 mod search;
 mod shortcuts;

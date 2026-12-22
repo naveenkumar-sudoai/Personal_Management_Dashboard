@@ -268,7 +268,7 @@ impl Database {
         operation(&mut connection)
     }
 
-    fn lock(&self) -> Result<MutexGuard<'_, Connection>> {
+    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, Connection>> {
         self.connection
             .lock()
             .map_err(|_| PccError::internal("The database connection lock was poisoned."))
