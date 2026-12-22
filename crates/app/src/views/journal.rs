@@ -1,7 +1,7 @@
 //! Daily Markdown journal with autosave, prompts, preview and export.
 
 use eframe::egui::{self, Align, Layout, RichText, ScrollArea, TextEdit, Ui};
-use pcc_life::JournalEntry;
+use pcc_life::{Goal, JournalEntry, JournalLinkTarget, Project};
 
 use crate::app::PccApp;
 use crate::theme::Palette;
@@ -18,6 +18,12 @@ impl PccApp {
         let mut save_now = false;
         let mut delete_requested = false;
         let mut prompt_to_insert = None;
+        let mut link_to_add = None;
+        let mut link_to_remove = None;
+        let link_tasks = self.journal.link_tasks.clone();
+        let link_goals = self.goal_state.goals.clone();
+        let link_projects = self.projects.projects.clone();
+        let current_links = self.journal.links.clone();
         let query = self.journal.search.trim().to_lowercase();
         let entries: Vec<JournalEntry> = self
             .journal
@@ -227,6 +233,22 @@ impl PccApp {
                         );
                         ui.add_space(4.0);
                     }
+                    if !current_links.is_empty() {
+                        ui.add_space(4.0);
+                        for link in &current_links {
+                            ui.label(
+                                RichText::new(link_label(
+                                    link,
+                                    &link_tasks,
+                                    &link_goals,
+                                    &link_projects,
+                                ))
+                                .size(11.0)
+                                .color(palette.accent),
+                            );
+                        }
+                        ui.add_space(4.0);
+                    }
                     if self.journal.body.trim().is_empty() {
                         ui.label(
                             RichText::new("Nothing written yet. Switch to Write to add an entry.")
@@ -260,6 +282,118 @@ impl PccApp {
                     {
                         self.journal_mark_dirty();
                     }
+                    ui.add_space(8.0);
+
+                    ui::field_label(ui, &palette, "Linked records");
+                    if current_links.is_empty() {
+                        ui.label(
+                            RichText::new("No linked tasks, goals or projects yet.")
+                                .size(10.5)
+                                .color(palette.muted),
+                        );
+                    }
+                    for link in &current_links {
+                        ui.add_space(3.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(link_label(
+                                    link,
+                                    &link_tasks,
+                                    &link_goals,
+                                    &link_projects,
+                                ))
+                                .size(11.0)
+                                .color(palette.text),
+                            );
+                            if ui.small_button("Remove").clicked() {
+                                link_to_remove = Some(link.clone());
+                            }
+                        });
+                    }
+                    ui.add_space(3.0);
+                    ui.horizontal(|ui| {
+                        let tasks_available = link_tasks
+                            .iter()
+                            .any(|task| !current_links.contains(&JournalLinkTarget::Task(task.id)));
+                        ui.add_enabled_ui(tasks_available, |ui| {
+                            ui.menu_button("+ Task", |ui| {
+                                if link_tasks.is_empty() {
+                                    ui.label("No tasks available.");
+                                    return;
+                                }
+                                for task in &link_tasks {
+                                    let target = JournalLinkTarget::Task(task.id);
+                                    if current_links.contains(&target) {
+                                        continue;
+                                    }
+                                    let title = if task.title.chars().count() > 54 {
+                                        format!(
+                                            "{}…",
+                                            task.title.chars().take(54).collect::<String>()
+                                        )
+                                    } else {
+                                        task.title.clone()
+                                    };
+                                    if ui.button(title).clicked() {
+                                        link_to_add = Some(target);
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        });
+                        let goals_available = link_goals
+                            .iter()
+                            .any(|goal| !current_links.contains(&JournalLinkTarget::Goal(goal.id)));
+                        ui.add_enabled_ui(goals_available, |ui| {
+                            ui.menu_button("+ Goal", |ui| {
+                                if link_goals.is_empty() {
+                                    ui.label("No goals available.");
+                                    return;
+                                }
+                                for goal in &link_goals {
+                                    let target = JournalLinkTarget::Goal(goal.id);
+                                    if current_links.contains(&target) {
+                                        continue;
+                                    }
+                                    if ui
+                                        .button(format!("{} ({})", goal.title, goal.status.label()))
+                                        .clicked()
+                                    {
+                                        link_to_add = Some(target);
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        });
+                        let projects_available = link_projects.iter().any(|project| {
+                            !current_links.contains(&JournalLinkTarget::Project(project.id))
+                        });
+                        ui.add_enabled_ui(projects_available, |ui| {
+                            ui.menu_button("+ Project", |ui| {
+                                if link_projects.is_empty() {
+                                    ui.label("No projects available.");
+                                    return;
+                                }
+                                for project in &link_projects {
+                                    let target = JournalLinkTarget::Project(project.id);
+                                    if current_links.contains(&target) {
+                                        continue;
+                                    }
+                                    if ui
+                                        .button(format!(
+                                            "{} ({})",
+                                            project.name,
+                                            project.status.label()
+                                        ))
+                                        .clicked()
+                                    {
+                                        link_to_add = Some(target);
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        });
+                    });
                     ui.add_space(8.0);
 
                     let prompts = self.config.journal.prompts.clone();
@@ -304,6 +438,16 @@ impl PccApp {
                 }
             });
 
+        if let Some(link) = link_to_add
+            && !self.journal.links.contains(&link)
+        {
+            self.journal.links.push(link);
+            self.journal_mark_dirty();
+        }
+        if let Some(link) = link_to_remove {
+            self.journal.links.retain(|existing| existing != &link);
+            self.journal_mark_dirty();
+        }
         if let Some(prompt) = prompt_to_insert {
             if !self.journal.body.trim().is_empty() {
                 self.journal.body.push_str("\n\n");
@@ -336,7 +480,7 @@ impl PccApp {
     }
 }
 
-fn markdown_preview(ui: &mut Ui, body: &str, palette: &Palette) {
+pub(crate) fn markdown_preview(ui: &mut Ui, body: &str, palette: &Palette) {
     let mut in_code = false;
     let mut code = String::new();
     for line in body.lines() {
@@ -417,4 +561,38 @@ fn show_code(ui: &mut Ui, code: &str, palette: &Palette) {
             );
         });
     ui.add_space(4.0);
+}
+
+fn link_label(
+    link: &JournalLinkTarget,
+    tasks: &[pcc_tasks::Task],
+    goals: &[Goal],
+    projects: &[Project],
+) -> String {
+    match link {
+        JournalLinkTarget::Task(id) => {
+            let title = tasks
+                .iter()
+                .find(|task| task.id == *id)
+                .map(|task| task.title.as_str())
+                .unwrap_or("task record not loaded");
+            format!("Task · {title}")
+        }
+        JournalLinkTarget::Goal(id) => {
+            let title = goals
+                .iter()
+                .find(|goal| goal.id == *id)
+                .map(|goal| goal.title.as_str())
+                .unwrap_or("goal record not found");
+            format!("Goal · {title}")
+        }
+        JournalLinkTarget::Project(id) => {
+            let title = projects
+                .iter()
+                .find(|project| project.id == *id)
+                .map(|project| project.name.as_str())
+                .unwrap_or("project record not found");
+            format!("Project · {title}")
+        }
+    }
 }

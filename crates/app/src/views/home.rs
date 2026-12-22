@@ -130,6 +130,7 @@ impl PccApp {
             "goal_progress" => self.home_goal_progress(ui, palette),
             "upcoming_events" => self.home_upcoming_events(ui, palette),
             "journal_entry" => self.home_journal_entry(ui, palette),
+            "active_projects" => self.home_active_projects(ui, palette),
             _ => {}
         }
     }
@@ -495,6 +496,67 @@ impl PccApp {
         });
         if open {
             self.go_to_journal(today);
+        }
+    }
+
+    fn home_active_projects(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open_projects = false;
+        let mut open_project = None;
+        let projects: Vec<_> = self
+            .projects
+            .projects
+            .iter()
+            .filter(|project| project.status == pcc_life::ProjectStatus::Active)
+            .take(4)
+            .cloned()
+            .collect();
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "◈", "Active projects", Some("View projects")) {
+                open_projects = true;
+            }
+            if projects.is_empty() {
+                ui.add_space(5.0);
+                ui.label(
+                    RichText::new("No active projects. Create one in Projects.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+                return;
+            }
+            for project in &projects {
+                ui.add_space(6.0);
+                let title = format!(
+                    "{} · {}/{} milestones",
+                    project.name,
+                    project.completed_milestones(),
+                    project.milestones.len()
+                );
+                if ui
+                    .add(
+                        Label::new(RichText::new(title).size(12.0).color(palette.text))
+                            .sense(Sense::click())
+                            .truncate(),
+                    )
+                    .on_hover_text("Open project")
+                    .clicked()
+                {
+                    open_project = Some(project.id);
+                }
+                if let Some(target) = project.target_date {
+                    ui.label(
+                        RichText::new(format!("Target {}", target.format("%d %b %Y")))
+                            .size(10.5)
+                            .color(palette.muted),
+                    );
+                }
+            }
+        });
+        if open_projects {
+            self.go_to_projects(None);
+        }
+        if let Some(project) = open_project {
+            self.go_to_projects(Some(project));
         }
     }
 

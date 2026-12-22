@@ -1,7 +1,7 @@
 //! Task, organizer, and startup mutations requested by the UI.
 
 use pcc_core::{PLANNING_MODULE, PccError};
-use pcc_life::GoalId;
+use pcc_life::{GoalId, ProjectId};
 use pcc_tasks::{CompleteTaskOutcome, Task, TaskDraft, TaskId, TaskListId};
 
 use crate::app::PccApp;
@@ -82,29 +82,46 @@ impl PccApp {
             .and_then(|workspace| workspace.goals.goals_for_task(task.id).ok())
             .and_then(|goals| goals.into_iter().next())
             .map(|goal| goal.id);
-        self.task_editor = Some(TaskEditorState::from_task(task, goal_id));
+        let project_id = self
+            .workspace
+            .as_ref()
+            .ok()
+            .and_then(|workspace| workspace.projects.projects_for_task(task.id).ok())
+            .and_then(|projects| projects.into_iter().next())
+            .map(|project| project.id);
+        self.task_editor = Some(TaskEditorState::from_task(task, goal_id, project_id));
     }
 
-    pub(crate) fn save_task_from_editor(&mut self, draft: TaskDraft, goal_id: Option<GoalId>) {
+    pub(crate) fn save_task_from_editor(
+        &mut self,
+        draft: TaskDraft,
+        goal_id: Option<GoalId>,
+        project_id: Option<ProjectId>,
+    ) {
         let task_id = self.task_editor.as_ref().and_then(|editor| editor.task_id);
         let result = if let Ok(workspace) = &self.workspace {
-            (|| -> pcc_core::Result<(TaskId, &'static str, Option<String>)> {
+            (|| -> pcc_core::Result<(TaskId, &'static str, Vec<String>)> {
                 let now = now_utc();
                 let saved = match task_id {
                     Some(id) => workspace.tasks.update_task(id, draft, now)?,
                     None => workspace.tasks.create_task(draft, now)?,
                 };
-                let link_error = workspace
-                    .goals
-                    .set_task_goal(saved.id, goal_id, now)
-                    .err()
-                    .map(|error| error.to_string());
+                let mut link_errors = Vec::new();
+                if let Err(error) = workspace.goals.set_task_goal(saved.id, goal_id, now) {
+                    link_errors.push(format!("goal: {error}"));
+                }
+                if let Err(error) = workspace
+                    .projects
+                    .set_task_project(saved.id, project_id, now)
+                {
+                    link_errors.push(format!("project: {error}"));
+                }
                 let message = if task_id.is_some() {
                     "Task updated."
                 } else {
                     "Task added."
                 };
-                Ok((saved.id, message, link_error))
+                Ok((saved.id, message, link_errors))
             })()
         } else {
             if let Some(editor) = self.task_editor.as_mut() {
@@ -113,23 +130,24 @@ impl PccApp {
             return;
         };
         match result {
-            Ok((_saved_id, message, None)) => {
+            Ok((_saved_id, message, link_errors)) if link_errors.is_empty() => {
                 self.task_editor = None;
                 self.invalidate_tasks();
                 self.toast(ToastKind::Success, message);
             }
-            Ok((saved_id, _, Some(link_error))) => {
+            Ok((saved_id, _, link_errors)) => {
                 // The task itself is saved. Keep the editor on the same task ID
                 // so retrying cannot create a duplicate.
+                let detail = link_errors.join("; ");
                 if let Some(editor) = self.task_editor.as_mut() {
                     editor.task_id = Some(saved_id);
                     editor.error = Some(format!(
-                        "The task was saved, but its goal could not be linked: {link_error}"
+                        "The task was saved, but some links could not be updated: {detail}"
                     ));
                 } else {
                     self.toast(
                         ToastKind::Error,
-                        format!("Task saved, but its goal could not be linked: {link_error}"),
+                        format!("Task saved, but some links could not be updated: {detail}"),
                     );
                 }
                 self.invalidate_data();

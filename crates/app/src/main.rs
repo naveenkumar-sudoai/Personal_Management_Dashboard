@@ -13,6 +13,8 @@ mod goal_actions;
 mod goal_editor;
 mod journal_actions;
 mod organizer;
+mod project_actions;
+mod project_editor;
 mod search;
 mod shortcuts;
 mod state;

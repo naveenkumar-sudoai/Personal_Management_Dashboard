@@ -3,7 +3,7 @@
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
 use pcc_life::{
     CalendarEvent, CalendarEventId, Goal, GoalId, JournalEntry, JournalEntryId, Milestone,
-    MilestoneId,
+    MilestoneId, Project, ProjectId, ProjectMilestone, ProjectMilestoneId,
 };
 use pcc_tasks::TaskId;
 
@@ -25,6 +25,10 @@ pub(crate) enum ConfirmAction {
     DeleteCalendarEvent(CalendarEventId),
     /// Delete a journal entry.
     DeleteJournalEntry(JournalEntryId),
+    /// Delete a project with its milestones, sessions and task links.
+    DeleteProject(ProjectId),
+    /// Delete one project milestone.
+    DeleteProjectMilestone(ProjectMilestoneId),
     /// Switch back to the retained previous application version.
     RollbackUpdate,
 }
@@ -114,6 +118,33 @@ impl ConfirmDialog {
             message: format!("“{label}”. This cannot be undone."),
             confirm_label: "Delete journal entry".to_owned(),
             action: ConfirmAction::DeleteJournalEntry(entry.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a project deletion confirmation.
+    pub(crate) fn delete_project(project: &Project) -> Self {
+        Self {
+            title: "Delete project?".to_owned(),
+            message: format!(
+                "“{}” and its milestones, sessions and task links. This cannot be undone.",
+                project.name
+            ),
+            confirm_label: "Delete project".to_owned(),
+            action: ConfirmAction::DeleteProject(project.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a project-milestone deletion confirmation.
+    pub(crate) fn delete_project_milestone(milestone: &ProjectMilestone) -> Self {
+        Self {
+            title: "Delete project milestone?".to_owned(),
+            message: format!("“{}”. This cannot be undone.", milestone.title),
+            confirm_label: "Delete milestone".to_owned(),
+            action: ConfirmAction::DeleteProjectMilestone(milestone.id),
             error: None,
             destructive: true,
         }

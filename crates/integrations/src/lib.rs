@@ -7,6 +7,7 @@
 
 pub mod ai;
 pub mod autostart;
+pub mod git;
 
 pub use ai::{
     AiCompletionRequest, AiCompletionResponse, AiCredentialStore, AiMessage, AiProvider,
@@ -15,3 +16,4 @@ pub use ai::{
     provider_not_implemented,
 };
 pub use autostart::{AUTOSTART_FILE_NAME, AutostartService, AutostartStatus};
+pub use git::{GitCommit, GitInspection, inspect};

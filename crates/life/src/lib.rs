@@ -10,6 +10,7 @@ pub mod calendar;
 pub mod goals;
 pub mod ids;
 pub mod journal;
+pub mod projects;
 
 pub use calendar::{
     CalendarEvent, CalendarEventDraft, CalendarOccurrence, CalendarRecurrence, CalendarRepository,
@@ -21,10 +22,14 @@ pub use goals::{
 };
 pub use ids::{
     CalendarEventId, GoalId, IngredientId, InventoryItemId, JournalEntryId, LabelId,
-    MealPlanEntryId, MilestoneId, ProjectId, ProjectSessionId, RecipeId, RoutineId, ShoppingItemId,
-    StockMovementId, WellnessLogId,
+    MealPlanEntryId, MilestoneId, ProjectId, ProjectMilestoneId, ProjectSessionId, RecipeId,
+    RoutineId, ShoppingItemId, StockMovementId, WellnessLogId,
 };
 pub use journal::{
     JournalEntry, JournalEntryDraft, JournalFilter, JournalLinkTarget, JournalRepository,
     JournalService, render_markdown,
+};
+pub use projects::{
+    Project, ProjectDraft, ProjectFilter, ProjectMilestone, ProjectMilestoneDraft,
+    ProjectRepository, ProjectService, ProjectSession, ProjectStatus,
 };

@@ -255,6 +255,79 @@ CREATE TABLE journal_entry_links (
 CREATE INDEX idx_journal_entry_links_target ON journal_entry_links (target_type, target_id);
 "#,
     },
+    Migration {
+        version: 5,
+        name: "projects_and_sessions",
+        sql: r#"
+CREATE TABLE projects (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'paused', 'completed', 'archived')),
+    start_date TEXT,
+    target_date TEXT,
+    repo_path TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT,
+    CHECK (start_date IS NULL OR start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK (target_date IS NULL OR target_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK (start_date IS NULL OR target_date IS NULL OR target_date >= start_date)
+);
+
+CREATE INDEX idx_projects_status ON projects (status);
+
+CREATE TABLE project_milestones (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    notes TEXT NOT NULL DEFAULT '',
+    due_date TEXT,
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES projects (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+);
+
+CREATE INDEX idx_project_milestones_project_id ON project_milestones (project_id);
+
+CREATE TABLE project_sessions (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (project_id) REFERENCES projects (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CHECK (ended_at IS NULL OR ended_at >= started_at)
+);
+
+CREATE INDEX idx_project_sessions_project_id ON project_sessions (project_id);
+CREATE UNIQUE INDEX idx_project_sessions_one_active
+    ON project_sessions ((1)) WHERE ended_at IS NULL;
+
+CREATE TABLE project_tasks (
+    project_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, task_id),
+    FOREIGN KEY (project_id) REFERENCES projects (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    FOREIGN KEY (task_id) REFERENCES tasks (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_project_tasks_task_id ON project_tasks (task_id);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

@@ -7,13 +7,15 @@ use std::time::{Instant, SystemTime};
 
 use chrono::{Datelike, Duration, NaiveDate, Utc};
 use pcc_core::{AppPaths, PccError, Result};
+use pcc_integrations::GitInspection;
 use pcc_life::{
     CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
     GoalService, GoalStatusFilter, JournalEntry, JournalEntryId, JournalLinkTarget, JournalService,
+    Project, ProjectId, ProjectService, ProjectSession, ProjectStatus,
 };
 use pcc_storage::{
     Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteJournalRepository,
-    SqliteTaskRepository,
+    SqliteProjectRepository, SqliteTaskRepository,
 };
 use pcc_tasks::{
     DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
@@ -28,6 +30,7 @@ pub(crate) struct Workspace {
     pub(crate) goals: GoalService<SqliteGoalRepository>,
     pub(crate) calendar: CalendarService<SqliteCalendarRepository>,
     pub(crate) journal: JournalService<SqliteJournalRepository>,
+    pub(crate) projects: ProjectService<SqliteProjectRepository>,
 }
 
 impl Workspace {
@@ -39,12 +42,14 @@ impl Workspace {
         let goal_repository = SqliteGoalRepository::new(database.clone());
         let calendar_repository = SqliteCalendarRepository::new(database.clone());
         let journal_repository = SqliteJournalRepository::new(database.clone());
+        let project_repository = SqliteProjectRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
             goals: GoalService::new(goal_repository),
             calendar: CalendarService::new(calendar_repository),
             journal: JournalService::new(journal_repository),
+            projects: ProjectService::new(project_repository),
         })
     }
 }
@@ -472,6 +477,7 @@ impl GoalState {
 #[derive(Clone, Debug)]
 pub(crate) struct JournalState {
     pub(crate) entries: Vec<JournalEntry>,
+    pub(crate) link_tasks: Vec<Task>,
     pub(crate) entries_version: Option<u64>,
     pub(crate) selected_date: NaiveDate,
     pub(crate) entry_id: Option<JournalEntryId>,
@@ -492,6 +498,7 @@ impl JournalState {
     pub(crate) fn new(today: NaiveDate) -> Self {
         Self {
             entries: Vec::new(),
+            link_tasks: Vec::new(),
             entries_version: None,
             selected_date: today,
             entry_id: None,
@@ -506,6 +513,55 @@ impl JournalState {
             error: None,
             preview: false,
             search: String::new(),
+        }
+    }
+}
+
+/// Result snapshot of a read-only Git inspection for one project.
+#[derive(Clone, Debug)]
+pub(crate) struct ProjectGitState {
+    pub(crate) project_id: ProjectId,
+    pub(crate) loading: bool,
+    pub(crate) inspection: Option<GitInspection>,
+    pub(crate) error: Option<String>,
+}
+
+/// Background read-only Git inspection job.
+pub(crate) struct GitJob {
+    pub(crate) project_id: ProjectId,
+    pub(crate) receiver: Receiver<std::result::Result<GitInspection, String>>,
+    pub(crate) handle: Option<JoinHandle<()>>,
+}
+
+/// Projects, selected detail, linked tasks, timers and Git inspection state.
+pub(crate) struct ProjectState {
+    pub(crate) projects: Vec<Project>,
+    pub(crate) loaded_version: Option<u64>,
+    pub(crate) selected_id: Option<ProjectId>,
+    pub(crate) search: String,
+    pub(crate) status_filter: Option<ProjectStatus>,
+    pub(crate) sessions: Vec<ProjectSession>,
+    pub(crate) active_session: Option<ProjectSession>,
+    pub(crate) linked_tasks: Vec<Task>,
+    pub(crate) detail_key: Option<(ProjectId, u64)>,
+    pub(crate) git: Option<ProjectGitState>,
+    pub(crate) git_job: Option<GitJob>,
+}
+
+impl ProjectState {
+    pub(crate) fn new() -> Self {
+        Self {
+            projects: Vec::new(),
+            loaded_version: None,
+            selected_id: None,
+            search: String::new(),
+            status_filter: None,
+            sessions: Vec::new(),
+            active_session: None,
+            linked_tasks: Vec::new(),
+            detail_key: None,
+            git: None,
+            git_job: None,
         }
     }
 }

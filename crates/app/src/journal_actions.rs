@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 use eframe::egui::Context;
 use pcc_core::{JOURNAL_MODULE, PccError};
 use pcc_life::{JournalEntry, JournalEntryDraft, render_markdown};
+use pcc_tasks::{DueFilter, TaskFilter, TaskStatusFilter};
 
 use crate::app::PccApp;
 use crate::confirm::ConfirmDialog;
@@ -18,20 +19,32 @@ impl PccApp {
     pub(crate) fn ensure_journal(&mut self) {
         let entries_version = self.journal.entries_version;
         if entries_version != Some(self.data_version) {
-            let result = {
-                let Ok(workspace) = &self.workspace else {
-                    return;
-                };
-                workspace.journal.entries(&Default::default())
+            let result = if let Ok(workspace) = &self.workspace {
+                (|| -> pcc_core::Result<_> {
+                    let entries = workspace.journal.entries(&Default::default())?;
+                    let tasks = workspace.tasks.tasks(
+                        &TaskFilter {
+                            status: TaskStatusFilter::All,
+                            due: DueFilter::Any,
+                            limit: Some(500),
+                            ..TaskFilter::default()
+                        },
+                        self.current_date,
+                    )?;
+                    Ok((entries, tasks))
+                })()
+            } else {
+                return;
             };
             match result {
-                Ok(mut entries) => {
+                Ok((mut entries, tasks)) => {
                     sort_entries(&mut entries);
                     self.journal.entries = entries;
+                    self.journal.link_tasks = tasks;
                 }
                 Err(error) => self.toast(
                     ToastKind::Error,
-                    format!("Could not load journal entries: {error}"),
+                    format!("Could not load journal data: {error}"),
                 ),
             }
             self.journal.entries_version = Some(self.data_version);

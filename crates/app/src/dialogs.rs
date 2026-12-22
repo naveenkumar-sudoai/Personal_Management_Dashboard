@@ -7,6 +7,9 @@ use crate::calendar_editor::{self, EventEditorAction};
 use crate::confirm::{self, ConfirmResult};
 use crate::goal_editor::{self, GoalEditorAction, MilestoneEditorAction};
 use crate::organizer;
+use crate::project_editor::{
+    self, MilestoneEditorAction as ProjectMilestoneAction, ProjectEditorAction,
+};
 use crate::search::{self, SearchAction};
 use crate::task_editor::{self, TaskEditorAction};
 
@@ -18,6 +21,7 @@ impl PccApp {
             let lists = self.summary.lists.clone();
             let categories = self.summary.categories.clone();
             let goals = self.goal_state.goals.clone();
+            let projects = self.projects.projects.clone();
             let action = {
                 let editor = self
                     .task_editor
@@ -29,6 +33,7 @@ impl PccApp {
                     &lists,
                     &categories,
                     &goals,
+                    &projects,
                     &palette,
                     self.current_date,
                 )
@@ -38,7 +43,11 @@ impl PccApp {
                 TaskEditorAction::Cancel => self.task_editor = None,
                 TaskEditorAction::Save(draft) => {
                     let goal_id = self.task_editor.as_ref().and_then(|editor| editor.goal_id);
-                    self.save_task_from_editor(draft, goal_id);
+                    let project_id = self
+                        .task_editor
+                        .as_ref()
+                        .and_then(|editor| editor.project_id);
+                    self.save_task_from_editor(draft, goal_id, project_id);
                 }
             }
         }
@@ -115,6 +124,36 @@ impl PccApp {
             }
         }
 
+        if self.project_editor.is_some() {
+            let action = {
+                let editor = self
+                    .project_editor
+                    .as_mut()
+                    .expect("project editor presence was checked");
+                project_editor::show(ctx, editor, &palette)
+            };
+            match action {
+                ProjectEditorAction::None => {}
+                ProjectEditorAction::Cancel => self.project_editor = None,
+                ProjectEditorAction::Save(draft) => self.save_project_from_editor(draft),
+            }
+        }
+
+        if self.project_milestone_editor.is_some() {
+            let action = {
+                let editor = self
+                    .project_milestone_editor
+                    .as_mut()
+                    .expect("project milestone editor presence was checked");
+                project_editor::show_milestone(ctx, editor, &palette)
+            };
+            match action {
+                ProjectMilestoneAction::None => {}
+                ProjectMilestoneAction::Cancel => self.project_milestone_editor = None,
+                ProjectMilestoneAction::Save(draft) => self.save_project_milestone(draft),
+            }
+        }
+
         if self.confirm.is_some() {
             let result = {
                 let confirm = self
@@ -147,6 +186,12 @@ impl PccApp {
                         }
                         confirm::ConfirmAction::DeleteJournalEntry(entry_id) => {
                             self.delete_journal_entry(entry_id);
+                        }
+                        confirm::ConfirmAction::DeleteProject(project_id) => {
+                            self.delete_project(project_id);
+                        }
+                        confirm::ConfirmAction::DeleteProjectMilestone(milestone_id) => {
+                            self.delete_project_milestone(milestone_id);
                         }
                     }
                 }

@@ -18,10 +18,11 @@ use crate::calendar_editor::EventEditorState;
 use crate::confirm::ConfirmDialog;
 use crate::goal_editor::{GoalEditorState, MilestoneEditorState};
 use crate::organizer::OrganizerState;
+use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
 use crate::search::SearchState;
 use crate::state::{
     BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, JournalState, PlanningState,
-    TaskSummary, Toast, ToastKind, Workspace, error_text, today_local,
+    ProjectState, TaskSummary, Toast, ToastKind, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -69,6 +70,9 @@ pub(crate) struct PccApp {
     pub(crate) calendar: CalendarState,
     pub(crate) event_editor: Option<EventEditorState>,
     pub(crate) journal: JournalState,
+    pub(crate) projects: ProjectState,
+    pub(crate) project_editor: Option<ProjectEditorState>,
+    pub(crate) project_milestone_editor: Option<ProjectMilestoneEditorState>,
     pub(crate) home: HomeState,
     pub(crate) search: SearchState,
     pub(crate) task_editor: Option<TaskEditorState>,
@@ -139,6 +143,9 @@ impl PccApp {
             calendar: CalendarState::new(current_date),
             event_editor: None,
             journal: JournalState::new(current_date),
+            projects: ProjectState::new(),
+            project_editor: None,
+            project_milestone_editor: None,
             home: HomeState::default(),
             search: SearchState::default(),
             task_editor: None,
@@ -218,6 +225,8 @@ impl PccApp {
         self.goal_editor = None;
         self.milestone_editor = None;
         self.event_editor = None;
+        self.project_editor = None;
+        self.project_milestone_editor = None;
         self.confirm = None;
         if self.current_module != module_id {
             self.current_module = module_id.to_owned();
@@ -244,6 +253,8 @@ impl PccApp {
             || self.goal_editor.is_some()
             || self.milestone_editor.is_some()
             || self.event_editor.is_some()
+            || self.project_editor.is_some()
+            || self.project_milestone_editor.is_some()
             || self.confirm.is_some()
             || self.search.open
     }
@@ -333,6 +344,7 @@ impl PccApp {
 
         self.ensure_calendar();
         self.ensure_journal();
+        self.ensure_projects();
 
         self.refresh_search_results();
     }
@@ -475,6 +487,7 @@ impl PccApp {
                 PLANNING_MODULE => self.planning_view(ui),
                 pcc_core::CALENDAR_MODULE => self.calendar_view(ui),
                 pcc_core::JOURNAL_MODULE => self.journal_view(ui),
+                pcc_core::PROJECTS_MODULE => self.projects_view(ui),
                 pcc_core::AI_MODULE => self.assistant_view(ui),
                 SETTINGS_MODULE => self.settings_view(ui),
                 other => self.planned_view(ui, other),
@@ -490,6 +503,7 @@ impl PccApp {
                 self.goal_state = GoalState::default();
                 self.calendar = CalendarState::new(self.current_date);
                 self.journal = JournalState::new(self.current_date);
+                self.projects = ProjectState::new();
                 self.planning.loaded_key = None;
                 self.data_version = self.data_version.wrapping_add(1);
                 self.toast(ToastKind::Success, "Local data opened.");
@@ -566,6 +580,7 @@ impl eframe::App for PccApp {
         self.tick_toast(&ctx);
         self.poll_background_jobs(&ctx);
         self.poll_update_job(&ctx);
+        self.poll_git_job(&ctx);
         if matches!(
             self.update_state.phase,
             UpdatePhase::Installing | UpdatePhase::RollingBack
@@ -614,6 +629,11 @@ impl eframe::App for PccApp {
             let _ = handle.join();
         }
         if let Some(job) = self.integrity_job.take()
+            && let Some(handle) = job.handle
+        {
+            let _ = handle.join();
+        }
+        if let Some(job) = self.projects.git_job.take()
             && let Some(handle) = job.handle
         {
             let _ = handle.join();

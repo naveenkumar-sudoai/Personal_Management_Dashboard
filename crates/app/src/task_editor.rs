@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use eframe::egui::{self, Align, Context, Id, Key, Layout, Modifiers, RichText, TextEdit};
-use pcc_life::{Goal, GoalId};
+use pcc_life::{Goal, GoalId, Project, ProjectId};
 use pcc_tasks::{
     SubtaskDraft, Task, TaskCategory, TaskDraft, TaskList, TaskPriority, TaskRecurrence,
 };
@@ -25,6 +25,7 @@ pub(crate) enum TaskEditorAction {
 pub(crate) struct TaskEditorState {
     pub(crate) task_id: Option<pcc_tasks::TaskId>,
     pub(crate) goal_id: Option<GoalId>,
+    pub(crate) project_id: Option<ProjectId>,
     pub(crate) completed_at: Option<DateTime<Utc>>,
     pub(crate) draft: TaskDraft,
     pub(crate) due_text: String,
@@ -40,6 +41,7 @@ impl TaskEditorState {
         Self {
             task_id: None,
             goal_id: None,
+            project_id: None,
             completed_at: None,
             draft: TaskDraft::new(list_id),
             due_text: String::new(),
@@ -51,10 +53,15 @@ impl TaskEditorState {
     }
 
     /// Start editing an existing task.
-    pub(crate) fn from_task(task: &Task, goal_id: Option<GoalId>) -> Self {
+    pub(crate) fn from_task(
+        task: &Task,
+        goal_id: Option<GoalId>,
+        project_id: Option<ProjectId>,
+    ) -> Self {
         Self {
             task_id: Some(task.id),
             goal_id,
+            project_id,
             completed_at: task.completed_at,
             draft: TaskDraft::from_task(task),
             due_text: task
@@ -94,12 +101,16 @@ fn parse_due_text(value: &str) -> Result<Option<NaiveDate>, String> {
 }
 
 /// Render the modal and return the requested action.
+// The editor intentionally receives all native lookup sources so its own combo
+// boxes can be rendered without coupling it to application state.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn show(
     ctx: &Context,
     state: &mut TaskEditorState,
     lists: &[TaskList],
     categories: &[TaskCategory],
     goals: &[Goal],
+    projects: &[Project],
     palette: &Palette,
     today: NaiveDate,
 ) -> TaskEditorAction {
@@ -247,6 +258,27 @@ pub(crate) fn show(
                                     &mut state.goal_id,
                                     Some(goal.id),
                                     format!("{} ({})", goal.title, goal.status.label()),
+                                );
+                            }
+                        });
+
+                    ui.add_space(10.0);
+                    ui::field_label(ui, palette, "Project");
+                    let project_label = state
+                        .project_id
+                        .and_then(|id| projects.iter().find(|project| project.id == id))
+                        .map(|project| format!("{} ({})", project.name, project.status.label()))
+                        .unwrap_or_else(|| "No project".to_owned());
+                    egui::ComboBox::from_id_salt("task_editor_project")
+                        .selected_text(project_label)
+                        .width(ui.available_width())
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut state.project_id, None, "No project");
+                            for project in projects {
+                                ui.selectable_value(
+                                    &mut state.project_id,
+                                    Some(project.id),
+                                    format!("{} ({})", project.name, project.status.label()),
                                 );
                             }
                         });

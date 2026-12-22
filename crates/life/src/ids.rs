@@ -65,6 +65,7 @@ define_id!(MilestoneId);
 define_id!(CalendarEventId);
 define_id!(JournalEntryId);
 define_id!(ProjectId);
+define_id!(ProjectMilestoneId);
 define_id!(ProjectSessionId);
 define_id!(RoutineId);
 define_id!(WellnessLogId);
