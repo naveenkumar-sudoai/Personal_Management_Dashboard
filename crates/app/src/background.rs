@@ -127,7 +127,11 @@ impl PccApp {
             ctx.request_repaint_after(Duration::from_millis(150));
         }
 
-        let integrity_result = match self.integrity_job.as_ref().map(|job| job.receiver.try_recv()) {
+        let integrity_result = match self
+            .integrity_job
+            .as_ref()
+            .map(|job| job.receiver.try_recv())
+        {
             Some(Ok(result)) => Some(result),
             Some(Err(mpsc::TryRecvError::Disconnected)) => Some(Err(
                 "The integrity-check worker stopped unexpectedly.".to_owned(),
@@ -141,10 +145,9 @@ impl PccApp {
                 let _ = handle.join();
             }
             match &result {
-                Ok(report) if report.ok => self.toast(
-                    ToastKind::Success,
-                    "Database integrity check passed.",
-                ),
+                Ok(report) if report.ok => {
+                    self.toast(ToastKind::Success, "Database integrity check passed.")
+                }
                 Ok(report) => self.toast(
                     ToastKind::Error,
                     format!(
@@ -174,5 +177,4 @@ impl PccApp {
             self.start_backup(ctx, false);
         }
     }
-
 }

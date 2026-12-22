@@ -90,10 +90,7 @@ impl PccApp {
         ];
         let selected = ctx.input_mut(|input| {
             keys.iter().position(|key| {
-                input.consume_shortcut(&egui::KeyboardShortcut::new(
-                    egui::Modifiers::COMMAND,
-                    *key,
-                ))
+                input.consume_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, *key))
             })
         });
         if let Some(index) = selected
@@ -103,5 +100,4 @@ impl PccApp {
             self.navigate_to(&module_id);
         }
     }
-
 }

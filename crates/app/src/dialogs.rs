@@ -68,13 +68,7 @@ impl PccApp {
 
         if self.search.open {
             let modules = self.visible_modules();
-            let action = search::show(
-                ctx,
-                &mut self.search,
-                &modules,
-                self.current_date,
-                &palette,
-            );
+            let action = search::show(ctx, &mut self.search, &modules, self.current_date, &palette);
             match action {
                 SearchAction::None => {}
                 SearchAction::Close => self.search.close(),
@@ -89,5 +83,4 @@ impl PccApp {
             }
         }
     }
-
 }

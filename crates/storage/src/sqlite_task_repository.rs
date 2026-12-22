@@ -10,9 +10,7 @@ use pcc_tasks::{
     calendar_week_bounds,
 };
 use rusqlite::types::Value;
-use rusqlite::{
-    Connection, OptionalExtension, Row, Transaction, params, params_from_iter,
-};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params, params_from_iter};
 use uuid::Uuid;
 
 use crate::database::Database;
@@ -155,13 +153,17 @@ fn duplicate_task_error(operation: &str, error: rusqlite::Error) -> PccError {
 
 fn parse_id<T: FromStr<Err = uuid::Error>>(value: &str, field: &str) -> Result<T> {
     value.parse().map_err(|error| {
-        PccError::Database(format!("Invalid {field} identifier stored in the database: {error}"))
+        PccError::Database(format!(
+            "Invalid {field} identifier stored in the database: {error}"
+        ))
     })
 }
 
 fn parse_date(value: &str, field: &str) -> Result<NaiveDate> {
     NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|error| {
-        PccError::Database(format!("Invalid {field} date stored in the database: {error}"))
+        PccError::Database(format!(
+            "Invalid {field} date stored in the database: {error}"
+        ))
     })
 }
 
@@ -236,7 +238,11 @@ fn load_tags(connection: &Connection, task_id: &str) -> Result<Vec<String>> {
     Ok(tags)
 }
 
-fn load_subtasks(connection: &Connection, task_id: TaskId, task_id_text: &str) -> Result<Vec<Subtask>> {
+fn load_subtasks(
+    connection: &Connection,
+    task_id: TaskId,
+    task_id_text: &str,
+) -> Result<Vec<Subtask>> {
     let mut statement = connection
         .prepare(
             "SELECT id, title, completed, position, created_at, updated_at
@@ -340,11 +346,7 @@ fn remove_unused_tags(transaction: &Transaction<'_>) -> Result<()> {
     Ok(())
 }
 
-fn ensure_tag(
-    transaction: &Transaction<'_>,
-    name: &str,
-    now: &DateTime<Utc>,
-) -> Result<String> {
+fn ensure_tag(transaction: &Transaction<'_>, name: &str, now: &DateTime<Utc>) -> Result<String> {
     let existing: Option<String> = transaction
         .query_row(
             "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
@@ -380,7 +382,9 @@ fn upsert_task(transaction: &Transaction<'_>, task: &Task) -> Result<()> {
     let category_id = task.category_id.map(|id| id.to_string());
     let recurrence_source_id = task.recurrence_source_id.map(|id| id.to_string());
     let completed_at = task.completed_at.as_ref().map(format_timestamp);
-    let due_date = task.due_date.map(|date| date.format("%Y-%m-%d").to_string());
+    let due_date = task
+        .due_date
+        .map(|date| date.format("%Y-%m-%d").to_string());
 
     transaction
         .execute(

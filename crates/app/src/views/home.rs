@@ -185,9 +185,17 @@ impl PccApp {
                         .color(palette.muted),
                 );
                 ui.add_space(6.0);
-                if ui.add(egui::Button::new(
-                    RichText::new("+ Add a task").size(12.0).color(palette.accent),
-                ).frame(false)).clicked() {
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("+ Add a task")
+                                .size(12.0)
+                                .color(palette.accent),
+                        )
+                        .frame(false),
+                    )
+                    .clicked()
+                {
                     new_task = true;
                 }
             } else {
@@ -200,9 +208,7 @@ impl PccApp {
                         let response = ui
                             .add(
                                 Label::new(
-                                    RichText::new(&task.title)
-                                        .size(13.0)
-                                        .color(palette.text),
+                                    RichText::new(&task.title).size(13.0).color(palette.text),
                                 )
                                 .sense(Sense::click())
                                 .truncate(),
@@ -281,9 +287,7 @@ impl PccApp {
                         let title = ui
                             .add(
                                 Label::new(
-                                    RichText::new(&task.title)
-                                        .size(12.5)
-                                        .color(palette.text),
+                                    RichText::new(&task.title).size(12.5).color(palette.text),
                                 )
                                 .sense(Sense::click())
                                 .truncate(),
@@ -295,11 +299,7 @@ impl PccApp {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if let Some(due_date) = task.due_date {
                                 let (label, _) = formatting::due_text(due_date, today);
-                                ui.label(
-                                    RichText::new(label)
-                                        .size(10.5)
-                                        .color(palette.muted),
-                                );
+                                ui.label(RichText::new(label).size(10.5).color(palette.muted));
                             }
                         });
                     });
@@ -358,7 +358,13 @@ impl PccApp {
     }
 }
 
-fn card_header(ui: &mut Ui, palette: &Palette, icon: &str, title: &str, action: Option<&str>) -> bool {
+fn card_header(
+    ui: &mut Ui,
+    palette: &Palette,
+    icon: &str,
+    title: &str,
+    action: Option<&str>,
+) -> bool {
     let mut clicked = false;
     ui.horizontal(|ui| {
         ui::card_title(ui, palette, icon, title);
@@ -390,6 +396,10 @@ fn stat(ui: &mut Ui, label: &str, value: u32, color: egui::Color32) {
                 .color(color)
                 .strong(),
         );
-        ui.label(RichText::new(label).size(10.5).color(ui.visuals().weak_text_color()));
+        ui.label(
+            RichText::new(label)
+                .size(10.5)
+                .color(ui.visuals().weak_text_color()),
+        );
     });
 }

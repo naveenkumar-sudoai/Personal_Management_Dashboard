@@ -59,8 +59,8 @@ impl PccApp {
                     .show(ui, |ui| {
                         ui.set_max_width(360.0);
                         ui.horizontal(|ui| {
-                            let (rect, _) =
-                                ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
+                            let (rect, _) = ui
+                                .allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
                             ui.painter().circle_filled(
                                 rect.center(),
                                 10.0,
@@ -73,11 +73,7 @@ impl PccApp {
                                 FontId::proportional(12.0),
                                 foreground,
                             );
-                            ui.label(
-                                RichText::new(&toast.message)
-                                    .size(12.0)
-                                    .color(palette.text),
-                            );
+                            ui.label(RichText::new(&toast.message).size(12.0).color(palette.text));
                             if ui
                                 .add(
                                     egui::Button::new(
@@ -96,5 +92,4 @@ impl PccApp {
             self.toast = None;
         }
     }
-
 }

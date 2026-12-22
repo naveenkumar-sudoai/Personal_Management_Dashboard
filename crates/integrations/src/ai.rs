@@ -261,7 +261,10 @@ mod tests {
         let count = ids.len();
         ids.dedup();
         assert_eq!(ids.len(), count);
-        assert_eq!(AiProviderKind::from_id("deepseek"), Some(AiProviderKind::DeepSeek));
+        assert_eq!(
+            AiProviderKind::from_id("deepseek"),
+            Some(AiProviderKind::DeepSeek)
+        );
         assert!(AiProviderKind::from_id("missing").is_none());
     }
 

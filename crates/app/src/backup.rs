@@ -22,9 +22,7 @@ pub(crate) fn next_backup_path(directory: &Path, now: DateTime<Utc>) -> PathBuf 
     }
 
     for sequence in 1..=9999 {
-        let candidate = directory.join(format!(
-            "{BACKUP_PREFIX}{stamp}-{sequence}{BACKUP_SUFFIX}"
-        ));
+        let candidate = directory.join(format!("{BACKUP_PREFIX}{stamp}-{sequence}{BACKUP_SUFFIX}"));
         if !candidate.exists() {
             return candidate;
         }
@@ -69,10 +67,7 @@ pub(crate) fn latest_backup(directory: &Path) -> Option<BackupFileInfo> {
 }
 
 /// Whether an automatic backup is due.
-pub(crate) fn automatic_backup_due(
-    latest: Option<&BackupFileInfo>,
-    interval_hours: u32,
-) -> bool {
+pub(crate) fn automatic_backup_due(latest: Option<&BackupFileInfo>, interval_hours: u32) -> bool {
     let Some(latest) = latest else {
         return true;
     };

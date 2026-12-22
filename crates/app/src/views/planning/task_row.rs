@@ -11,10 +11,7 @@ use crate::ui;
 /// Interaction produced by a task row.
 pub(super) enum TaskRowAction {
     None,
-    Toggle {
-        id: TaskId,
-        completed: bool,
-    },
+    Toggle { id: TaskId, completed: bool },
     Open(Task),
     Delete(Task),
 }
@@ -41,9 +38,8 @@ pub(super) fn task_row(
         ui.vertical(|ui| {
             ui.set_width(content_width);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let menu = ui.menu_button(
-                    RichText::new("⋯").size(17.0).color(palette.muted),
-                    |ui| {
+                let menu =
+                    ui.menu_button(RichText::new("⋯").size(17.0).color(palette.muted), |ui| {
                         if ui.button("Edit task").clicked() {
                             action = TaskRowAction::Open(task.clone());
                             ui.close();
@@ -68,14 +64,15 @@ pub(super) fn task_row(
                             action = TaskRowAction::Delete(task.clone());
                             ui.close();
                         }
-                    },
-                );
+                    });
                 menu.response.on_hover_text("Task actions");
 
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    let mut title = RichText::new(&task.title)
-                        .size(13.2)
-                        .color(if completed { palette.muted } else { palette.text });
+                    let mut title = RichText::new(&task.title).size(13.2).color(if completed {
+                        palette.muted
+                    } else {
+                        palette.text
+                    });
                     if completed {
                         title = title.strikethrough();
                     }
@@ -150,7 +147,9 @@ fn metadata(
         );
 
         if let Some(category_id) = task.category_id
-            && let Some(category) = categories.iter().find(|category| category.id == category_id)
+            && let Some(category) = categories
+                .iter()
+                .find(|category| category.id == category_id)
         {
             ui.label(
                 RichText::new(&category.name)

@@ -145,12 +145,14 @@ fn build_style(theme: ThemeMode, appearance: &AppearanceConfig) -> Style {
     let compact = appearance.density == Density::Compact;
     let dark = palette.dark;
 
-    let mut style = Style::default();
-    style.visuals = match theme {
-        ThemeMode::Dark => Visuals::dark(),
-        ThemeMode::Light => Visuals::light(),
+    let mut style = Style {
+        visuals: match theme {
+            ThemeMode::Dark => Visuals::dark(),
+            ThemeMode::Light => Visuals::light(),
+        },
+        animation_time: 0.12,
+        ..Default::default()
     };
-    style.animation_time = 0.12;
     style.spacing.item_spacing = if compact {
         egui::vec2(8.0, 6.0)
     } else {
@@ -177,11 +179,23 @@ fn build_style(theme: ThemeMode, appearance: &AppearanceConfig) -> Style {
     let body = if compact { 13.5 } else { 14.0 };
     let heading = if compact { 22.0 } else { 24.0 };
     style.text_styles = BTreeMap::from([
-        (TextStyle::Heading, FontId::new(heading, FontFamily::Proportional)),
+        (
+            TextStyle::Heading,
+            FontId::new(heading, FontFamily::Proportional),
+        ),
         (TextStyle::Body, FontId::new(body, FontFamily::Proportional)),
-        (TextStyle::Monospace, FontId::new(12.5, FontFamily::Monospace)),
-        (TextStyle::Button, FontId::new(body - 0.5, FontFamily::Proportional)),
-        (TextStyle::Small, FontId::new(11.5, FontFamily::Proportional)),
+        (
+            TextStyle::Monospace,
+            FontId::new(12.5, FontFamily::Monospace),
+        ),
+        (
+            TextStyle::Button,
+            FontId::new(body - 0.5, FontFamily::Proportional),
+        ),
+        (
+            TextStyle::Small,
+            FontId::new(11.5, FontFamily::Proportional),
+        ),
     ]);
 
     let mut visuals = style.visuals;

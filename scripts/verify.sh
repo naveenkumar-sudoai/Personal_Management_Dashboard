@@ -5,6 +5,9 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 export CARGO_HOME="$root/.cargo-home"
 export CARGO_TARGET_DIR="$root/target"
+if [ -d "$root/.tools/rust-components/usr/bin" ]; then
+    export PATH="$root/.tools/rust-components/usr/bin:$PATH"
+fi
 
 cd "$root"
 

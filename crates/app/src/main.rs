@@ -12,8 +12,8 @@ mod search;
 mod shortcuts;
 mod state;
 mod task_editor;
-mod toast;
 mod theme;
+mod toast;
 mod ui;
 mod views;
 
@@ -74,9 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     eframe::run_native(
         "Personal Command Center",
         native_options,
-        Box::new(move |creation_context| {
-            Ok(Box::new(PccApp::new(creation_context, boot)))
-        }),
+        Box::new(move |creation_context| Ok(Box::new(PccApp::new(creation_context, boot)))),
     )?;
     Ok(())
 }

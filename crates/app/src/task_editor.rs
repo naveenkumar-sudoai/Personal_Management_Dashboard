@@ -1,9 +1,7 @@
 //! Task creation/editing modal.
 
 use chrono::{DateTime, NaiveDate, Utc};
-use eframe::egui::{
-    self, Align, Context, Id, Key, Layout, Modifiers, RichText, TextEdit,
-};
+use eframe::egui::{self, Align, Context, Id, Key, Layout, Modifiers, RichText, TextEdit};
 use pcc_tasks::{
     SubtaskDraft, Task, TaskCategory, TaskDraft, TaskList, TaskPriority, TaskRecurrence,
 };
@@ -310,9 +308,11 @@ pub(crate) fn show(
                     });
                     if state.draft.subtasks.is_empty() {
                         ui.label(
-                            RichText::new("No subtasks. Add one only if it helps break down the task.")
-                                .size(11.5)
-                                .color(palette.muted),
+                            RichText::new(
+                                "No subtasks. Add one only if it helps break down the task.",
+                            )
+                            .size(11.5)
+                            .color(palette.muted),
                         );
                     }
 
@@ -375,7 +375,9 @@ pub(crate) fn show(
                 );
             });
 
-            if save_clicked || ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::Enter)) {
+            if save_clicked
+                || ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::Enter))
+            {
                 match state.build_draft() {
                     Ok(draft) => {
                         state.error = None;

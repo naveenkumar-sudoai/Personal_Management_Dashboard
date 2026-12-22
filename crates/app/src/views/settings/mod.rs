@@ -3,12 +3,8 @@
 
 mod system;
 
-use eframe::egui::{
-    self, Align, Checkbox, Layout, RichText, ScrollArea, Ui,
-};
-use pcc_core::{
-    Accent, Density, ModuleStatus, ThemeMode, WidgetSize, dashboard_widget, module,
-};
+use eframe::egui::{self, Align, Checkbox, Layout, RichText, ScrollArea, Ui};
+use pcc_core::{Accent, Density, ModuleStatus, ThemeMode, WidgetSize, dashboard_widget, module};
 
 use crate::app::PccApp;
 use crate::theme::Palette;
@@ -188,11 +184,7 @@ impl PccApp {
                         ui.label(
                             RichText::new(format!("{}  {}", definition.icon, definition.name))
                                 .size(13.0)
-                                .color(if visible {
-                                    palette.text
-                                } else {
-                                    palette.muted
-                                }),
+                                .color(if visible { palette.text } else { palette.muted }),
                         );
                         let status_color = match definition.status {
                             ModuleStatus::Available => palette.muted,
@@ -338,11 +330,13 @@ impl PccApp {
                                         definition.icon, definition.name
                                     ))
                                     .size(12.5)
-                                    .color(if definition.available {
-                                        palette.text
-                                    } else {
-                                        palette.muted
-                                    }),
+                                    .color(
+                                        if definition.available {
+                                            palette.text
+                                        } else {
+                                            palette.muted
+                                        },
+                                    ),
                                 );
                                 ui.label(
                                     RichText::new(definition.description)
@@ -396,11 +390,7 @@ pub(super) fn settings_card<R>(
     ui::card(palette).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui::card_title(ui, palette, icon, title);
-        ui.label(
-            RichText::new(description)
-                .size(11.5)
-                .color(palette.muted),
-        );
+        ui.label(RichText::new(description).size(11.5).color(palette.muted));
         ui.add_space(8.0);
         inner = Some(add_contents(ui));
     });
@@ -446,11 +436,7 @@ fn settings_shortcuts(ui: &mut Ui, palette: &Palette) {
             ] {
                 ui.horizontal(|ui| {
                     ui::pill(ui, keys, palette.text, palette.elevated);
-                    ui.label(
-                        RichText::new(description)
-                            .size(12.0)
-                            .color(palette.muted),
-                    );
+                    ui.label(RichText::new(description).size(12.0).color(palette.muted));
                 });
             }
         },

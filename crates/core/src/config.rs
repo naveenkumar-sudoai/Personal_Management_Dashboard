@@ -68,7 +68,13 @@ impl Accent {
     }
 
     /// All choices in display order.
-    pub const ALL: [Self; 5] = [Self::Teal, Self::Blue, Self::Violet, Self::Amber, Self::Rose];
+    pub const ALL: [Self; 5] = [
+        Self::Teal,
+        Self::Blue,
+        Self::Violet,
+        Self::Amber,
+        Self::Rose,
+    ];
 }
 
 /// Layout density.
@@ -195,7 +201,8 @@ impl NavigationConfig {
 
     fn normalize(&mut self) {
         let mut seen = HashSet::new();
-        self.modules.retain(|preference| seen.insert(preference.id.clone()));
+        self.modules
+            .retain(|preference| seen.insert(preference.id.clone()));
 
         // Preserve unknown ids for forward compatibility, but always register every
         // built-in module at least once.
@@ -270,7 +277,8 @@ impl DashboardConfig {
 
     fn normalize(&mut self) {
         let mut seen = HashSet::new();
-        self.widgets.retain(|preference| seen.insert(preference.id.clone()));
+        self.widgets
+            .retain(|preference| seen.insert(preference.id.clone()));
 
         for definition in DASHBOARD_WIDGETS {
             if !seen.contains(definition.id) {
@@ -367,19 +375,11 @@ impl BackupConfig {
 }
 
 /// Explicit opt-in launch-at-login setting. Disabled by default.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct StartupConfig {
     /// Whether the user has enabled the application-owned XDG autostart entry.
     pub launch_at_login: bool,
-}
-
-impl Default for StartupConfig {
-    fn default() -> Self {
-        Self {
-            launch_at_login: false,
-        }
-    }
 }
 
 /// Complete user configuration.
@@ -499,10 +499,7 @@ impl ConfigStore {
         };
 
         let mut config: AppConfig = toml::from_str(&text).map_err(|error| {
-            PccError::config(format!(
-                "Could not parse {}: {error}",
-                self.path.display()
-            ))
+            PccError::config(format!("Could not parse {}: {error}", self.path.display()))
         })?;
 
         if config.schema_version > CONFIG_SCHEMA_VERSION {
@@ -534,15 +531,19 @@ impl ConfigStore {
             .map_err(|error| PccError::config(format!("Could not serialize settings: {error}")))?;
 
         let temporary = self.path.with_extension("toml.tmp");
-        let mut file = File::create(&temporary)
-            .map_err(|error| PccError::io("create temporary configuration", temporary.display(), error))?;
+        let mut file = File::create(&temporary).map_err(|error| {
+            PccError::io("create temporary configuration", temporary.display(), error)
+        })?;
         set_owner_only(&file, &temporary)?;
-        file.write_all(text.as_bytes())
-            .map_err(|error| PccError::io("write temporary configuration", temporary.display(), error))?;
-        file.write_all(b"\n")
-            .map_err(|error| PccError::io("write temporary configuration", temporary.display(), error))?;
-        file.sync_all()
-            .map_err(|error| PccError::io("flush temporary configuration", temporary.display(), error))?;
+        file.write_all(text.as_bytes()).map_err(|error| {
+            PccError::io("write temporary configuration", temporary.display(), error)
+        })?;
+        file.write_all(b"\n").map_err(|error| {
+            PccError::io("write temporary configuration", temporary.display(), error)
+        })?;
+        file.sync_all().map_err(|error| {
+            PccError::io("flush temporary configuration", temporary.display(), error)
+        })?;
 
         if let Err(error) = fs::rename(&temporary, &self.path) {
             let _ = fs::remove_file(&temporary);
@@ -601,14 +602,17 @@ mod tests {
         assert_eq!(config.navigation.modules.len(), MODULES.len());
         assert_eq!(config.dashboard.widgets.len(), DASHBOARD_WIDGETS.len());
         assert!(config.module_visible(HOME_MODULE));
-        assert!(config.ai.external_requests_enabled == false);
+        assert!(!config.ai.external_requests_enabled);
         assert!(!config.startup.launch_at_login);
     }
 
     #[test]
     fn normalize_adds_missing_modules_and_forces_essentials_visible() {
         let mut config = AppConfig::default();
-        config.navigation.modules.retain(|module| module.id == PLANNING_MODULE);
+        config
+            .navigation
+            .modules
+            .retain(|module| module.id == PLANNING_MODULE);
         config.navigation.modules[0].visible = false;
         config.navigation.last_module = PLANNING_MODULE.to_owned();
 
@@ -673,7 +677,12 @@ mod tests {
             .expect("meal widget")
             .enabled = true;
         config.normalize();
-        assert!(!config.enabled_available_widgets().iter().any(|widget| widget.id == "meal_plan"));
+        assert!(
+            !config
+                .enabled_available_widgets()
+                .iter()
+                .any(|widget| widget.id == "meal_plan")
+        );
     }
 
     #[test]
@@ -708,8 +717,11 @@ mod tests {
         let directory = test_directory("config-schema");
         let path = directory.join("config.toml");
         let store = ConfigStore::new(&path);
-        fs::write(&path, format!("schema_version = {}\n", CONFIG_SCHEMA_VERSION + 1))
-            .expect("write config");
+        fs::write(
+            &path,
+            format!("schema_version = {}\n", CONFIG_SCHEMA_VERSION + 1),
+        )
+        .expect("write config");
         let error = store.load().expect_err("newer schema must fail");
         assert!(matches!(error, PccError::Config(_)));
         let _ = fs::remove_dir_all(directory);

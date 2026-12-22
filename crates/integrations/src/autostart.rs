@@ -122,20 +122,21 @@ impl AutostartService {
         })?;
 
         let contents = desktop_entry(executable);
-        let temporary = self.autostart_dir.join(format!(
-            ".{AUTOSTART_FILE_NAME}.tmp-{}",
-            std::process::id()
-        ));
+        let temporary = self
+            .autostart_dir
+            .join(format!(".{AUTOSTART_FILE_NAME}.tmp-{}", std::process::id()));
         let mut file = File::create(&temporary).map_err(|error| {
-            PccError::io("create autostart temporary file", temporary.display(), error)
+            PccError::io(
+                "create autostart temporary file",
+                temporary.display(),
+                error,
+            )
         })?;
         set_readable_permissions(&file, &temporary)?;
-        file.write_all(contents.as_bytes()).map_err(|error| {
-            PccError::io("write autostart entry", temporary.display(), error)
-        })?;
-        file.sync_all().map_err(|error| {
-            PccError::io("flush autostart entry", temporary.display(), error)
-        })?;
+        file.write_all(contents.as_bytes())
+            .map_err(|error| PccError::io("write autostart entry", temporary.display(), error))?;
+        file.sync_all()
+            .map_err(|error| PccError::io("flush autostart entry", temporary.display(), error))?;
         drop(file);
 
         if let Err(error) = fs::rename(&temporary, &existing) {
@@ -171,9 +172,7 @@ impl AutostartService {
 }
 
 fn is_managed(contents: &str) -> bool {
-    contents
-        .lines()
-        .any(|line| line.trim() == MANAGED_MARKER)
+    contents.lines().any(|line| line.trim() == MANAGED_MARKER)
 }
 
 fn desktop_entry(executable: &Path) -> String {
@@ -274,9 +273,11 @@ mod tests {
         service
             .enable(Path::new("/opt/pcc"))
             .expect("update owned entry");
-        assert!(fs::read_to_string(service.entry_path())
-            .expect("read updated entry")
-            .contains("Exec=\"/opt/pcc\""));
+        assert!(
+            fs::read_to_string(service.entry_path())
+                .expect("read updated entry")
+                .contains("Exec=\"/opt/pcc\"")
+        );
 
         service.disable().expect("disable");
         assert_eq!(service.status().expect("status"), AutostartStatus::Absent);
@@ -293,11 +294,17 @@ mod tests {
         let original = "[Desktop Entry]\nName=Something Else\nExec=/bin/true\n";
         fs::write(service.entry_path(), original).expect("write foreign entry");
 
-        assert_eq!(service.status().expect("status"), AutostartStatus::Unmanaged);
+        assert_eq!(
+            service.status().expect("status"),
+            AutostartStatus::Unmanaged
+        );
         let enable_error = service
             .enable(Path::new("/opt/pcc"))
             .expect_err("must refuse to overwrite foreign entry");
-        assert!(enable_error.to_string().contains("not managed"), "{enable_error}");
+        assert!(
+            enable_error.to_string().contains("not managed"),
+            "{enable_error}"
+        );
         assert_eq!(
             fs::read_to_string(service.entry_path()).expect("read foreign entry"),
             original
@@ -306,7 +313,10 @@ mod tests {
         let disable_error = service
             .disable()
             .expect_err("must refuse to delete foreign entry");
-        assert!(disable_error.to_string().contains("not managed"), "{disable_error}");
+        assert!(
+            disable_error.to_string().contains("not managed"),
+            "{disable_error}"
+        );
         assert_eq!(
             fs::read_to_string(service.entry_path()).expect("read foreign entry"),
             original

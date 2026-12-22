@@ -2,9 +2,7 @@
 
 mod task_row;
 
-use eframe::egui::{
-    self, Align, ComboBox, Layout, Margin, RichText, ScrollArea, TextEdit, Ui,
-};
+use eframe::egui::{self, Align, ComboBox, Layout, Margin, RichText, ScrollArea, TextEdit, Ui};
 use pcc_tasks::TaskPriority;
 
 use crate::app::PccApp;
@@ -123,12 +121,7 @@ impl PccApp {
 
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(title)
-                        .size(21.0)
-                        .color(palette.text)
-                        .strong(),
-                );
+                ui.label(RichText::new(title).size(21.0).color(palette.text).strong());
                 ui.label(
                     RichText::new(if has_filters {
                         format!("{count_text} matching")
@@ -196,11 +189,7 @@ impl PccApp {
                 .selected_text(selected_priority)
                 .width(130.0)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.planning.priority_filter,
-                        None,
-                        "All priorities",
-                    );
+                    ui.selectable_value(&mut self.planning.priority_filter, None, "All priorities");
                     for priority in TaskPriority::ALL {
                         ui.selectable_value(
                             &mut self.planning.priority_filter,
@@ -249,7 +238,8 @@ impl PccApp {
             .max_height(ui.available_height().max(160.0))
             .show(ui, |ui| {
                 if tasks.is_empty() {
-                    let (empty_title, empty_body) = empty_state_text(self.planning.view, has_filters);
+                    let (empty_title, empty_body) =
+                        empty_state_text(self.planning.view, has_filters);
                     ui::card(palette).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         ui::empty_state(ui, palette, "✓", empty_title, empty_body);
@@ -268,13 +258,8 @@ impl PccApp {
                     ui::card(palette).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         for (index, task) in tasks.iter().enumerate() {
-                            let action = task_row(
-                                ui,
-                                task,
-                                palette,
-                                &categories,
-                                self.current_date,
-                            );
+                            let action =
+                                task_row(ui, task, palette, &categories, self.current_date);
                             if !matches!(action, TaskRowAction::None) {
                                 row_actions.push(action);
                             }

@@ -266,7 +266,7 @@ impl PlanningState {
     pub(crate) fn key(&self, data_version: u64) -> PlanningLoadedKey {
         PlanningLoadedKey {
             data_version,
-            view: self.view.clone(),
+            view: self.view,
             search: self.search.clone(),
             category_filter: self.category_filter,
             priority_filter: self.priority_filter,

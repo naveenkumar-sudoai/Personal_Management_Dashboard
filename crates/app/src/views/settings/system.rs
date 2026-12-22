@@ -209,23 +209,16 @@ impl PccApp {
                     request_change = Some(desired);
                 }
                 ui.add_space(4.0);
-                ui.label(
-                    RichText::new(status_text)
-                        .size(11.5)
-                        .color(if unmanaged {
-                            palette.warning
-                        } else {
-                            palette.muted
-                        }),
-                );
+                ui.label(RichText::new(status_text).size(11.5).color(if unmanaged {
+                    palette.warning
+                } else {
+                    palette.muted
+                }));
                 if let Some(path) = &entry_path {
                     ui.label(
-                        RichText::new(format!(
-                            "Managed entry: {}",
-                            path.to_string_lossy()
-                        ))
-                        .size(10.5)
-                        .color(palette.muted),
+                        RichText::new(format!("Managed entry: {}", path.to_string_lossy()))
+                            .size(10.5)
+                            .color(palette.muted),
                     );
                 }
                 if let Some(error) = &service_error {
@@ -342,12 +335,10 @@ impl PccApp {
                 ui.separator();
                 ui.add_space(8.0);
 
-                let auto_response = ui.add(
-                    Checkbox::new(
-                        &mut self.config.backup.auto_backup,
-                        "Create an automatic backup during startup when one is due",
-                    ),
-                );
+                let auto_response = ui.add(Checkbox::new(
+                    &mut self.config.backup.auto_backup,
+                    "Create an automatic backup during startup when one is due",
+                ));
                 changed |= auto_response.changed();
                 ui.horizontal(|ui| {
                     ui.label(
@@ -430,11 +421,7 @@ impl PccApp {
                     }
                     if integrity_running {
                         ui.spinner();
-                        ui.label(
-                            RichText::new("Checking…")
-                                .size(11.5)
-                                .color(palette.muted),
-                        );
+                        ui.label(RichText::new("Checking…").size(11.5).color(palette.muted));
                     }
                 });
                 match &last_integrity {

@@ -22,8 +22,7 @@ impl PccApp {
             .frame(ui::sidebar_frame(&palette))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    let (rect, _) =
-                        ui.allocate_exact_size(egui::vec2(34.0, 34.0), Sense::hover());
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(34.0, 34.0), Sense::hover());
                     ui.painter()
                         .rect_filled(rect, CornerRadius::same(10), palette.accent);
                     ui.painter().text(
@@ -60,8 +59,7 @@ impl PccApp {
                     .max_height(scroll_height)
                     .show(ui, |ui| {
                         for module_definition in &modules {
-                            let marker =
-                                status_marker_color(module_definition.status, &palette);
+                            let marker = status_marker_color(module_definition.status, &palette);
                             let response = ui::nav_item(
                                 ui,
                                 &palette,
@@ -85,12 +83,9 @@ impl PccApp {
                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new(format!(
-                            "Local-first · v{}",
-                            env!("CARGO_PKG_VERSION")
-                        ))
-                        .size(10.5)
-                        .color(palette.muted),
+                        RichText::new(format!("Local-first · v{}", env!("CARGO_PKG_VERSION")))
+                            .size(10.5)
+                            .color(palette.muted),
                     );
                     ui.label(
                         RichText::new("Data stays on this device")
@@ -131,11 +126,7 @@ impl PccApp {
                                 .color(palette.text)
                                 .strong(),
                         );
-                        ui.label(
-                            RichText::new(date)
-                                .size(11.5)
-                                .color(palette.muted),
-                        );
+                        ui.label(RichText::new(date).size(11.5).color(palette.muted));
                     });
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -143,13 +134,11 @@ impl PccApp {
                             open_new_task = true;
                         }
 
-                        let ai_text = RichText::new("✦  AI")
-                            .size(12.5)
-                            .color(if ai_open {
-                                palette.accent
-                            } else {
-                                palette.text
-                            });
+                        let ai_text = RichText::new("✦  AI").size(12.5).color(if ai_open {
+                            palette.accent
+                        } else {
+                            palette.text
+                        });
                         let ai_button = egui::Button::new(ai_text)
                             .fill(if ai_open {
                                 palette.accent_soft

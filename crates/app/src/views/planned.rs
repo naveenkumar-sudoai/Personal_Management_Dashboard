@@ -22,13 +22,10 @@ impl PccApp {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new(format!(
-                            "{}  {}",
-                            definition.icon, definition.name
-                        ))
-                        .size(25.0)
-                        .color(palette.text)
-                        .strong(),
+                        RichText::new(format!("{}  {}", definition.icon, definition.name))
+                            .size(25.0)
+                            .color(palette.text)
+                            .strong(),
                     );
                     ui::pill(
                         ui,

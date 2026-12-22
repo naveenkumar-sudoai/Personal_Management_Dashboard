@@ -155,14 +155,12 @@ pub fn apply(connection: &Connection) -> Result<i64> {
                 migration.version, migration.name
             ))
         })?;
-        transaction
-            .execute_batch(migration.sql)
-            .map_err(|error| {
-                PccError::Database(format!(
-                    "Apply migration {} ({}): {error}",
-                    migration.version, migration.name
-                ))
-            })?;
+        transaction.execute_batch(migration.sql).map_err(|error| {
+            PccError::Database(format!(
+                "Apply migration {} ({}): {error}",
+                migration.version, migration.name
+            ))
+        })?;
         transaction
             .execute(
                 "INSERT INTO schema_migrations (version, name, applied_at)

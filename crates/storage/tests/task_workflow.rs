@@ -74,7 +74,10 @@ fn task_crud_round_trips_tags_subtasks_and_history() {
     assert_eq!(created.created_at, now());
     assert!(!created.is_completed());
 
-    let fetched = service.task(created.id).expect("load task").expect("task exists");
+    let fetched = service
+        .task(created.id)
+        .expect("load task")
+        .expect("task exists");
     assert_eq!(fetched, created);
 
     let mut update = TaskDraft::from_task(&fetched);
@@ -113,7 +116,12 @@ fn task_crud_round_trips_tags_subtasks_and_history() {
     assert_eq!(completed_tasks[0].id, created.id);
 
     service.delete_task(created.id).expect("delete task");
-    assert!(service.task(created.id).expect("load deleted task").is_none());
+    assert!(
+        service
+            .task(created.id)
+            .expect("load deleted task")
+            .is_none()
+    );
     assert!(service.tags().expect("tags after delete").is_empty());
 }
 
@@ -173,7 +181,10 @@ fn list_and_category_management_preserves_task_integrity() {
     let default_error = service
         .delete_list(inbox.id)
         .expect_err("default list is protected");
-    assert!(default_error.to_string().contains("Inbox"), "{default_error}");
+    assert!(
+        default_error.to_string().contains("Inbox"),
+        "{default_error}"
+    );
 
     let task = service
         .create_task(draft(work.id, "Ship firmware"), now())
@@ -181,7 +192,10 @@ fn list_and_category_management_preserves_task_integrity() {
     let non_empty = service
         .delete_list(work.id)
         .expect_err("non-empty list is protected");
-    assert!(non_empty.to_string().contains("still contains tasks"), "{non_empty}");
+    assert!(
+        non_empty.to_string().contains("still contains tasks"),
+        "{non_empty}"
+    );
 
     let mut moved = TaskDraft::from_task(&task);
     moved.list_id = inbox.id;
@@ -196,7 +210,10 @@ fn list_and_category_management_preserves_task_integrity() {
     let category_error = service
         .create_category("administration", now())
         .expect_err("duplicate category name");
-    assert!(category_error.to_string().contains("already exists"), "{category_error}");
+    assert!(
+        category_error.to_string().contains("already exists"),
+        "{category_error}"
+    );
 
     let renamed_category = service
         .update_category(category.id, "Admin", now())
@@ -213,12 +230,21 @@ fn list_and_category_management_preserves_task_integrity() {
     service
         .delete_category(category.id)
         .expect("delete category");
-    let task = service.task(task.id).expect("load task").expect("task exists");
-    assert!(task.category_id.is_none(), "category deletion must null the reference");
+    let task = service
+        .task(task.id)
+        .expect("load task")
+        .expect("task exists");
+    assert!(
+        task.category_id.is_none(),
+        "category deletion must null the reference"
+    );
     let missing = service
         .delete_category(category.id)
         .expect_err("deleting a missing category is rejected");
-    assert!(matches!(missing, pcc_core::PccError::NotFound(_)), "{missing}");
+    assert!(
+        matches!(missing, pcc_core::PccError::NotFound(_)),
+        "{missing}"
+    );
 }
 
 #[test]
@@ -233,9 +259,7 @@ fn filters_cover_daily_weekly_search_and_counts() {
     today_task.priority = TaskPriority::High;
     today_task.category_id = Some(category.id);
     today_task.tags = vec!["focus".to_owned()];
-    let today_task = service
-        .create_task(today_task, now())
-        .expect("today task");
+    let today_task = service.create_task(today_task, now()).expect("today task");
 
     let mut overdue = draft(inbox.id, "Overdue");
     overdue.due_date = Some(day(-3));
@@ -404,7 +428,9 @@ fn recurring_tasks_generate_one_successor_and_survive_reopen() {
         title: "Read notes".to_owned(),
         completed: true,
     });
-    let task = service.create_task(recurring, now()).expect("create recurring task");
+    let task = service
+        .create_task(recurring, now())
+        .expect("create recurring task");
 
     let completed = service
         .set_completed(task.id, true, now(), today())
@@ -428,9 +454,15 @@ fn recurring_tasks_generate_one_successor_and_survive_reopen() {
     let again = service
         .set_completed(task.id, true, now(), today())
         .expect("idempotent complete");
-    assert_eq!(again.next_task.expect("existing successor").id, successor.id);
     assert_eq!(
-        service.tasks(&TaskFilter::default(), today()).expect("open tasks").len(),
+        again.next_task.expect("existing successor").id,
+        successor.id
+    );
+    assert_eq!(
+        service
+            .tasks(&TaskFilter::default(), today())
+            .expect("open tasks")
+            .len(),
         1
     );
 
@@ -440,15 +472,24 @@ fn recurring_tasks_generate_one_successor_and_survive_reopen() {
         .set_completed(task.id, false, now(), today())
         .expect("reopen");
     assert_eq!(
-        service.tasks(&TaskFilter::default(), today()).expect("open tasks").len(),
+        service
+            .tasks(&TaskFilter::default(), today())
+            .expect("open tasks")
+            .len(),
         2
     );
     let recompleted = service
         .set_completed(task.id, true, now(), today())
         .expect("complete again");
-    assert_eq!(recompleted.next_task.expect("existing successor").id, successor.id);
     assert_eq!(
-        service.tasks(&TaskFilter::default(), today()).expect("open tasks").len(),
+        recompleted.next_task.expect("existing successor").id,
+        successor.id
+    );
+    assert_eq!(
+        service
+            .tasks(&TaskFilter::default(), today())
+            .expect("open tasks")
+            .len(),
         1
     );
 }
@@ -459,7 +500,9 @@ fn computed_due_dates_skip_the_reference_day() {
     let mut weekly = draft(inbox.id, "Weekly reset");
     weekly.due_date = Some(day(-7));
     weekly.recurrence = TaskRecurrence::Weekly;
-    let task = service.create_task(weekly, now()).expect("create weekly task");
+    let task = service
+        .create_task(weekly, now())
+        .expect("create weekly task");
 
     let completed = service
         .set_completed(task.id, true, now(), today())

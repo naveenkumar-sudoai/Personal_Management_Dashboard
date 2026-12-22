@@ -118,7 +118,10 @@ mod tests {
     #[test]
     fn all_paths_stay_inside_their_roots() {
         let paths = AppPaths::from_roots("/tmp/pcc-config", "/tmp/pcc-data");
-        assert_eq!(paths.config_file(), Path::new("/tmp/pcc-config/config.toml"));
+        assert_eq!(
+            paths.config_file(),
+            Path::new("/tmp/pcc-config/config.toml")
+        );
         assert!(paths.database_file().starts_with(paths.data_dir()));
         assert!(paths.backup_dir().starts_with(paths.data_dir()));
         assert!(paths.attachments_dir().starts_with(paths.data_dir()));

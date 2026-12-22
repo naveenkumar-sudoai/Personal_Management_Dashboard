@@ -327,7 +327,12 @@ pub(crate) fn show(
     action
 }
 
-fn color_swatch(ui: &mut egui::Ui, color: &str, selected: bool, palette: &Palette) -> egui::Response {
+fn color_swatch(
+    ui: &mut egui::Ui,
+    color: &str,
+    selected: bool,
+    palette: &Palette,
+) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), Sense::click());
     let color = ui::parse_hex_color(color, palette.accent);
     let center = rect.center();

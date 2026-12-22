@@ -331,9 +331,10 @@ pub struct CompleteTaskOutcome {
 }
 
 /// A status change, used when updating a task.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TaskStatusFilter {
     /// Open tasks only (default).
+    #[default]
     Open,
     /// Completed tasks only.
     Completed,
@@ -379,10 +380,4 @@ pub struct TaskFilter {
     pub search: Option<String>,
     /// Optional result cap.
     pub limit: Option<u32>,
-}
-
-impl Default for TaskStatusFilter {
-    fn default() -> Self {
-        Self::Open
-    }
 }

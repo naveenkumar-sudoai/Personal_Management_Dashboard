@@ -46,8 +46,9 @@ impl Database {
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
         {
-            std::fs::create_dir_all(parent)
-                .map_err(|error| PccError::io("create database directory", parent.display(), error))?;
+            std::fs::create_dir_all(parent).map_err(|error| {
+                PccError::io("create database directory", parent.display(), error)
+            })?;
         }
 
         let connection = Connection::open(&path)
@@ -126,9 +127,11 @@ impl Database {
                     path.display()
                 ))
             })?;
-            connection.busy_timeout(Duration::from_secs(5)).map_err(|error| {
-                PccError::Database(format!("Set integrity-check busy timeout: {error}"))
-            })?;
+            connection
+                .busy_timeout(Duration::from_secs(5))
+                .map_err(|error| {
+                    PccError::Database(format!("Set integrity-check busy timeout: {error}"))
+                })?;
             return integrity_check_connection(&connection);
         }
         let connection = self.lock()?;
@@ -155,8 +158,9 @@ impl Database {
             ))
         })?;
         if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent)
-                .map_err(|error| PccError::io("create backup directory", parent.display(), error))?;
+            std::fs::create_dir_all(parent).map_err(|error| {
+                PccError::io("create backup directory", parent.display(), error)
+            })?;
         }
 
         let file_name = destination.file_name().ok_or_else(|| {
@@ -174,31 +178,39 @@ impl Database {
 
         let backup_result = (|| -> Result<()> {
             let mut destination_connection = Connection::open(&partial).map_err(|error| {
-                PccError::Database(format!("Open backup destination {}: {error}", partial.display()))
+                PccError::Database(format!(
+                    "Open backup destination {}: {error}",
+                    partial.display()
+                ))
             })?;
 
             if let Some(source_path) = &self.path {
-                let source = Connection::open_with_flags(source_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+                let source =
+                    Connection::open_with_flags(source_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+                        .map_err(|error| {
+                            PccError::Database(format!(
+                                "Open database for backup {}: {error}",
+                                source_path.display()
+                            ))
+                        })?;
+                source
+                    .busy_timeout(Duration::from_secs(5))
                     .map_err(|error| {
-                        PccError::Database(format!(
-                            "Open database for backup {}: {error}",
-                            source_path.display()
-                        ))
+                        PccError::Database(format!("Set backup source busy timeout: {error}"))
                     })?;
-                source.busy_timeout(Duration::from_secs(5)).map_err(|error| {
-                    PccError::Database(format!("Set backup source busy timeout: {error}"))
-                })?;
-                let backup = Backup::new(&source, &mut destination_connection).map_err(|error| {
-                    PccError::Database(format!("Start database backup: {error}"))
-                })?;
+                let backup =
+                    Backup::new(&source, &mut destination_connection).map_err(|error| {
+                        PccError::Database(format!("Start database backup: {error}"))
+                    })?;
                 backup
                     .run_to_completion(64, Duration::from_millis(5), None)
                     .map_err(|error| PccError::Database(format!("Copy database pages: {error}")))?;
             } else {
                 let source = self.lock()?;
-                let backup = Backup::new(&source, &mut destination_connection).map_err(|error| {
-                    PccError::Database(format!("Start database backup: {error}"))
-                })?;
+                let backup =
+                    Backup::new(&source, &mut destination_connection).map_err(|error| {
+                        PccError::Database(format!("Start database backup: {error}"))
+                    })?;
                 backup
                     .run_to_completion(64, Duration::from_millis(5), None)
                     .map_err(|error| PccError::Database(format!("Copy database pages: {error}")))?;
@@ -213,7 +225,10 @@ impl Database {
 
         let verified = (|| -> Result<()> {
             let connection = Connection::open(&partial).map_err(|error| {
-                PccError::Database(format!("Open backup for verification {}: {error}", partial.display()))
+                PccError::Database(format!(
+                    "Open backup for verification {}: {error}",
+                    partial.display()
+                ))
             })?;
             let report = integrity_check_connection(&connection)?;
             if !report.ok {
@@ -240,11 +255,7 @@ impl Database {
 
         if let Err(error) = std::fs::rename(&partial, destination) {
             let _ = std::fs::remove_file(&partial);
-            return Err(PccError::io(
-                "publish backup",
-                destination.display(),
-                error,
-            ));
+            return Err(PccError::io("publish backup", destination.display(), error));
         }
         Ok(())
     }

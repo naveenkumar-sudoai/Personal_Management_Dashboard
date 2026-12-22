@@ -59,7 +59,8 @@ pub fn next_due_date(
             let month_difference = i64::from(reference.year() - current.year()) * 12
                 + i64::from(reference.month() as i32 - current.month() as i32);
             let mut months = month_difference.max(1);
-            let mut candidate = current.checked_add_months(Months::new(u32::try_from(months).ok()?))?;
+            let mut candidate =
+                current.checked_add_months(Months::new(u32::try_from(months).ok()?))?;
             if candidate <= reference {
                 months += 1;
                 candidate = current.checked_add_months(Months::new(u32::try_from(months).ok()?))?;

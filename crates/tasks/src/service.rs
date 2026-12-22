@@ -11,8 +11,8 @@ use pcc_core::{PccError, Result};
 use crate::dates::next_due_date;
 use crate::ids::{SubtaskId, TaskCategoryId, TaskId, TaskListId};
 use crate::models::{
-    CompleteTaskOutcome, MAX_LIST_NAME_CHARS, MAX_SUBTASKS_PER_TASK, MAX_TAGS_PER_TASK,
-    MAX_TAG_CHARS, MAX_TASK_NOTES_CHARS, MAX_TASK_TITLE_CHARS, Subtask, SubtaskDraft, Task,
+    CompleteTaskOutcome, MAX_LIST_NAME_CHARS, MAX_SUBTASKS_PER_TASK, MAX_TAG_CHARS,
+    MAX_TAGS_PER_TASK, MAX_TASK_NOTES_CHARS, MAX_TASK_TITLE_CHARS, Subtask, SubtaskDraft, Task,
     TaskCategory, TaskCounts, TaskDraft, TaskFilter, TaskList, TaskPriority, TaskRecurrence,
 };
 use crate::repository::TaskRepository;
@@ -57,18 +57,11 @@ impl<R: TaskRepository> TaskService<R> {
             .lists()?
             .into_iter()
             .find(|list| list.is_default)
-            .ok_or_else(|| {
-                PccError::Database("The default Inbox task list is missing.".to_owned())
-            })
+            .ok_or_else(|| PccError::Database("The default Inbox task list is missing.".to_owned()))
     }
 
     /// Create a custom task list.
-    pub fn create_list(
-        &self,
-        name: &str,
-        color: &str,
-        now: DateTime<Utc>,
-    ) -> Result<TaskList> {
+    pub fn create_list(&self, name: &str, color: &str, now: DateTime<Utc>) -> Result<TaskList> {
         let list = TaskList {
             id: TaskListId::new(),
             name: normalize_list_name(name)?,
@@ -123,11 +116,7 @@ impl<R: TaskRepository> TaskService<R> {
     }
 
     /// Create a custom category.
-    pub fn create_category(
-        &self,
-        name: &str,
-        now: DateTime<Utc>,
-    ) -> Result<TaskCategory> {
+    pub fn create_category(&self, name: &str, now: DateTime<Utc>) -> Result<TaskCategory> {
         let category = TaskCategory {
             id: TaskCategoryId::new(),
             name: normalize_category_name(name)?,
@@ -295,8 +284,8 @@ impl<R: TaskRepository> TaskService<R> {
                             "A repeating task needs a due date before it can be completed.",
                         )
                     })?;
-                    let next_due = next_due_date(due_date, task.recurrence, today)
-                        .ok_or_else(|| {
+                    let next_due =
+                        next_due_date(due_date, task.recurrence, today).ok_or_else(|| {
                             PccError::validation(
                                 "The next occurrence falls outside the supported date range.",
                             )
@@ -335,8 +324,7 @@ impl<R: TaskRepository> TaskService<R> {
                 }
             }
 
-            self.repository
-                .save_completion(&task, next_task.as_ref())?;
+            self.repository.save_completion(&task, next_task.as_ref())?;
             Ok(CompleteTaskOutcome { task, next_task })
         } else {
             if task.completed_at.is_none() {
@@ -456,7 +444,9 @@ fn normalize_color(color: &str) -> Result<String> {
     let color = color.trim();
     let valid = color.len() == 7
         && color.starts_with('#')
-        && color[1..].chars().all(|character| character.is_ascii_hexdigit());
+        && color[1..]
+            .chars()
+            .all(|character| character.is_ascii_hexdigit());
     if !valid {
         return Err(PccError::validation(
             "List colors must use the #RRGGBB format.",
@@ -558,9 +548,7 @@ fn build_subtasks(
                 })
                 .unwrap_or(now);
             Subtask {
-                id: draft
-                    .id
-                    .unwrap_or_else(SubtaskId::new),
+                id: draft.id.unwrap_or_else(SubtaskId::new),
                 task_id,
                 title: draft.title.clone(),
                 completed: draft.completed,

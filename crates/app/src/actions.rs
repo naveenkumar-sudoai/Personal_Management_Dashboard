@@ -1,6 +1,6 @@
 //! Task, organizer, and startup mutations requested by the UI.
 
-use pcc_core::{PccError, PLANNING_MODULE};
+use pcc_core::{PLANNING_MODULE, PccError};
 use pcc_tasks::{CompleteTaskOutcome, Task, TaskDraft, TaskId, TaskListId};
 
 use crate::app::PccApp;
@@ -54,7 +54,10 @@ impl PccApp {
         match result {
             Ok(Some(task)) => self.open_editor_for(&task),
             Ok(None) => self.toast(ToastKind::Error, "That task no longer exists."),
-            Err(error) => self.toast(ToastKind::Error, format!("Could not open the task: {error}")),
+            Err(error) => self.toast(
+                ToastKind::Error,
+                format!("Could not open the task: {error}"),
+            ),
         }
     }
 
@@ -66,21 +69,24 @@ impl PccApp {
     }
 
     pub(crate) fn save_task_from_editor(&mut self, draft: TaskDraft) {
-        let task_id = self
-            .task_editor
-            .as_ref()
-            .and_then(|editor| editor.task_id);
+        let task_id = self.task_editor.as_ref().and_then(|editor| editor.task_id);
         let result = {
             let Ok(workspace) = &self.workspace else {
-                self.task_editor
-                    .as_mut()
-                    .map(|editor| editor.error = Some("The database is unavailable.".to_owned()));
+                if let Some(editor) = self.task_editor.as_mut() {
+                    editor.error = Some("The database is unavailable.".to_owned());
+                }
                 return;
             };
             let now = now_utc();
             match task_id {
-                Some(id) => workspace.tasks.update_task(id, draft, now).map(|_| "Task updated."),
-                None => workspace.tasks.create_task(draft, now).map(|_| "Task added."),
+                Some(id) => workspace
+                    .tasks
+                    .update_task(id, draft, now)
+                    .map(|_| "Task updated."),
+                None => workspace
+                    .tasks
+                    .create_task(draft, now)
+                    .map(|_| "Task added."),
             }
         };
         match result {
@@ -173,10 +179,9 @@ impl PccApp {
             let Ok(workspace) = &self.workspace else {
                 return false;
             };
-            workspace.tasks.create_task(
-                TaskDraft::new_with_title(list_id, title),
-                now_utc(),
-            )
+            workspace
+                .tasks
+                .create_task(TaskDraft::new_with_title(list_id, title), now_utc())
         };
         match result {
             Ok(_) => {
@@ -319,7 +324,9 @@ impl PccApp {
                 .as_ref()
                 .map_err(|error| PccError::integration(error.clone()))?;
             let executable = std::env::current_exe().map_err(|error| {
-                PccError::integration(format!("Could not resolve the application executable: {error}"))
+                PccError::integration(format!(
+                    "Could not resolve the application executable: {error}"
+                ))
             })?;
             if enabled {
                 service.enable(&executable)
@@ -356,5 +363,4 @@ impl PccApp {
             Err(error) => Err(error.clone()),
         };
     }
-
 }

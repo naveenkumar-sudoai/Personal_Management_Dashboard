@@ -7,8 +7,8 @@ use pcc_tasks::{TaskDraft, TaskId, TaskService};
 use uuid::Uuid;
 
 fn temp_directory(name: &str) -> PathBuf {
-    let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("{name}-{}", Uuid::new_v4()));
+    let directory =
+        PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", Uuid::new_v4()));
     fs::create_dir_all(&directory).expect("create target test directory");
     directory
 }
@@ -82,7 +82,9 @@ fn backup_produces_an_independent_readable_database() {
         .expect("create database backup");
     assert!(backup_path.is_file());
     assert!(
-        !backup_path.with_file_name("pcc-backup-test.sqlite3.partial").exists(),
+        !backup_path
+            .with_file_name("pcc-backup-test.sqlite3.partial")
+            .exists(),
         "partial backup must be cleaned up"
     );
 
@@ -90,14 +92,23 @@ fn backup_produces_an_independent_readable_database() {
     let backup_service = TaskService::new(SqliteTaskRepository::new(backup));
     assert!(backup_service.task(task_id).expect("load task").is_some());
     assert_eq!(
-        backup_service.task(task_id).expect("load task").unwrap().title,
+        backup_service
+            .task(task_id)
+            .expect("load task")
+            .unwrap()
+            .title,
         "Backup me"
     );
 
     let overwrite_error = database
         .backup_to(&backup_path)
         .expect_err("existing backup must not be overwritten");
-    assert!(overwrite_error.to_string().contains("refusing to overwrite"), "{overwrite_error}");
+    assert!(
+        overwrite_error
+            .to_string()
+            .contains("refusing to overwrite"),
+        "{overwrite_error}"
+    );
     assert!(
         !fs::read(&backup_path).expect("read backup").is_empty(),
         "the original backup must remain readable"
@@ -139,7 +150,9 @@ fn schema_counts_are_consistent_after_restore_like_reads() {
     let mut draft = TaskDraft::new(inbox.id);
     draft.title = "Due today".to_owned();
     draft.due_date = Some(today());
-    service.create_task(draft, timestamp()).expect("create task");
+    service
+        .create_task(draft, timestamp())
+        .expect("create task");
     let counts = service.counts(today()).expect("counts after create");
     assert_eq!(counts.open, 1);
     assert_eq!(counts.due_today, 1);

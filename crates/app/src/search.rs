@@ -1,8 +1,6 @@
 //! Global search / command palette.
 
-use eframe::egui::{
-    self, Align, Context, Id, Layout, RichText, TextEdit,
-};
+use eframe::egui::{self, Align, Context, Id, Layout, RichText, TextEdit};
 use pcc_core::ModuleDefinition;
 use pcc_tasks::{Task, TaskId};
 
@@ -81,11 +79,7 @@ pub(crate) fn show(
                     {
                         action = SearchAction::Close;
                     }
-                    ui.label(
-                        RichText::new("Ctrl K")
-                            .size(10.5)
-                            .color(palette.muted),
-                    );
+                    ui.label(RichText::new("Ctrl K").size(10.5).color(palette.muted));
                 });
             });
             ui.add_space(6.0);
@@ -179,16 +173,8 @@ pub(crate) fn show(
             ui.separator();
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("Esc")
-                        .size(10.5)
-                        .color(palette.muted),
-                );
-                ui.label(
-                    RichText::new("closes")
-                        .size(10.5)
-                        .color(palette.muted),
-                );
+                ui.label(RichText::new("Esc").size(10.5).color(palette.muted));
+                ui.label(RichText::new("closes").size(10.5).color(palette.muted));
                 if !query.is_empty() && !state.tasks.is_empty() {
                     ui.label(
                         RichText::new(format!(

@@ -212,7 +212,10 @@ impl PccApp {
         if today != self.current_date {
             self.current_date = today;
             self.data_version = self.data_version.wrapping_add(1);
-            self.toast(ToastKind::Info, "The date changed. Daily views were refreshed.");
+            self.toast(
+                ToastKind::Info,
+                "The date changed. Daily views were refreshed.",
+            );
         }
     }
 
@@ -235,7 +238,10 @@ impl PccApp {
                     self.planning.prune_filters(&self.summary);
                 }
                 Err(error) => {
-                    self.toast(ToastKind::Error, format!("Could not refresh task summary: {error}"));
+                    self.toast(
+                        ToastKind::Error,
+                        format!("Could not refresh task summary: {error}"),
+                    );
                 }
             }
             self.summary_version = Some(self.data_version);
@@ -369,12 +375,8 @@ impl PccApp {
                             .color(palette.warning)
                             .strong(),
                     );
-                    ui.label(
-                        RichText::new(message)
-                            .size(11.5)
-                            .color(palette.text),
-                    )
-                    .on_hover_text(error);
+                    ui.label(RichText::new(message).size(11.5).color(palette.text))
+                        .on_hover_text(error);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .add(
@@ -527,9 +529,9 @@ impl eframe::App for PccApp {
         }
         if let Some(job) = self.integrity_job.take()
             && let Some(handle) = job.handle
-            {
-                let _ = handle.join();
-            }
+        {
+            let _ = handle.join();
+        }
     }
 }
 

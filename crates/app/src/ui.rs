@@ -134,8 +134,7 @@ pub fn task_checkbox(ui: &mut Ui, completed: bool, palette: &Palette) -> Respons
     let (rect, response) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), Sense::click());
     let center = rect.center();
     if completed {
-        ui.painter()
-            .circle_filled(center, 8.5, palette.accent);
+        ui.painter().circle_filled(center, 8.5, palette.accent);
         let check = Stroke::new(1.8, palette.on_accent);
         ui.painter().line_segment(
             [
@@ -190,8 +189,7 @@ pub fn nav_item(
             Color32::TRANSPARENT
         };
         if fill != Color32::TRANSPARENT {
-            ui.painter()
-                .rect_filled(rect, CornerRadius::same(9), fill);
+            ui.painter().rect_filled(rect, CornerRadius::same(9), fill);
         }
 
         let text_color = if selected {
@@ -259,8 +257,7 @@ pub fn filter_item_with_dot(
             Color32::TRANSPARENT
         };
         if fill != Color32::TRANSPARENT {
-            ui.painter()
-                .rect_filled(rect, CornerRadius::same(7), fill);
+            ui.painter().rect_filled(rect, CornerRadius::same(7), fill);
         }
         let color = if selected {
             palette.accent
@@ -270,11 +267,8 @@ pub fn filter_item_with_dot(
             palette.muted
         };
         if let Some(dot) = dot {
-            ui.painter().circle_filled(
-                rect.left_center() + egui::vec2(13.0, 0.0),
-                3.2,
-                dot,
-            );
+            ui.painter()
+                .circle_filled(rect.left_center() + egui::vec2(13.0, 0.0), 3.2, dot);
         }
         let left_padding = if dot.is_some() { 23.0 } else { 9.0 };
         ui.painter().text(
@@ -290,7 +284,11 @@ pub fn filter_item_with_dot(
                 Align2::RIGHT_CENTER,
                 count.to_string(),
                 FontId::proportional(11.0),
-                if selected { palette.accent } else { palette.muted },
+                if selected {
+                    palette.accent
+                } else {
+                    palette.muted
+                },
             );
         }
     }
@@ -323,11 +321,7 @@ pub fn empty_state(ui: &mut Ui, palette: &Palette, icon: &str, title: &str, body
         ui.add_space(8.0);
         ui.label(RichText::new(title).size(15.0).color(palette.text).strong());
         ui.add_space(2.0);
-        ui.label(
-            RichText::new(body)
-                .size(12.5)
-                .color(palette.muted),
-        );
+        ui.label(RichText::new(body).size(12.5).color(palette.muted));
     });
     ui.add_space(18.0);
 }
@@ -338,16 +332,16 @@ pub fn field_label(ui: &mut Ui, palette: &Palette, label: &str) {
 }
 
 /// Header used inside modal dialogs. Returns a close-button response.
-pub fn modal_header(ui: &mut Ui, palette: &Palette, title: &str, subtitle: Option<&str>) -> Response {
+pub fn modal_header(
+    ui: &mut Ui,
+    palette: &Palette,
+    title: &str,
+    subtitle: Option<&str>,
+) -> Response {
     let mut close_response = None;
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
-            ui.label(
-                RichText::new(title)
-                    .size(18.0)
-                    .color(palette.text)
-                    .strong(),
-            );
+            ui.label(RichText::new(title).size(18.0).color(palette.text).strong());
             if let Some(subtitle) = subtitle {
                 ui.label(RichText::new(subtitle).size(12.0).color(palette.muted));
             }
