@@ -129,6 +129,7 @@ impl PccApp {
             }
             "goal_progress" => self.home_goal_progress(ui, palette),
             "upcoming_events" => self.home_upcoming_events(ui, palette),
+            "journal_entry" => self.home_journal_entry(ui, palette),
             _ => {}
         }
     }
@@ -442,6 +443,58 @@ impl PccApp {
         }
         if let Some(event) = open_event {
             self.open_event_editor(&event);
+        }
+    }
+
+    fn home_journal_entry(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open = false;
+        let today = self.current_date;
+        let entry = self
+            .journal
+            .entries
+            .iter()
+            .find(|entry| entry.entry_date == today)
+            .cloned();
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "✎", "Journal", Some("Open journal")) {
+                open = true;
+            }
+            match entry {
+                Some(entry) if !entry.title.trim().is_empty() || !entry.body.trim().is_empty() => {
+                    ui.add_space(6.0);
+                    if !entry.title.trim().is_empty() {
+                        ui.label(
+                            RichText::new(entry.title.trim())
+                                .size(13.0)
+                                .color(palette.text)
+                                .strong(),
+                        );
+                    }
+                    let preview: String = entry
+                        .body
+                        .lines()
+                        .find(|line| !line.trim().is_empty())
+                        .unwrap_or("")
+                        .chars()
+                        .take(160)
+                        .collect();
+                    if !preview.is_empty() {
+                        ui.label(RichText::new(preview).size(11.5).color(palette.muted));
+                    }
+                }
+                _ => {
+                    ui.add_space(5.0);
+                    ui.label(
+                        RichText::new("Today's journal is still blank. Capture the day.")
+                            .size(12.0)
+                            .color(palette.muted),
+                    );
+                }
+            }
+        });
+        if open {
+            self.go_to_journal(today);
         }
     }
 

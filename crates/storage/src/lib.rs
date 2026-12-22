@@ -9,6 +9,7 @@ mod database;
 mod migrations;
 mod sqlite_calendar_repository;
 mod sqlite_goal_repository;
+mod sqlite_journal_repository;
 mod sqlite_task_repository;
 mod time;
 
@@ -16,4 +17,5 @@ pub use database::{Database, IntegrityReport};
 pub use migrations::{MIGRATIONS, Migration, latest_version};
 pub use sqlite_calendar_repository::SqliteCalendarRepository;
 pub use sqlite_goal_repository::SqliteGoalRepository;
+pub use sqlite_journal_repository::SqliteJournalRepository;
 pub use sqlite_task_repository::SqliteTaskRepository;

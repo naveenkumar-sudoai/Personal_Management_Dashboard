@@ -11,6 +11,7 @@ mod dialogs;
 mod formatting;
 mod goal_actions;
 mod goal_editor;
+mod journal_actions;
 mod organizer;
 mod search;
 mod shortcuts;

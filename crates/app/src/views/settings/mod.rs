@@ -44,6 +44,7 @@ impl PccApp {
                         self.settings_navigation(ui, &palette);
                         self.settings_dashboard(ui, &palette);
                         self.settings_ai(ui, &palette);
+                        self.settings_journal(ui, &palette);
                         self.settings_startup(ui, &palette);
                         self.settings_data(ui, &palette);
                         self.settings_updates(ui, &palette);
@@ -52,6 +53,57 @@ impl PccApp {
                     });
             },
         );
+    }
+
+    fn settings_journal(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut prompts = self.config.journal.prompts.clone();
+        let mut changed = false;
+        settings_card(
+            ui,
+            palette,
+            "✎",
+            "Journal prompts",
+            "Custom end-of-day questions shown in the journal editor. They are stored in config.toml and never sent anywhere.",
+            |ui| {
+                if prompts.is_empty() {
+                    ui.label(
+                        RichText::new(
+                            "No prompts. Add one below or write the journal without prompts.",
+                        )
+                        .size(11.5)
+                        .color(palette.muted),
+                    );
+                }
+                let mut remove = None;
+                for index in 0..prompts.len() {
+                    ui.horizontal(|ui| {
+                        if let Some(prompt) = prompts.get_mut(index) {
+                            let response = ui.add(
+                                egui::TextEdit::singleline(prompt)
+                                    .desired_width((ui.available_width() - 86.0).max(80.0)),
+                            );
+                            changed |= response.changed();
+                        }
+                        if ui.small_button("Remove").clicked() {
+                            remove = Some(index);
+                        }
+                    });
+                    ui.add_space(2.0);
+                }
+                if let Some(index) = remove {
+                    prompts.remove(index);
+                    changed = true;
+                }
+                if ui::secondary_button(ui, "+ Add prompt").clicked() {
+                    prompts.push("New prompt".to_owned());
+                    changed = true;
+                }
+            },
+        );
+        if changed {
+            self.config.journal.prompts = prompts;
+            self.mark_config_dirty();
+        }
     }
 
     fn settings_warnings(&self, ui: &mut Ui, palette: &Palette) {

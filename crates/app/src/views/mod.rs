@@ -4,6 +4,7 @@ pub(crate) mod ai_panel;
 pub(crate) mod assistant;
 pub(crate) mod calendar;
 pub(crate) mod home;
+pub(crate) mod journal;
 pub(crate) mod planned;
 pub(crate) mod planning;
 pub(crate) mod settings;

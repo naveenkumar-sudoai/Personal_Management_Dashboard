@@ -145,6 +145,9 @@ impl PccApp {
                         confirm::ConfirmAction::DeleteCalendarEvent(event_id) => {
                             self.delete_event(event_id);
                         }
+                        confirm::ConfirmAction::DeleteJournalEntry(entry_id) => {
+                            self.delete_journal_entry(entry_id);
+                        }
                     }
                 }
             }

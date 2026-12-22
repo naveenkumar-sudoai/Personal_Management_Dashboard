@@ -20,8 +20,8 @@ use crate::goal_editor::{GoalEditorState, MilestoneEditorState};
 use crate::organizer::OrganizerState;
 use crate::search::SearchState;
 use crate::state::{
-    BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, PlanningState, TaskSummary,
-    Toast, ToastKind, Workspace, error_text, today_local,
+    BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, JournalState, PlanningState,
+    TaskSummary, Toast, ToastKind, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -68,6 +68,7 @@ pub(crate) struct PccApp {
     pub(crate) milestone_editor: Option<MilestoneEditorState>,
     pub(crate) calendar: CalendarState,
     pub(crate) event_editor: Option<EventEditorState>,
+    pub(crate) journal: JournalState,
     pub(crate) home: HomeState,
     pub(crate) search: SearchState,
     pub(crate) task_editor: Option<TaskEditorState>,
@@ -137,6 +138,7 @@ impl PccApp {
             milestone_editor: None,
             calendar: CalendarState::new(current_date),
             event_editor: None,
+            journal: JournalState::new(current_date),
             home: HomeState::default(),
             search: SearchState::default(),
             task_editor: None,
@@ -330,6 +332,7 @@ impl PccApp {
         }
 
         self.ensure_calendar();
+        self.ensure_journal();
 
         self.refresh_search_results();
     }
@@ -471,6 +474,7 @@ impl PccApp {
                 pcc_core::HOME_MODULE => self.home_view(ui),
                 PLANNING_MODULE => self.planning_view(ui),
                 pcc_core::CALENDAR_MODULE => self.calendar_view(ui),
+                pcc_core::JOURNAL_MODULE => self.journal_view(ui),
                 pcc_core::AI_MODULE => self.assistant_view(ui),
                 SETTINGS_MODULE => self.settings_view(ui),
                 other => self.planned_view(ui, other),
@@ -485,6 +489,7 @@ impl PccApp {
                 self.summary_version = None;
                 self.goal_state = GoalState::default();
                 self.calendar = CalendarState::new(self.current_date);
+                self.journal = JournalState::new(self.current_date);
                 self.planning.loaded_key = None;
                 self.data_version = self.data_version.wrapping_add(1);
                 self.toast(ToastKind::Success, "Local data opened.");
@@ -583,6 +588,7 @@ impl eframe::App for PccApp {
         }
 
         self.ensure_data();
+        self.tick_journal_save(&ctx);
         let palette = self.palette();
 
         self.show_sidebar(ui);
@@ -600,6 +606,7 @@ impl eframe::App for PccApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.flush_journal_now();
         self.flush_config_now();
         if let Some(job) = self.backup_job.take()
             && let Some(handle) = job.handle

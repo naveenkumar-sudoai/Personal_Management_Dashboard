@@ -9,9 +9,12 @@ use chrono::{Datelike, Duration, NaiveDate, Utc};
 use pcc_core::{AppPaths, PccError, Result};
 use pcc_life::{
     CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
-    GoalService, GoalStatusFilter,
+    GoalService, GoalStatusFilter, JournalEntry, JournalEntryId, JournalLinkTarget, JournalService,
 };
-use pcc_storage::{Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteTaskRepository};
+use pcc_storage::{
+    Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteJournalRepository,
+    SqliteTaskRepository,
+};
 use pcc_tasks::{
     DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
     TaskPriority, TaskService, TaskStatusFilter,
@@ -24,6 +27,7 @@ pub(crate) struct Workspace {
     pub(crate) tasks: TaskService<SqliteTaskRepository>,
     pub(crate) goals: GoalService<SqliteGoalRepository>,
     pub(crate) calendar: CalendarService<SqliteCalendarRepository>,
+    pub(crate) journal: JournalService<SqliteJournalRepository>,
 }
 
 impl Workspace {
@@ -34,11 +38,13 @@ impl Workspace {
         let repository = SqliteTaskRepository::new(database.clone());
         let goal_repository = SqliteGoalRepository::new(database.clone());
         let calendar_repository = SqliteCalendarRepository::new(database.clone());
+        let journal_repository = SqliteJournalRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
             goals: GoalService::new(goal_repository),
             calendar: CalendarService::new(calendar_repository),
+            journal: JournalService::new(journal_repository),
         })
     }
 }
@@ -459,6 +465,48 @@ impl GoalState {
                 status_matches && horizon_matches && search_matches
             })
             .collect()
+    }
+}
+
+/// Daily journal editor and entry-list cache.
+#[derive(Clone, Debug)]
+pub(crate) struct JournalState {
+    pub(crate) entries: Vec<JournalEntry>,
+    pub(crate) entries_version: Option<u64>,
+    pub(crate) selected_date: NaiveDate,
+    pub(crate) entry_id: Option<JournalEntryId>,
+    pub(crate) title: String,
+    pub(crate) body: String,
+    pub(crate) tags_text: String,
+    pub(crate) links: Vec<JournalLinkTarget>,
+    pub(crate) initialized: bool,
+    pub(crate) dirty: bool,
+    pub(crate) last_edit: Option<Instant>,
+    pub(crate) last_saved: Option<Instant>,
+    pub(crate) error: Option<String>,
+    pub(crate) preview: bool,
+    pub(crate) search: String,
+}
+
+impl JournalState {
+    pub(crate) fn new(today: NaiveDate) -> Self {
+        Self {
+            entries: Vec::new(),
+            entries_version: None,
+            selected_date: today,
+            entry_id: None,
+            title: String::new(),
+            body: String::new(),
+            tags_text: String::new(),
+            links: Vec::new(),
+            initialized: false,
+            dirty: false,
+            last_edit: None,
+            last_saved: None,
+            error: None,
+            preview: false,
+            search: String::new(),
+        }
     }
 }
 

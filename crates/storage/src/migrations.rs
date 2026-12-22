@@ -211,6 +211,50 @@ CREATE TABLE calendar_events (
 CREATE INDEX idx_calendar_events_date ON calendar_events (event_date);
 "#,
     },
+    Migration {
+        version: 4,
+        name: "journal_entries",
+        sql: r#"
+CREATE TABLE journal_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    entry_date TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (entry_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+);
+
+CREATE INDEX idx_journal_entries_date ON journal_entries (entry_date);
+
+CREATE TABLE journal_entry_tags (
+    entry_id TEXT NOT NULL,
+    tag_id TEXT NOT NULL,
+    PRIMARY KEY (entry_id, tag_id),
+    FOREIGN KEY (entry_id) REFERENCES journal_entries (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES tags (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_journal_entry_tags_tag_id ON journal_entry_tags (tag_id);
+
+CREATE TABLE journal_entry_links (
+    entry_id TEXT NOT NULL,
+    target_type TEXT NOT NULL CHECK (target_type IN ('task', 'goal', 'project')),
+    target_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (entry_id, target_type, target_id),
+    FOREIGN KEY (entry_id) REFERENCES journal_entries (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_journal_entry_links_target ON journal_entry_links (target_type, target_id);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

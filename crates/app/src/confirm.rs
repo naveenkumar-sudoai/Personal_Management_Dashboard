@@ -1,7 +1,10 @@
 //! Explicit confirmation for destructive task operations.
 
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
-use pcc_life::{CalendarEvent, CalendarEventId, Goal, GoalId, Milestone, MilestoneId};
+use pcc_life::{
+    CalendarEvent, CalendarEventId, Goal, GoalId, JournalEntry, JournalEntryId, Milestone,
+    MilestoneId,
+};
 use pcc_tasks::TaskId;
 
 use crate::theme::Palette;
@@ -20,6 +23,8 @@ pub(crate) enum ConfirmAction {
     DeleteMilestone(MilestoneId),
     /// Delete a calendar event or its whole recurring series.
     DeleteCalendarEvent(CalendarEventId),
+    /// Delete a journal entry.
+    DeleteJournalEntry(JournalEntryId),
     /// Switch back to the retained previous application version.
     RollbackUpdate,
 }
@@ -92,6 +97,23 @@ impl ConfirmDialog {
             message: format!("“{}”. {scope}", event.title),
             confirm_label: "Delete event".to_owned(),
             action: ConfirmAction::DeleteCalendarEvent(event.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a journal-entry deletion confirmation.
+    pub(crate) fn delete_journal_entry(entry: &JournalEntry) -> Self {
+        let label = if entry.title.trim().is_empty() {
+            entry.entry_date.to_string()
+        } else {
+            format!("{} ({})", entry.title, entry.entry_date)
+        };
+        Self {
+            title: "Delete journal entry?".to_owned(),
+            message: format!("“{label}”. This cannot be undone."),
+            confirm_label: "Delete journal entry".to_owned(),
+            action: ConfirmAction::DeleteJournalEntry(entry.id),
             error: None,
             destructive: true,
         }

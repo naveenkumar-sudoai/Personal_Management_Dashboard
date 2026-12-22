@@ -92,6 +92,12 @@ impl AppPaths {
         self.data_dir.join("updates")
     }
 
+    /// Markdown journal exports. This is application-owned user-facing output;
+    /// it never overwrites the database or configuration.
+    pub fn journal_export_dir(&self) -> PathBuf {
+        self.data_dir.join("exports").join("journal")
+    }
+
     /// Create the directories the application owns. Safe to call repeatedly.
     pub fn ensure_directories(&self) -> Result<()> {
         for directory in [
@@ -133,5 +139,6 @@ mod tests {
         assert!(paths.attachments_dir().starts_with(paths.data_dir()));
         assert!(paths.window_state_file().starts_with(paths.data_dir()));
         assert!(paths.update_cache_dir().starts_with(paths.data_dir()));
+        assert!(paths.journal_export_dir().starts_with(paths.data_dir()));
     }
 }

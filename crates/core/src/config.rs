@@ -374,6 +374,36 @@ impl BackupConfig {
     }
 }
 
+/// Journal prompt preferences.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct JournalConfig {
+    /// End-of-day prompts shown in the journal editor and preserved in TOML.
+    pub prompts: Vec<String>,
+}
+
+impl Default for JournalConfig {
+    fn default() -> Self {
+        Self {
+            prompts: default_journal_prompts(),
+        }
+    }
+}
+
+/// Default reflective prompts.
+pub fn default_journal_prompts() -> Vec<String> {
+    [
+        "What did I accomplish today?",
+        "What did I learn?",
+        "What problems did I encounter?",
+        "What should I do tomorrow?",
+        "Additional notes",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
+}
+
 /// Explicit opt-in launch-at-login setting. Disabled by default.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -402,6 +432,8 @@ pub struct AppConfig {
     pub backup: BackupConfig,
     /// Startup preference.
     pub startup: StartupConfig,
+    /// Journal prompt preferences.
+    pub journal: JournalConfig,
 }
 
 impl Default for AppConfig {
@@ -415,6 +447,7 @@ impl Default for AppConfig {
             ai: AiConfig::default(),
             backup: BackupConfig::default(),
             startup: StartupConfig::default(),
+            journal: JournalConfig::default(),
         }
     }
 }
