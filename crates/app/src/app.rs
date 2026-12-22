@@ -19,10 +19,11 @@ use crate::confirm::ConfirmDialog;
 use crate::goal_editor::{GoalEditorState, MilestoneEditorState};
 use crate::organizer::OrganizerState;
 use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
+use crate::routine_editor::RoutineEditorState;
 use crate::search::SearchState;
 use crate::state::{
     BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, JournalState, PlanningState,
-    ProjectState, TaskSummary, Toast, ToastKind, Workspace, error_text, today_local,
+    ProjectState, TaskSummary, Toast, ToastKind, WellnessState, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -73,6 +74,8 @@ pub(crate) struct PccApp {
     pub(crate) projects: ProjectState,
     pub(crate) project_editor: Option<ProjectEditorState>,
     pub(crate) project_milestone_editor: Option<ProjectMilestoneEditorState>,
+    pub(crate) wellness: WellnessState,
+    pub(crate) routine_editor: Option<RoutineEditorState>,
     pub(crate) home: HomeState,
     pub(crate) search: SearchState,
     pub(crate) task_editor: Option<TaskEditorState>,
@@ -146,6 +149,8 @@ impl PccApp {
             projects: ProjectState::new(),
             project_editor: None,
             project_milestone_editor: None,
+            wellness: WellnessState::new(),
+            routine_editor: None,
             home: HomeState::default(),
             search: SearchState::default(),
             task_editor: None,
@@ -227,6 +232,7 @@ impl PccApp {
         self.event_editor = None;
         self.project_editor = None;
         self.project_milestone_editor = None;
+        self.routine_editor = None;
         self.confirm = None;
         if self.current_module != module_id {
             self.current_module = module_id.to_owned();
@@ -255,6 +261,7 @@ impl PccApp {
             || self.event_editor.is_some()
             || self.project_editor.is_some()
             || self.project_milestone_editor.is_some()
+            || self.routine_editor.is_some()
             || self.confirm.is_some()
             || self.search.open
     }
@@ -345,6 +352,7 @@ impl PccApp {
         self.ensure_calendar();
         self.ensure_journal();
         self.ensure_projects();
+        self.ensure_wellness();
 
         self.refresh_search_results();
     }
@@ -488,6 +496,7 @@ impl PccApp {
                 pcc_core::CALENDAR_MODULE => self.calendar_view(ui),
                 pcc_core::JOURNAL_MODULE => self.journal_view(ui),
                 pcc_core::PROJECTS_MODULE => self.projects_view(ui),
+                pcc_core::WELLNESS_MODULE => self.wellness_view(ui),
                 pcc_core::AI_MODULE => self.assistant_view(ui),
                 SETTINGS_MODULE => self.settings_view(ui),
                 other => self.planned_view(ui, other),
@@ -504,6 +513,7 @@ impl PccApp {
                 self.calendar = CalendarState::new(self.current_date);
                 self.journal = JournalState::new(self.current_date);
                 self.projects = ProjectState::new();
+                self.wellness = WellnessState::new();
                 self.planning.loaded_key = None;
                 self.data_version = self.data_version.wrapping_add(1);
                 self.toast(ToastKind::Success, "Local data opened.");

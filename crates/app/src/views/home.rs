@@ -131,6 +131,7 @@ impl PccApp {
             "upcoming_events" => self.home_upcoming_events(ui, palette),
             "journal_entry" => self.home_journal_entry(ui, palette),
             "active_projects" => self.home_active_projects(ui, palette),
+            "wellness_routines" => self.home_wellness(ui, palette),
             _ => {}
         }
     }
@@ -557,6 +558,52 @@ impl PccApp {
         }
         if let Some(project) = open_project {
             self.go_to_projects(Some(project));
+        }
+    }
+
+    fn home_wellness(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open_wellness = false;
+        let mut toggle = None;
+        let today = self.current_date;
+        let routines: Vec<_> = self
+            .wellness
+            .routines
+            .iter()
+            .filter(|routine| routine.is_due(today))
+            .take(4)
+            .cloned()
+            .collect();
+        let logs = self.wellness.today_logs.clone();
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "♡", "Wellness", Some("View routines")) {
+                open_wellness = true;
+            }
+            if routines.is_empty() {
+                ui.add_space(5.0);
+                ui.label(
+                    RichText::new("No routines scheduled for today.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+                return;
+            }
+            for routine in &routines {
+                let mut completed = logs.iter().any(|log| log.routine_id == routine.id);
+                ui.add_space(4.0);
+                if ui
+                    .checkbox(&mut completed, RichText::new(&routine.name).size(12.0))
+                    .changed()
+                {
+                    toggle = Some((routine.id, completed));
+                }
+            }
+        });
+        if open_wellness {
+            self.navigate_to(pcc_core::WELLNESS_MODULE);
+        }
+        if let Some((routine_id, completed)) = toggle {
+            self.set_routine_completed_today(routine_id, completed);
         }
     }
 

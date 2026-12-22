@@ -3,7 +3,7 @@
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
 use pcc_life::{
     CalendarEvent, CalendarEventId, Goal, GoalId, JournalEntry, JournalEntryId, Milestone,
-    MilestoneId, Project, ProjectId, ProjectMilestone, ProjectMilestoneId,
+    MilestoneId, Project, ProjectId, ProjectMilestone, ProjectMilestoneId, Routine, RoutineId,
 };
 use pcc_tasks::TaskId;
 
@@ -29,6 +29,8 @@ pub(crate) enum ConfirmAction {
     DeleteProject(ProjectId),
     /// Delete one project milestone.
     DeleteProjectMilestone(ProjectMilestoneId),
+    /// Delete a wellness routine and its completion history.
+    DeleteRoutine(RoutineId),
     /// Switch back to the retained previous application version.
     RollbackUpdate,
 }
@@ -145,6 +147,21 @@ impl ConfirmDialog {
             message: format!("“{}”. This cannot be undone.", milestone.title),
             confirm_label: "Delete milestone".to_owned(),
             action: ConfirmAction::DeleteProjectMilestone(milestone.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a routine deletion confirmation.
+    pub(crate) fn delete_routine(routine: &Routine) -> Self {
+        Self {
+            title: "Delete routine?".to_owned(),
+            message: format!(
+                "“{}” and its completion history. This cannot be undone.",
+                routine.name
+            ),
+            confirm_label: "Delete routine".to_owned(),
+            action: ConfirmAction::DeleteRoutine(routine.id),
             error: None,
             destructive: true,
         }

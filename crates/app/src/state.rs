@@ -11,11 +11,12 @@ use pcc_integrations::GitInspection;
 use pcc_life::{
     CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
     GoalService, GoalStatusFilter, JournalEntry, JournalEntryId, JournalLinkTarget, JournalService,
-    Project, ProjectId, ProjectService, ProjectSession, ProjectStatus,
+    Project, ProjectId, ProjectService, ProjectSession, ProjectStatus, Routine, RoutineId,
+    WellnessLog, WellnessService,
 };
 use pcc_storage::{
     Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteJournalRepository,
-    SqliteProjectRepository, SqliteTaskRepository,
+    SqliteProjectRepository, SqliteTaskRepository, SqliteWellnessRepository,
 };
 use pcc_tasks::{
     DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
@@ -31,6 +32,7 @@ pub(crate) struct Workspace {
     pub(crate) calendar: CalendarService<SqliteCalendarRepository>,
     pub(crate) journal: JournalService<SqliteJournalRepository>,
     pub(crate) projects: ProjectService<SqliteProjectRepository>,
+    pub(crate) wellness: WellnessService<SqliteWellnessRepository>,
 }
 
 impl Workspace {
@@ -43,6 +45,7 @@ impl Workspace {
         let calendar_repository = SqliteCalendarRepository::new(database.clone());
         let journal_repository = SqliteJournalRepository::new(database.clone());
         let project_repository = SqliteProjectRepository::new(database.clone());
+        let wellness_repository = SqliteWellnessRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
@@ -50,6 +53,7 @@ impl Workspace {
             calendar: CalendarService::new(calendar_repository),
             journal: JournalService::new(journal_repository),
             projects: ProjectService::new(project_repository),
+            wellness: WellnessService::new(wellness_repository),
         })
     }
 }
@@ -562,6 +566,33 @@ impl ProjectState {
             detail_key: None,
             git: None,
             git_job: None,
+        }
+    }
+}
+
+/// Wellness routines, today's completion marks and the selected routine's history.
+pub(crate) struct WellnessState {
+    pub(crate) routines: Vec<Routine>,
+    pub(crate) loaded_version: Option<u64>,
+    pub(crate) selected_id: Option<RoutineId>,
+    pub(crate) search: String,
+    pub(crate) include_archived: bool,
+    pub(crate) today_logs: Vec<WellnessLog>,
+    pub(crate) selected_logs: Vec<WellnessLog>,
+    pub(crate) detail_key: Option<(RoutineId, u64)>,
+}
+
+impl WellnessState {
+    pub(crate) fn new() -> Self {
+        Self {
+            routines: Vec::new(),
+            loaded_version: None,
+            selected_id: None,
+            search: String::new(),
+            include_archived: false,
+            today_logs: Vec::new(),
+            selected_logs: Vec::new(),
+            detail_key: None,
         }
     }
 }

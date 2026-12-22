@@ -12,6 +12,7 @@ mod sqlite_goal_repository;
 mod sqlite_journal_repository;
 mod sqlite_project_repository;
 mod sqlite_task_repository;
+mod sqlite_wellness_repository;
 mod time;
 
 pub use database::{Database, IntegrityReport};
@@ -21,3 +22,4 @@ pub use sqlite_goal_repository::SqliteGoalRepository;
 pub use sqlite_journal_repository::SqliteJournalRepository;
 pub use sqlite_project_repository::SqliteProjectRepository;
 pub use sqlite_task_repository::SqliteTaskRepository;
+pub use sqlite_wellness_repository::SqliteWellnessRepository;

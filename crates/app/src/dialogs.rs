@@ -10,6 +10,7 @@ use crate::organizer;
 use crate::project_editor::{
     self, MilestoneEditorAction as ProjectMilestoneAction, ProjectEditorAction,
 };
+use crate::routine_editor::{self, RoutineEditorAction};
 use crate::search::{self, SearchAction};
 use crate::task_editor::{self, TaskEditorAction};
 
@@ -154,6 +155,21 @@ impl PccApp {
             }
         }
 
+        if self.routine_editor.is_some() {
+            let action = {
+                let editor = self
+                    .routine_editor
+                    .as_mut()
+                    .expect("routine editor presence was checked");
+                routine_editor::show(ctx, editor, &palette)
+            };
+            match action {
+                RoutineEditorAction::None => {}
+                RoutineEditorAction::Cancel => self.routine_editor = None,
+                RoutineEditorAction::Save(draft) => self.save_routine_from_editor(draft),
+            }
+        }
+
         if self.confirm.is_some() {
             let result = {
                 let confirm = self
@@ -192,6 +208,9 @@ impl PccApp {
                         }
                         confirm::ConfirmAction::DeleteProjectMilestone(milestone_id) => {
                             self.delete_project_milestone(milestone_id);
+                        }
+                        confirm::ConfirmAction::DeleteRoutine(routine_id) => {
+                            self.delete_routine(routine_id);
                         }
                     }
                 }

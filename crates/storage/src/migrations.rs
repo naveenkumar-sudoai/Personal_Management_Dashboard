@@ -328,6 +328,41 @@ CREATE TABLE project_tasks (
 CREATE INDEX idx_project_tasks_task_id ON project_tasks (task_id);
 "#,
     },
+    Migration {
+        version: 6,
+        name: "wellness_routines",
+        sql: r#"
+CREATE TABLE routines (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    description TEXT NOT NULL DEFAULT '',
+    schedule TEXT NOT NULL DEFAULT 'daily' CHECK (schedule IN ('daily', 'weekly')),
+    weekdays TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (schedule != 'weekly' OR length(trim(weekdays)) > 0)
+);
+
+CREATE TABLE wellness_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    routine_id TEXT NOT NULL,
+    log_date TEXT NOT NULL,
+    completed_at TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (routine_id, log_date),
+    FOREIGN KEY (routine_id) REFERENCES routines (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CHECK (log_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+);
+
+CREATE INDEX idx_wellness_logs_date ON wellness_logs (log_date);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

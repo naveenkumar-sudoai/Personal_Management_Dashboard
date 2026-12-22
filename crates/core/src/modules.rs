@@ -137,9 +137,9 @@ pub const MODULES: &[ModuleDefinition] = &[
         icon: "♡",
         default_visible: true,
         essential: false,
-        status: ModuleStatus::Planned,
+        status: ModuleStatus::Available,
         phase: "Phase 4",
-        status_detail: "Planned for Phase 4. No wellness data is stored yet.",
+        status_detail: "Custom daily/weekly routines, daily check-ins and completion history are available.",
     },
     ModuleDefinition {
         id: KITCHEN_MODULE,

@@ -10,3 +10,4 @@ pub(crate) mod planning;
 pub(crate) mod projects;
 pub(crate) mod settings;
 pub(crate) mod shell;
+pub(crate) mod wellness;

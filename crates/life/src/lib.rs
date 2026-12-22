@@ -11,6 +11,7 @@ pub mod goals;
 pub mod ids;
 pub mod journal;
 pub mod projects;
+pub mod wellness;
 
 pub use calendar::{
     CalendarEvent, CalendarEventDraft, CalendarOccurrence, CalendarRecurrence, CalendarRepository,
@@ -32,4 +33,8 @@ pub use journal::{
 pub use projects::{
     Project, ProjectDraft, ProjectFilter, ProjectMilestone, ProjectMilestoneDraft,
     ProjectRepository, ProjectService, ProjectSession, ProjectStatus,
+};
+pub use wellness::{
+    Routine, RoutineDraft, RoutineSchedule, WellnessFilter, WellnessLog, WellnessRepository,
+    WellnessService,
 };

@@ -15,6 +15,7 @@ mod journal_actions;
 mod organizer;
 mod project_actions;
 mod project_editor;
+mod routine_editor;
 mod search;
 mod shortcuts;
 mod state;
@@ -24,6 +25,7 @@ mod toast;
 mod ui;
 mod update;
 mod views;
+mod wellness_actions;
 
 use pcc_core::{AppConfig, AppPaths, ConfigStore};
 
