@@ -12,7 +12,7 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.2.1**. SQLite schema **10**. Configuration schema **3**. Current automated tests: **110 passing**.
+Target version **0.2.1**. SQLite schema **11**. Configuration schema **3**. Current automated tests: **112 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
@@ -45,7 +45,7 @@ Supporting modules:
 - `crates/life/src/ids.rs` — typed UUIDs for life records (goals, events, journal, projects, routines, kitchen, inventory).
 - `crates/integrations/src/git.rs` — read-only Git inspection.
 - `crates/integrations/src/ai_http.rs` — explicit OpenAI-compatible chat client and session-only credential store.
-- `crates/storage/src/migrations.rs` — migrations 1–10.
+- `crates/storage/src/migrations.rs` — migrations 1–11.
 - `crates/app/src/app.rs` — state construction, module dispatch, caches, startup/exit.
 - `crates/app/src/state.rs` — workspace services and all module caches.
 
@@ -97,6 +97,7 @@ Migrations are append-only:
 8. `inventory` — items and maintenance records.
 9. `saved_task_views` — named task views with base kind and optional filters.
 10. `calendar_reminders` — reminder lead time on calendar events.
+11. `inventory_part_details` — manufacturer, model, part number, package, purchase date/price/source and datasheet URL on inventory items.
 
 Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released migration.
 
@@ -108,7 +109,7 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the full truthful l
 2. OS credential-manager support behind `AiCredentialStore`.
 3. Project pause/resume/manual time corrections and activity history.
 4. Ingredient aliases/expiry/location, supplement intake history.
-5. Inventory manufacturer/model/part-number/purchase fields, datasheets and optional QR labels.
+5. Inventory photo attachments, purchase history and label-printer integration.
 6. Operating-system calendar notifications; current reminders are in-app only while PCC is open.
 
 Do not describe these as implemented.
@@ -158,7 +159,7 @@ tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **110 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **112 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
 
@@ -168,6 +169,7 @@ Current result expected from `./scripts/verify.sh`: format/check/clippy clean an
 - Calendar reminders are in-app only; do not claim OS notifications exist.
 - Backup restore requires confirmation, a safety backup, integrity/schema validation and a blocked DB view during the copy.
 - Global shortcuts are stored as text in config and validated in the app; invalid bindings fall back to defaults and editor-local save/Esc remain fixed.
+- Inventory QR labels are generated locally with the pure-Rust `qrcode` crate and exported as SVG under the data directory; no network is involved.
 - Never silently overwrite user data. Destructive UI actions require confirmation.
 - Never write API keys to TOML, logs, source or errors. Never make background AI requests.
 - Git integration stays read-only.

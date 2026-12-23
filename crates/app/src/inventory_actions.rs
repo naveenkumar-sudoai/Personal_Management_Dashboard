@@ -123,6 +123,17 @@ impl PccApp {
         }
     }
 
+    pub(crate) fn save_inventory_label(&mut self, item: &InventoryItem) {
+        let directory = self.paths.inventory_label_export_dir();
+        match crate::inventory_label::export_label(item, &directory) {
+            Ok(path) => self.toast(
+                ToastKind::Success,
+                format!("Inventory label saved: {}", path.display()),
+            ),
+            Err(error) => self.toast(ToastKind::Error, error),
+        }
+    }
+
     pub(crate) fn ask_delete_inventory_item(&mut self, item: &InventoryItem) {
         self.close_other_modals();
         self.confirm = Some(ConfirmDialog::delete_inventory_item(item));

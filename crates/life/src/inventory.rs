@@ -14,6 +14,18 @@ pub const MAX_INVENTORY_DESCRIPTION_CHARS: usize = 10_000;
 pub const MAX_INVENTORY_NOTES_CHARS: usize = 20_000;
 /// Maximum location length.
 pub const MAX_INVENTORY_LOCATION_CHARS: usize = 160;
+/// Maximum manufacturer length.
+pub const MAX_MANUFACTURER_CHARS: usize = 160;
+/// Maximum model length.
+pub const MAX_MODEL_CHARS: usize = 160;
+/// Maximum part-number length.
+pub const MAX_PART_NUMBER_CHARS: usize = 160;
+/// Maximum package/format length.
+pub const MAX_PACKAGE_CHARS: usize = 160;
+/// Maximum purchase-source length.
+pub const MAX_PURCHASE_SOURCE_CHARS: usize = 300;
+/// Maximum datasheet URL length.
+pub const MAX_DATASHEET_URL_CHARS: usize = 500;
 /// Maximum maintenance description length.
 pub const MAX_MAINTENANCE_DESCRIPTION_CHARS: usize = 10_000;
 
@@ -101,6 +113,22 @@ pub struct InventoryItem {
     pub min_quantity: f64,
     /// Optional notes.
     pub notes: String,
+    /// Manufacturer or brand.
+    pub manufacturer: String,
+    /// Manufacturer model identifier.
+    pub model: String,
+    /// Distributor/manufacturer part number.
+    pub part_number: String,
+    /// Package or physical format (for example 0603, 8-pin DIP, 1 kg bag).
+    pub package: String,
+    /// Purchase date, if recorded.
+    pub purchase_date: Option<NaiveDate>,
+    /// Unit purchase price, if recorded.
+    pub purchase_price: Option<f64>,
+    /// Shop/vendor/source.
+    pub purchase_source: String,
+    /// Datasheet URL.
+    pub datasheet_url: String,
     /// Creation timestamp in UTC.
     pub created_at: DateTime<Utc>,
     /// Last update timestamp in UTC.
@@ -111,6 +139,41 @@ impl InventoryItem {
     /// Whether stock is empty or at/below the threshold.
     pub fn is_low_stock(&self) -> bool {
         self.quantity <= 0.0 || (self.min_quantity > 0.0 && self.quantity <= self.min_quantity)
+    }
+
+    /// Compact, printable QR payload for this item.
+    pub fn qr_payload(&self) -> String {
+        format!(
+            "PCC-INV|{}|{}|{}|{}|{} {}",
+            self.id,
+            self.name.replace('|', "/"),
+            self.part_number.replace('|', "/"),
+            self.location.replace('|', "/"),
+            self.quantity,
+            self.unit
+        )
+    }
+
+    /// Human-readable label text used beside a QR code.
+    pub fn label_text(&self) -> String {
+        let mut lines = vec![self.name.clone()];
+        let part = [
+            self.manufacturer.as_str(),
+            self.model.as_str(),
+            self.part_number.as_str(),
+        ]
+        .into_iter()
+        .filter(|value| !value.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+        if !part.is_empty() {
+            lines.push(part);
+        }
+        if !self.location.trim().is_empty() {
+            lines.push(format!("Location: {}", self.location));
+        }
+        lines.push(format!("Quantity: {} {}", self.quantity, self.unit));
+        lines.join("\n")
     }
 }
 
@@ -135,6 +198,22 @@ pub struct InventoryItemDraft {
     pub min_quantity: f64,
     /// Optional notes.
     pub notes: String,
+    /// Manufacturer or brand.
+    pub manufacturer: String,
+    /// Manufacturer model identifier.
+    pub model: String,
+    /// Distributor/manufacturer part number.
+    pub part_number: String,
+    /// Package or physical format.
+    pub package: String,
+    /// Purchase date, if recorded.
+    pub purchase_date: Option<NaiveDate>,
+    /// Unit purchase price, if recorded.
+    pub purchase_price: Option<f64>,
+    /// Shop/vendor/source.
+    pub purchase_source: String,
+    /// Datasheet URL.
+    pub datasheet_url: String,
 }
 
 impl InventoryItemDraft {
@@ -150,6 +229,14 @@ impl InventoryItemDraft {
             location: String::new(),
             min_quantity: 0.0,
             notes: String::new(),
+            manufacturer: String::new(),
+            model: String::new(),
+            part_number: String::new(),
+            package: String::new(),
+            purchase_date: None,
+            purchase_price: None,
+            purchase_source: String::new(),
+            datasheet_url: String::new(),
         }
     }
 }
@@ -259,7 +346,12 @@ impl<R: InventoryRepository> InventoryService<R> {
                     || item.description.to_lowercase().contains(&search)
                     || item.category.to_lowercase().contains(&search)
                     || item.location.to_lowercase().contains(&search)
-                    || item.notes.to_lowercase().contains(&search))
+                    || item.notes.to_lowercase().contains(&search)
+                    || item.manufacturer.to_lowercase().contains(&search)
+                    || item.model.to_lowercase().contains(&search)
+                    || item.part_number.to_lowercase().contains(&search)
+                    || item.package.to_lowercase().contains(&search)
+                    || item.purchase_source.to_lowercase().contains(&search))
         });
         items.sort_by(|left, right| {
             left.name
@@ -293,6 +385,14 @@ impl<R: InventoryRepository> InventoryService<R> {
             location: draft.location,
             min_quantity: draft.min_quantity,
             notes: draft.notes,
+            manufacturer: draft.manufacturer,
+            model: draft.model,
+            part_number: draft.part_number,
+            package: draft.package,
+            purchase_date: draft.purchase_date,
+            purchase_price: draft.purchase_price,
+            purchase_source: draft.purchase_source,
+            datasheet_url: draft.datasheet_url,
             created_at: now,
             updated_at: now,
         };
@@ -322,6 +422,14 @@ impl<R: InventoryRepository> InventoryService<R> {
             location: draft.location,
             min_quantity: draft.min_quantity,
             notes: draft.notes,
+            manufacturer: draft.manufacturer,
+            model: draft.model,
+            part_number: draft.part_number,
+            package: draft.package,
+            purchase_date: draft.purchase_date,
+            purchase_price: draft.purchase_price,
+            purchase_source: draft.purchase_source,
+            datasheet_url: draft.datasheet_url,
             updated_at: now,
             ..existing
         };
@@ -407,6 +515,12 @@ fn normalize_item(mut draft: InventoryItemDraft) -> Result<InventoryItemDraft> {
     draft.unit = draft.unit.trim().to_owned();
     draft.location = draft.location.trim().to_owned();
     draft.notes = draft.notes.trim().to_owned();
+    draft.manufacturer = draft.manufacturer.trim().to_owned();
+    draft.model = draft.model.trim().to_owned();
+    draft.part_number = draft.part_number.trim().to_owned();
+    draft.package = draft.package.trim().to_owned();
+    draft.purchase_source = draft.purchase_source.trim().to_owned();
+    draft.datasheet_url = draft.datasheet_url.trim().to_owned();
     if draft.name.is_empty() {
         return Err(PccError::validation("An inventory item needs a name."));
     }
@@ -420,8 +534,37 @@ fn normalize_item(mut draft: InventoryItemDraft) -> Result<InventoryItemDraft> {
     validate_label(&draft.location, MAX_INVENTORY_LOCATION_CHARS, "Locations")?;
     validate_label(&draft.category, 80, "Categories")?;
     validate_label(&draft.unit, 40, "Units")?;
+    validate_label(&draft.manufacturer, MAX_MANUFACTURER_CHARS, "Manufacturers")?;
+    validate_label(&draft.model, MAX_MODEL_CHARS, "Models")?;
+    validate_label(&draft.part_number, MAX_PART_NUMBER_CHARS, "Part numbers")?;
+    validate_label(&draft.package, MAX_PACKAGE_CHARS, "Packages")?;
+    validate_label(
+        &draft.purchase_source,
+        MAX_PURCHASE_SOURCE_CHARS,
+        "Purchase sources",
+    )?;
+    validate_label(
+        &draft.datasheet_url,
+        MAX_DATASHEET_URL_CHARS,
+        "Datasheet URLs",
+    )?;
     if draft.unit.is_empty() {
         return Err(PccError::validation("Choose a unit for this item."));
+    }
+    if !draft.datasheet_url.is_empty()
+        && !(draft.datasheet_url.starts_with("http://")
+            || draft.datasheet_url.starts_with("https://"))
+    {
+        return Err(PccError::validation(
+            "A datasheet URL must start with http:// or https://.",
+        ));
+    }
+    if let Some(price) = draft.purchase_price
+        && (!price.is_finite() || price < 0.0)
+    {
+        return Err(PccError::validation(
+            "Purchase price must be finite and zero or greater.",
+        ));
     }
     validate_quantity(draft.quantity, "Inventory quantities")?;
     validate_quantity(draft.min_quantity, "Low-stock thresholds")?;
@@ -495,6 +638,14 @@ mod tests {
             location: String::new(),
             min_quantity: 1.0,
             notes: String::new(),
+            manufacturer: String::new(),
+            model: String::new(),
+            part_number: String::new(),
+            package: String::new(),
+            purchase_date: None,
+            purchase_price: None,
+            purchase_source: String::new(),
+            datasheet_url: String::new(),
             created_at: now,
             updated_at: now,
         };

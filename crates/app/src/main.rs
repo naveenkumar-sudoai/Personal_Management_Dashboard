@@ -14,6 +14,7 @@ mod goal_actions;
 mod goal_editor;
 mod inventory_actions;
 mod inventory_editors;
+mod inventory_label;
 mod journal_actions;
 mod kitchen_actions;
 mod kitchen_editors;

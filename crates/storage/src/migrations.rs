@@ -556,6 +556,21 @@ ALTER TABLE calendar_events ADD COLUMN reminder_minutes_before INTEGER
     );
 "#,
     },
+    Migration {
+        version: 11,
+        name: "inventory_part_details",
+        sql: r#"
+ALTER TABLE inventory_items ADD COLUMN manufacturer TEXT NOT NULL DEFAULT '';
+ALTER TABLE inventory_items ADD COLUMN model TEXT NOT NULL DEFAULT '';
+ALTER TABLE inventory_items ADD COLUMN part_number TEXT NOT NULL DEFAULT '';
+ALTER TABLE inventory_items ADD COLUMN package TEXT NOT NULL DEFAULT '';
+ALTER TABLE inventory_items ADD COLUMN purchase_date TEXT;
+ALTER TABLE inventory_items ADD COLUMN purchase_price REAL
+    CHECK (purchase_price IS NULL OR (purchase_price >= 0 AND purchase_price <= 1000000000000));
+ALTER TABLE inventory_items ADD COLUMN purchase_source TEXT NOT NULL DEFAULT '';
+ALTER TABLE inventory_items ADD COLUMN datasheet_url TEXT NOT NULL DEFAULT '';
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

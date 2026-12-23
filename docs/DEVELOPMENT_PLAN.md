@@ -88,7 +88,7 @@ Remaining: ingredient aliases, expiry, storage location, recipe photos/tags/cate
 
 Done: tools/equipment/components/consumables, quantities, units, locations, categories, low-stock filter, notes and maintenance history with next-due dates.
 
-Remaining: dedicated manufacturer/model/part-number/package/purchase fields, datasheet URLs, optional attachments, QR labels and a dedicated Home inventory widget.
+Done: manufacturer/model/part/package, purchase date/price/source, datasheet URL and QR label preview/SVG export. Remaining: photo/binary attachments, purchase-history entries, label-printer integration and a dedicated Home inventory widget.
 
 ## Phase 6 — Advanced integrations
 
@@ -122,7 +122,7 @@ Remaining:
 ### UX
 
 - Consistent components/spacing; theme-aware colors.
-- Keyboard navigation, shortcut help and configurable shortcuts.
+- Keyboard navigation, shortcut help and validation diagnostics for configurable shortcuts.
 - Confirmation for destructive actions and useful empty/error states.
 - No fake seeded personal data. Only structural defaults.
 

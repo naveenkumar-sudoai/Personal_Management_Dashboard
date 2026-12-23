@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **10**. Configuration schema **3**.
+SQLite schema **11**. Configuration schema **3**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -16,6 +16,7 @@ Default Linux paths:
 ~/.local/share/personal-command-center/backups/
 ~/.local/share/personal-command-center/attachments/
 ~/.local/share/personal-command-center/exports/journal/
+~/.local/share/personal-command-center/exports/inventory-labels/
 ~/.local/share/personal-command-center/window-state.ron
 ~/.local/share/personal-command-center/updates/
 ```
@@ -71,6 +72,7 @@ Canonical values:
 | 8 | `inventory` | Inventory items and maintenance records. |
 | 9 | `saved_task_views` | Named saved task views with base kind and optional filters. |
 | 10 | `calendar_reminders` | Adds a bounded optional reminder lead time to calendar events. |
+| 11 | `inventory_part_details` | Adds manufacturer/model/part/package, purchase date/price/source and datasheet URL to inventory items. |
 
 Rules:
 
@@ -180,13 +182,14 @@ Key constraints:
 
 ### Inventory (migration 8)
 
-`inventory_items(id, name, kind, category, description, quantity, unit, location, min_quantity, notes, created_at, updated_at)`
+`inventory_items(id, name, kind, category, description, quantity, unit, location, min_quantity, notes, manufacturer, model, part_number, package, purchase_date, purchase_price, purchase_source, datasheet_url, created_at, updated_at)`
 `inventory_maintenance(id, item_id, performed_on, description, cost, next_due_on, created_at)`
 
 - Kind: tool/equipment/component/consumable/other.
 - Quantity/threshold non-negative; cost non-negative; next maintenance date not before performed date.
+- Purchase price is non-negative when present; purchase date is optional local date. Datasheet URL must be http(s) when present.
 - Maintenance cascades with its item. Low stock is derived, not stored.
-- Dedicated manufacturer/model/part-number/purchase fields are not in this version; use description/notes.
+- Part/purchase fields are stored on the item. The item QR payload is derived from id, name, part number, location, quantity and unit; no QR data is stored.
 
 ## 5. Task filter semantics
 

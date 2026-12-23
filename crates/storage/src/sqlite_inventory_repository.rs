@@ -12,7 +12,9 @@ use crate::database::Database;
 use crate::time::{format_timestamp, parse_timestamp};
 
 const ITEM_SELECT: &str = "SELECT id, name, kind, category, description, quantity, unit, location, \
-                           min_quantity, notes, created_at, updated_at FROM inventory_items";
+                           min_quantity, notes, manufacturer, model, part_number, package, \
+                           purchase_date, purchase_price, purchase_source, datasheet_url, \
+                           created_at, updated_at FROM inventory_items";
 const MAINTENANCE_SELECT: &str = "SELECT id, item_id, performed_on, description, cost, next_due_on, \
                                   created_at FROM inventory_maintenance";
 
@@ -66,14 +68,20 @@ impl InventoryRepository for SqliteInventoryRepository {
             .execute(
                 "INSERT INTO inventory_items \
                     (id, name, kind, category, description, quantity, unit, location, min_quantity, \
-                     notes, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) \
+                     notes, manufacturer, model, part_number, package, purchase_date, purchase_price, \
+                     purchase_source, datasheet_url, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, \
+                         ?17, ?18, ?19, ?20) \
                  ON CONFLICT(id) DO UPDATE SET \
                     name = excluded.name, kind = excluded.kind, category = excluded.category, \
                     description = excluded.description, quantity = excluded.quantity, \
                     unit = excluded.unit, location = excluded.location, \
                     min_quantity = excluded.min_quantity, notes = excluded.notes, \
-                    updated_at = excluded.updated_at",
+                    manufacturer = excluded.manufacturer, model = excluded.model, \
+                    part_number = excluded.part_number, package = excluded.package, \
+                    purchase_date = excluded.purchase_date, purchase_price = excluded.purchase_price, \
+                    purchase_source = excluded.purchase_source, \
+                    datasheet_url = excluded.datasheet_url, updated_at = excluded.updated_at",
                 params![
                     item.id.to_string(),
                     item.name,
@@ -85,6 +93,14 @@ impl InventoryRepository for SqliteInventoryRepository {
                     item.location,
                     item.min_quantity,
                     item.notes,
+                    item.manufacturer,
+                    item.model,
+                    item.part_number,
+                    item.package,
+                    item.purchase_date.map(|date| date.to_string()),
+                    item.purchase_price,
+                    item.purchase_source,
+                    item.datasheet_url,
                     format_timestamp(&item.created_at),
                     format_timestamp(&item.updated_at),
                 ],
@@ -183,6 +199,14 @@ struct ItemRecord {
     location: String,
     min_quantity: f64,
     notes: String,
+    manufacturer: String,
+    model: String,
+    part_number: String,
+    package: String,
+    purchase_date: Option<String>,
+    purchase_price: Option<f64>,
+    purchase_source: String,
+    datasheet_url: String,
     created_at: String,
     updated_at: String,
 }
@@ -202,6 +226,14 @@ fn item_record(row: &Row<'_>) -> rusqlite::Result<ItemRecord> {
         location: row.get("location")?,
         min_quantity: row.get("min_quantity")?,
         notes: row.get("notes")?,
+        manufacturer: row.get("manufacturer")?,
+        model: row.get("model")?,
+        part_number: row.get("part_number")?,
+        package: row.get("package")?,
+        purchase_date: row.get("purchase_date")?,
+        purchase_price: row.get("purchase_price")?,
+        purchase_source: row.get("purchase_source")?,
+        datasheet_url: row.get("datasheet_url")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
@@ -221,6 +253,18 @@ fn hydrate_item(record: ItemRecord) -> Result<InventoryItem> {
         location: record.location,
         min_quantity: record.min_quantity,
         notes: record.notes,
+        manufacturer: record.manufacturer,
+        model: record.model,
+        part_number: record.part_number,
+        package: record.package,
+        purchase_date: record
+            .purchase_date
+            .as_deref()
+            .map(|value| parse_date(value, "purchase"))
+            .transpose()?,
+        purchase_price: record.purchase_price,
+        purchase_source: record.purchase_source,
+        datasheet_url: record.datasheet_url,
         created_at: parse_timestamp(&record.created_at, "inventory creation")?,
         updated_at: parse_timestamp(&record.updated_at, "inventory update")?,
     })

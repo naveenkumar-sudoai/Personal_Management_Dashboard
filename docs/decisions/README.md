@@ -18,5 +18,6 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 | [0012](0012-explicit-ai-chat-and-session-credentials.md) | Explicit AI chat with session-only credentials; no tools in this build |
 | [0013](0013-safe-in-app-backup-restore.md) | Confirmed in-app restore with validation, safety backup and live-connection blocking |
 | [0014](0014-configurable-global-shortcuts.md) | Configurable global shortcuts stored as validated text bindings |
+| [0015](0015-local-qr-inventory-labels.md) | Offline QR inventory labels derived from item data and exported as SVG |
 
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.

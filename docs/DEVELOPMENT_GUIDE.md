@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **110 tests**.
+The current verification passes formatting, check, clippy and **112 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -126,7 +126,7 @@ crates/life
   src/inventory.rs       items, low stock, maintenance
 crates/storage
   src/database.rs        SQLite ownership, pragmas, migrations entry, backup, integrity
-  src/migrations.rs      versioned SQL (1–10)
+  src/migrations.rs      versioned SQL (1–11)
   src/sqlite_task_repository.rs
   src/sqlite_goal_repository.rs
   src/sqlite_calendar_repository.rs
@@ -165,6 +165,7 @@ crates/app
   src/routine_editor.rs  wellness routine modal
   src/kitchen_editors.rs kitchen modals
   src/inventory_editors.rs inventory modals
+  src/inventory_label.rs quiet-zone QR preview and printable SVG label export
   src/saved_view_editor.rs saved-view modal
   src/organizer.rs       lists/categories modal
   src/search.rs          global search

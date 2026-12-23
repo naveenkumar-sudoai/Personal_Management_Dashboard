@@ -98,6 +98,11 @@ impl AppPaths {
         self.data_dir.join("exports").join("journal")
     }
 
+    /// Printable inventory label exports. These are generated output, not user records.
+    pub fn inventory_label_export_dir(&self) -> PathBuf {
+        self.data_dir.join("exports").join("inventory-labels")
+    }
+
     /// Create the directories the application owns. Safe to call repeatedly.
     pub fn ensure_directories(&self) -> Result<()> {
         for directory in [
@@ -140,5 +145,10 @@ mod tests {
         assert!(paths.window_state_file().starts_with(paths.data_dir()));
         assert!(paths.update_cache_dir().starts_with(paths.data_dir()));
         assert!(paths.journal_export_dir().starts_with(paths.data_dir()));
+        assert!(
+            paths
+                .inventory_label_export_dir()
+                .starts_with(paths.data_dir())
+        );
     }
 }

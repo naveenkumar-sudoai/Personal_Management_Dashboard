@@ -30,11 +30,29 @@ fn inventory_filters_low_stock_and_maintenance_history() {
                 location: "Workbench drawer".to_owned(),
                 min_quantity: 1.0,
                 notes: String::new(),
+                manufacturer: "Fluke".to_owned(),
+                model: "117".to_owned(),
+                part_number: "FL-117".to_owned(),
+                package: "1 unit".to_owned(),
+                purchase_date: Some(NaiveDate::from_ymd_opt(2026, 1, 15).unwrap()),
+                purchase_price: Some(149.95),
+                purchase_source: "Local electronics shop".to_owned(),
+                datasheet_url: "https://example.com/fluke-117.pdf".to_owned(),
             },
             now(),
         )
         .expect("item");
     assert!(item.is_low_stock());
+    assert_eq!(item.manufacturer, "Fluke");
+    assert_eq!(item.model, "117");
+    assert_eq!(item.part_number, "FL-117");
+    assert_eq!(item.purchase_price, Some(149.95));
+    assert_eq!(
+        item.purchase_date,
+        Some(NaiveDate::from_ymd_opt(2026, 1, 15).unwrap())
+    );
+    assert!(item.qr_payload().contains("PCC-INV|"));
+    assert!(item.label_text().contains("Location: Workbench drawer"));
     let component = inventory
         .create_item(
             InventoryItemDraft {
@@ -69,6 +87,20 @@ fn inventory_filters_low_stock_and_maintenance_history() {
         })
         .expect("search");
     assert_eq!(electronics.len(), 1);
+    let by_part = inventory
+        .items(&InventoryFilter {
+            search: "fl-117".to_owned(),
+            ..InventoryFilter::default()
+        })
+        .expect("search by part");
+    assert_eq!(by_part.len(), 1);
+    let by_brand = inventory
+        .items(&InventoryFilter {
+            search: "fluke".to_owned(),
+            ..InventoryFilter::default()
+        })
+        .expect("search by brand");
+    assert_eq!(by_brand.len(), 1);
 
     let maintenance = inventory
         .add_maintenance(
@@ -147,6 +179,24 @@ fn inventory_validation_and_filter_combinations() {
         })
         .expect("filter");
     assert!(none.is_empty());
+    let bad_url = inventory.create_item(
+        InventoryItemDraft {
+            name: "Bad URL".to_owned(),
+            datasheet_url: "ftp://example.com/part.pdf".to_owned(),
+            ..InventoryItemDraft::new()
+        },
+        now(),
+    );
+    assert!(bad_url.is_err());
+    let bad_price = inventory.create_item(
+        InventoryItemDraft {
+            name: "Bad price".to_owned(),
+            purchase_price: Some(-1.0),
+            ..InventoryItemDraft::new()
+        },
+        now(),
+    );
+    assert!(bad_price.is_err());
     assert_eq!(
         inventory
             .item(created.id)

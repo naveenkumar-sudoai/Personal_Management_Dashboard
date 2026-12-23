@@ -247,7 +247,7 @@ impl PccApp {
             match action {
                 InventoryItemEditorAction::None => {}
                 InventoryItemEditorAction::Cancel => self.inventory_editor = None,
-                InventoryItemEditorAction::Save(draft) => self.save_inventory_item(draft),
+                InventoryItemEditorAction::Save(draft) => self.save_inventory_item(*draft),
             }
         }
 

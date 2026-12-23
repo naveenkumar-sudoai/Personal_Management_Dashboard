@@ -17,6 +17,7 @@ struct InventoryActions {
     new_maintenance: bool,
     edit_maintenance: Option<InventoryMaintenance>,
     delete_maintenance: Option<InventoryMaintenance>,
+    save_label: Option<InventoryItem>,
 }
 
 impl PccApp {
@@ -38,7 +39,12 @@ impl PccApp {
                         || item.description.to_lowercase().contains(&search)
                         || item.category.to_lowercase().contains(&search)
                         || item.location.to_lowercase().contains(&search)
-                        || item.notes.to_lowercase().contains(&search))
+                        || item.notes.to_lowercase().contains(&search)
+                        || item.manufacturer.to_lowercase().contains(&search)
+                        || item.model.to_lowercase().contains(&search)
+                        || item.part_number.to_lowercase().contains(&search)
+                        || item.package.to_lowercase().contains(&search)
+                        || item.purchase_source.to_lowercase().contains(&search))
             })
             .cloned()
             .collect();
@@ -214,6 +220,61 @@ impl PccApp {
                             .color(palette.text),
                     );
                 }
+                let mut part_meta = Vec::new();
+                if !item.manufacturer.trim().is_empty() {
+                    part_meta.push(format!("Brand: {}", item.manufacturer));
+                }
+                if !item.model.trim().is_empty() {
+                    part_meta.push(format!("Model: {}", item.model));
+                }
+                if !item.part_number.trim().is_empty() {
+                    part_meta.push(format!("Part number: {}", item.part_number));
+                }
+                if !item.package.trim().is_empty() {
+                    part_meta.push(format!("Package: {}", item.package));
+                }
+                if let Some(date) = item.purchase_date {
+                    part_meta.push(format!("Purchased: {}", date.format("%d %b %Y")));
+                }
+                if let Some(price) = item.purchase_price {
+                    part_meta.push(format!("Unit price: {}", format_quantity(price)));
+                }
+                if !item.purchase_source.trim().is_empty() {
+                    part_meta.push(format!("Source: {}", item.purchase_source));
+                }
+                if !part_meta.is_empty() {
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        for (index, meta) in part_meta.iter().enumerate() {
+                            if index > 0 {
+                                ui.label(RichText::new("·").size(11.0).color(palette.muted));
+                            }
+                            ui.label(
+                                RichText::new(meta)
+                                    .size(11.0)
+                                    .color(palette.muted),
+                            );
+                        }
+                    });
+                }
+                if !item.datasheet_url.trim().is_empty() {
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new("Datasheet")
+                                .size(11.0)
+                                .color(palette.muted),
+                        );
+                        if ui.link("Open").clicked() {
+                            ui.ctx().open_url(egui::OpenUrl::new_tab(
+                                item.datasheet_url.clone(),
+                            ));
+                        }
+                        if ui.small_button("Copy URL").clicked() {
+                            ui.ctx().copy_text(item.datasheet_url.clone());
+                        }
+                    });
+                }
                 ui.add_space(10.0);
                 ui.columns(2, |columns| {
                     columns[0].vertical(|ui| {
@@ -248,6 +309,8 @@ impl PccApp {
                         );
                     });
                 });
+                ui.add_space(12.0);
+                label_card(ui, &palette, &item, &mut actions);
                 ui.add_space(16.0);
             });
 
@@ -274,6 +337,9 @@ impl PccApp {
         if let Some(record) = actions.delete_maintenance {
             self.ask_delete_maintenance(&record);
         }
+        if let Some(item) = actions.save_label {
+            self.save_inventory_label(&item);
+        }
     }
 }
 
@@ -293,6 +359,50 @@ fn header(ui: &mut Ui, palette: &Palette, item: &InventoryItem, actions: &mut In
                 actions.edit_item = Some(item.clone());
             }
         });
+    });
+}
+
+fn label_card(
+    ui: &mut Ui,
+    palette: &Palette,
+    item: &InventoryItem,
+    actions: &mut InventoryActions,
+) {
+    ui::card(palette).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        egui::CollapsingHeader::new("QR label")
+            .default_open(false)
+            .show(ui, |ui| {
+                let payload = item.qr_payload();
+                ui.horizontal(|ui| {
+                    crate::inventory_label::qr_preview(ui, &payload, 170.0);
+                    ui.vertical(|ui| {
+                        for line in item.label_text().lines() {
+                            ui.label(
+                                RichText::new(line)
+                                    .size(12.0)
+                                    .color(palette.text),
+                            );
+                        }
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            if ui.small_button("Copy QR payload").clicked() {
+                                ui.ctx().copy_text(payload.clone());
+                            }
+                            if ui.small_button("Save label SVG").clicked() {
+                                actions.save_label = Some(item.clone());
+                            }
+                        });
+                        ui.label(
+                            RichText::new(
+                                "SVG labels are written under the data directory's exports/inventory-labels folder.",
+                            )
+                            .size(10.0)
+                            .color(palette.muted),
+                        );
+                    });
+                });
+            });
     });
 }
 

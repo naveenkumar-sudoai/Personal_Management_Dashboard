@@ -118,7 +118,7 @@ Service rules worth preserving:
 ### pcc-storage
 
 - `database.rs` — SQLite handle, pragmas, migration entry, integrity check, backup and validated restore with safety copy.
-- `migrations.rs` — append-only migrations 1–10.
+- `migrations.rs` — append-only migrations 1–11.
 - `sqlite_task_repository.rs`, `sqlite_goal_repository.rs`, `sqlite_calendar_repository.rs`, `sqlite_journal_repository.rs`, `sqlite_project_repository.rs`, `sqlite_wellness_repository.rs`, `sqlite_kitchen_repository.rs`, `sqlite_inventory_repository.rs`.
 - `time.rs` — UTC timestamp formatting/parsing.
 - `tests/` — end-to-end service/storage tests.
@@ -189,8 +189,9 @@ It refuses source builds, requires checksums, validates paths and never touches 
 - `update.rs` — update phases, worker channels, install/rollback and restart helper.
 - `views/` — Home, Planning (Tasks/Goals), Calendar, Journal, Projects, Wellness, Kitchen, Inventory, AI Assistant, Settings, shell.
 - `views/home.rs` — configurable Home widgets.
+- `inventory_label.rs` — local QR preview, label text wrapping and SVG export for inventory items.
 - `views/ai_panel.rs` — explicit chat panel.
-- `views/settings/` — appearance/navigation/dashboard, journal prompts, AI, startup, local data with backup restore, updates, shortcuts, about.
+- `views/settings/` — appearance/navigation/dashboard, journal prompts, AI, startup, local data with backup restore, updates, configurable global shortcuts, about.
 
 `PccApp` owns paths/config, current module, workspace services, per-module caches, modal state, toast state, background jobs (backup, integrity, restore, Git inspection, AI chat), startup service/status and installed-layout detection. Module views call actions that delegate to services; they do not issue SQL.
 

@@ -13,12 +13,14 @@ use crate::ui;
 pub(crate) enum InventoryItemEditorAction {
     None,
     Cancel,
-    Save(InventoryItemDraft),
+    Save(Box<InventoryItemDraft>),
 }
 
 pub(crate) struct InventoryItemEditorState {
     pub(crate) item_id: Option<InventoryItemId>,
     pub(crate) draft: InventoryItemDraft,
+    pub(crate) purchase_date_text: String,
+    pub(crate) purchase_price_text: String,
     pub(crate) error: Option<String>,
     pub(crate) focus_name: bool,
 }
@@ -28,6 +30,8 @@ impl InventoryItemEditorState {
         Self {
             item_id: None,
             draft: InventoryItemDraft::new(),
+            purchase_date_text: String::new(),
+            purchase_price_text: String::new(),
             error: None,
             focus_name: true,
         }
@@ -46,10 +50,40 @@ impl InventoryItemEditorState {
                 location: item.location.clone(),
                 min_quantity: item.min_quantity,
                 notes: item.notes.clone(),
+                manufacturer: item.manufacturer.clone(),
+                model: item.model.clone(),
+                part_number: item.part_number.clone(),
+                package: item.package.clone(),
+                purchase_date: item.purchase_date,
+                purchase_price: item.purchase_price,
+                purchase_source: item.purchase_source.clone(),
+                datasheet_url: item.datasheet_url.clone(),
             },
+            purchase_date_text: item
+                .purchase_date
+                .map(|date| date.format("%Y-%m-%d").to_string())
+                .unwrap_or_default(),
+            purchase_price_text: item.purchase_price.map(format_quantity).unwrap_or_default(),
             error: None,
             focus_name: false,
         }
+    }
+
+    fn build_draft(&self) -> Result<InventoryItemDraft, String> {
+        let purchase_price = if self.purchase_price_text.trim().is_empty() {
+            None
+        } else {
+            Some(
+                self.purchase_price_text
+                    .trim()
+                    .parse::<f64>()
+                    .map_err(|_| "Purchase price must be a number, or left empty.".to_owned())?,
+            )
+        };
+        let mut draft = self.draft.clone();
+        draft.purchase_date = parse_date(&self.purchase_date_text)?;
+        draft.purchase_price = purchase_price;
+        Ok(draft)
     }
 }
 
@@ -131,6 +165,89 @@ pub(crate) fn show_item(
                             .desired_rows(2)
                             .desired_width(f32::INFINITY),
                     );
+
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new("Part details")
+                            .size(12.0)
+                            .color(palette.text)
+                            .strong(),
+                    );
+                    ui.columns(3, |columns| {
+                        columns[0].vertical(|ui| {
+                            ui::field_label(ui, palette, "Manufacturer / brand");
+                            ui.add(
+                                TextEdit::singleline(&mut state.draft.manufacturer)
+                                    .hint_text("Fluke, Weller, TI…")
+                                    .desired_width(f32::INFINITY),
+                            );
+                        });
+                        columns[1].vertical(|ui| {
+                            ui::field_label(ui, palette, "Model");
+                            ui.add(
+                                TextEdit::singleline(&mut state.draft.model)
+                                    .hint_text("Optional")
+                                    .desired_width(f32::INFINITY),
+                            );
+                        });
+                        columns[2].vertical(|ui| {
+                            ui::field_label(ui, palette, "Part number");
+                            ui.add(
+                                TextEdit::singleline(&mut state.draft.part_number)
+                                    .hint_text("Distributor / manufacturer part #")
+                                    .desired_width(f32::INFINITY),
+                            );
+                        });
+                    });
+                    ui.add_space(6.0);
+                    ui::field_label(ui, palette, "Package / format");
+                    ui.add(
+                        TextEdit::singleline(&mut state.draft.package)
+                            .hint_text("0603, 8-pin DIP, 1 kg bag…")
+                            .desired_width(f32::INFINITY),
+                    );
+
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new("Purchase and reference")
+                            .size(12.0)
+                            .color(palette.text)
+                            .strong(),
+                    );
+                    ui.columns(3, |columns| {
+                        columns[0].vertical(|ui| {
+                            ui::field_label(ui, palette, "Purchase date");
+                            ui.add(
+                                TextEdit::singleline(&mut state.purchase_date_text)
+                                    .hint_text("YYYY-MM-DD")
+                                    .desired_width(f32::INFINITY),
+                            );
+                        });
+                        columns[1].vertical(|ui| {
+                            ui::field_label(ui, palette, "Unit price");
+                            ui.add(
+                                TextEdit::singleline(&mut state.purchase_price_text)
+                                    .hint_text("Optional")
+                                    .desired_width(f32::INFINITY),
+                            );
+                        });
+                        columns[2].vertical(|ui| {
+                            ui::field_label(ui, palette, "Purchase source");
+                            ui.add(
+                                TextEdit::singleline(&mut state.draft.purchase_source)
+                                    .hint_text("Vendor, shop, link…")
+                                    .desired_width(f32::INFINITY),
+                            );
+                        });
+                    });
+                    ui.add_space(6.0);
+                    ui::field_label(ui, palette, "Datasheet URL");
+                    ui.add(
+                        TextEdit::singleline(&mut state.draft.datasheet_url)
+                            .hint_text("https://…")
+                            .desired_width(f32::INFINITY),
+                    );
+
                     ui.add_space(8.0);
                     ui.columns(3, |columns| {
                         columns[0].vertical(|ui| {
@@ -175,7 +292,13 @@ pub(crate) fn show_item(
             ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui::primary_button(ui, palette, "Save item").clicked() {
-                    action = InventoryItemEditorAction::Save(state.draft.clone());
+                    match state.build_draft() {
+                        Ok(draft) => {
+                            state.error = None;
+                            action = InventoryItemEditorAction::Save(Box::new(draft));
+                        }
+                        Err(message) => state.error = Some(message),
+                    }
                 }
                 if ui::secondary_button(ui, "Cancel").clicked() {
                     action = InventoryItemEditorAction::Cancel;

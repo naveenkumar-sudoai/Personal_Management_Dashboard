@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **10**.
+Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **11**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -20,7 +20,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Projects, timer, sessions, read-only Git | Done for local Git; no GitHub remote API |
 | Wellness routines | Done |
 | Kitchen | Done for the implemented scope; no aliases/expiry/photos or intake history |
-| Inventory | Done for the implemented scope; no QR labels or dedicated purchase/part-number fields |
+| Inventory | Done for the implemented scope; part/purchase fields, datasheets and QR label export, no photo attachments |
 | AI networking | Partial — explicit chat with session keys; no tools or OS keyring |
 | Gamification | Intentionally deferred |
 | Cloud/mobile sync | Not implemented; intentionally out of scope |
@@ -108,9 +108,11 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 ### Inventory
 
 - Tools, equipment, components, consumables and other items with quantity, unit, category, description, location, low-stock threshold and notes.
+- Manufacturer/brand, model, part number, package/format, purchase date, unit price, purchase source and datasheet URL. Search covers the part details too. Datasheet URLs must be http(s) and can be opened or copied.
 - Low-stock-only filter, kind filter, search and low-stock pill.
 - Maintenance records with performed date, description, optional cost, optional next-due date, due indicator, edit/delete and cascade with the item.
-- **Not implemented:** manufacturer/model/part-number/package fields as dedicated columns, purchase history, attachment/datasheet links, QR labels, and an inventory-specific Home widget. Notes and description can hold free-form details.
+- QR label preview with a compact item payload, copy action and self-contained SVG export under `exports/inventory-labels/`. The SVG includes the QR modules and wrapped label text.
+- **Not implemented:** photo/binary attachment uploads, purchase history entries, an inventory-specific Home widget, and a label-printer integration. Notes can still hold free-form details.
 
 ### Home dashboard
 
@@ -135,7 +137,7 @@ Registered but still unavailable: `wellness_ritual` (separate exercise/meditatio
 ### Storage and reliability
 
 - SQLite with bundled engine, WAL, `foreign_keys=ON`, 5-second busy timeout and transactions for multi-table writes.
-- Migrations 1–10 applied append-only.
+- Migrations 1–11 applied append-only.
 - Backup naming/creation, `.partial` staging, integrity verification, automatic startup backup and manual backup.
 - Integrity check in a background worker.
 - Confirmed restore from a backup list in Settings: the selected file is integrity-checked and schema-checked, a current-database safety backup is created first, the pages are copied into the live connection, pending migrations run, and a final integrity check runs. The app shows a blocking restore screen and returns to Home on success.
@@ -159,9 +161,9 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **110 tests**, 0 failed.
+Current suite: **112 tests**, 0 failed.
 
-- `pcc-app`: 10 (backup listing/name/interval, shortcut parsing/validation plus app state)
+- `pcc-app`: 12 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export plus app state)
 - `pcc-core`: 13
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
@@ -171,7 +173,7 @@ Current suite: **110 tests**, 0 failed.
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay and the shortcut text-editor interaction were not clicked through manually. Do not treat those UI paths as interactively exercised.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction and the inventory QR panel were not clicked through manually. Do not treat those UI paths as interactively exercised.
 
 ## Known limitations and unfinished requirements
 
@@ -180,7 +182,7 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 3. `recent_activity` and `wellness_ritual` Home widgets remain unavailable.
 4. Project pause/resume segments, manual corrections and GitHub remote activity are missing.
 5. Kitchen aliases, expiry, storage locations, recipe photos/tags and supplement intake history are missing.
-6. Inventory manufacturer/model/part-number/package/purchase-specific fields, datasheets and QR labels are missing.
+6. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
 7. Optional Obsidian vault linking is missing.
 8. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Bulk actions, task drag ordering and standalone tag-management UI are missing.
 9. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
@@ -198,7 +200,8 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 3. Refine project sessions (pause/resume/manual correction) and add focused project activity history.
 4. Add ingredient aliases/expiry/location and supplement intake history on top of the current kitchen schema.
 5. Add OS calendar notifications if the desktop integration is worth the platform surface.
-6. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
+6. Add inventory photo attachments if image upload/copy is worth the data footprint.
+7. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
 
 ## Build and run
 
@@ -229,7 +232,7 @@ tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 - The repository is on `main` at the end of the 0.2.1 implementation pass and is not pushed or tagged.
 - All post-V1 implementation commits, including calendar reminders and safe restore, are local.
-- The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above.
+- The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
 - A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.2.1 package is produced separately.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

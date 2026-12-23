@@ -13,7 +13,7 @@ fn temp_directory(name: &str) -> PathBuf {
 }
 
 #[test]
-fn schema_nine_calendar_rows_gain_the_reminder_column() {
+fn schema_nine_rows_gain_calendar_and_inventory_columns() {
     let directory = temp_directory("migration-calendar-reminder");
     let path = directory.join("pcc.sqlite3");
     let connection = Connection::open(&path).expect("create schema-9 database");
@@ -47,6 +47,16 @@ fn schema_nine_calendar_rows_gain_the_reminder_column() {
             params![Uuid::new_v4().to_string()],
         )
         .expect("insert schema-9 event");
+    connection
+        .execute(
+            "INSERT INTO inventory_items
+                (id, name, kind, category, description, quantity, unit, location, min_quantity,
+                 notes, created_at, updated_at)
+             VALUES (?1, 'Existing item', 'tool', 'Tools', '', 2, 'pcs', 'Shelf', 1, '',
+                     '2026-12-23T00:00:00Z', '2026-12-23T00:00:00Z')",
+            params![Uuid::new_v4().to_string()],
+        )
+        .expect("insert schema-9 inventory item");
     drop(connection);
 
     let database = Database::open(&path).expect("upgrade database");

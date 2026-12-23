@@ -10,7 +10,8 @@ Available for the documented scope.
 
 ## Implemented
 
-- Kind, category, quantity/unit, location, description, low-stock threshold and Markdown notes.
+- Kind, category, quantity/unit, location, description, low-stock threshold, Markdown notes, manufacturer/model, part number, package, purchase date/price/source and datasheet URL.
+- QR label preview, copyable payload and SVG export under the data directory.
 - Search, kind filter and low-stock-only filter.
 - Maintenance records with date, description, optional cost, optional next-due date and due indicator.
 - Delete confirmations, empty states and maintenance cascade.
@@ -27,11 +28,12 @@ Available for the documented scope.
 
 ## Remaining / known gaps
 
-- Dedicated manufacturer/model/part-number/package/purchase fields, datasheet links, attachments, QR labels and an inventory-specific Home widget.
+- Photo/binary attachments, purchase-history entries, a label-printer integration and an inventory-specific Home widget.
 
 ## Tests
 
 - Low-stock/maintenance date domain tests.
-- Storage tests for filters, maintenance CRUD, cascade and validation.
+- Storage tests for filters, part-detail search, maintenance CRUD, cascade and validation; migration 11 is covered by the schema-upgrade test.
+- App tests cover QR generation, XML escaping, label wrapping and SVG export.
 
 See [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md) and [DATA_MODEL.md](../../DATA_MODEL.md) for project-wide details.
