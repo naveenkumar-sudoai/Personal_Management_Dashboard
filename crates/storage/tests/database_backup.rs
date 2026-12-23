@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use pcc_storage::{Database, SqliteTaskRepository, latest_version};
-use pcc_tasks::{TaskDraft, TaskId, TaskService};
+use pcc_tasks::{TaskDraft, TaskFilter, TaskId, TaskService};
 use uuid::Uuid;
 
 fn temp_directory(name: &str) -> PathBuf {
@@ -158,5 +158,97 @@ fn schema_counts_are_consistent_after_restore_like_reads() {
     assert_eq!(counts.due_today, 1);
     assert_eq!(counts.overdue, 0);
 
+    let _ = fs::remove_dir_all(directory);
+}
+
+#[test]
+fn restore_replaces_live_data_and_keeps_a_safety_backup() {
+    let directory = temp_directory("database-restore");
+    let path = directory.join("pcc.sqlite3");
+    let backup_path = directory.join("backups").join("pcc-backup-restore.sqlite3");
+    let safety_path = directory.join("backups").join("pcc-backup-safety.sqlite3");
+    let database = Database::open(&path).expect("open database");
+    let original_id = create_sample_task(database.clone());
+
+    database
+        .backup_to(&backup_path)
+        .expect("create pre-change backup");
+
+    let service = TaskService::new(SqliteTaskRepository::new(database.clone()));
+    let inbox = service.default_list().expect("default list");
+    let mut second = TaskDraft::new(inbox.id);
+    second.title = "Created after the backup".to_owned();
+    service
+        .create_task(second, timestamp())
+        .expect("create second task");
+    assert_eq!(
+        service
+            .tasks(&TaskFilter::default(), today())
+            .expect("tasks before restore")
+            .len(),
+        2
+    );
+
+    database
+        .restore_from_backup(&backup_path, &safety_path)
+        .expect("restore backup");
+
+    let tasks = service
+        .tasks(&TaskFilter::default(), today())
+        .expect("tasks after restore");
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0].id, original_id);
+
+    let mut after_restore = TaskDraft::new(inbox.id);
+    after_restore.title = "Created after restore".to_owned();
+    service
+        .create_task(after_restore, timestamp())
+        .expect("write after restore");
+    assert_eq!(
+        service
+            .tasks(&TaskFilter::default(), today())
+            .expect("tasks after restore write")
+            .len(),
+        2,
+        "the restored live connection must remain writable"
+    );
+
+    let safety = Database::open(&safety_path).expect("open safety backup");
+    let safety_service = TaskService::new(SqliteTaskRepository::new(safety));
+    assert_eq!(
+        safety_service
+            .tasks(&TaskFilter::default(), today())
+            .expect("safety tasks")
+            .len(),
+        2
+    );
+    assert!(database.integrity_check().expect("integrity").ok);
+    let _ = fs::remove_dir_all(directory);
+}
+
+#[test]
+fn restore_rejects_a_non_pcc_sqlite_file() {
+    let directory = temp_directory("database-restore-invalid");
+    let path = directory.join("pcc.sqlite3");
+    let invalid = directory.join("not-a-backup.sqlite3");
+    let safety = directory.join("safety.sqlite3");
+    let database = Database::open(&path).expect("open database");
+    let other = rusqlite::Connection::open(&invalid).expect("create unrelated sqlite file");
+    other
+        .execute_batch("CREATE TABLE unrelated (id INTEGER PRIMARY KEY);")
+        .expect("create unrelated table");
+    drop(other);
+
+    let error = database
+        .restore_from_backup(&invalid, &safety)
+        .expect_err("must reject non-PCC file");
+    assert!(
+        error.to_string().contains("not a Personal Command Center"),
+        "{error}"
+    );
+    assert!(
+        !safety.exists(),
+        "a rejected source must not create a safety copy"
+    );
     let _ = fs::remove_dir_all(directory);
 }

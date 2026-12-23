@@ -6,14 +6,14 @@ Application preferences and operational controls.
 
 ## Status
 
-Available; automated backup restore and configurable keyboard shortcuts remain gaps.
+Available; configurable keyboard shortcuts and OS keyring remain gaps.
 
 ## Implemented
 
 - Appearance, navigation visibility/order and Home widget layout.
 - Journal prompt editing.
 - AI provider/endpoint/model, session key controls and endpoint-secret warning.
-- Startup autostart opt-in, backup controls, integrity check, update check/download/install/rollback, shortcuts and about.
+- Startup autostart opt-in, backup creation, backup list and confirmed restore, integrity check, update check/download/install/rollback, shortcuts and about.
 
 ## Data
 
@@ -28,7 +28,7 @@ Available; automated backup restore and configurable keyboard shortcuts remain g
 
 ## Remaining / known gaps
 
-- Automated backup restore, keyboard-shortcut editing and OS keyring.
+- Configurable keyboard-shortcut editing and OS keyring.
 
 ## Tests
 

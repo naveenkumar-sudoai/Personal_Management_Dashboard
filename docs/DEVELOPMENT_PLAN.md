@@ -24,10 +24,11 @@ Rust 1.100.1/Cargo 1.100.1, edition 2024; graphical prerequisites verified. `rus
 
 Done: workspace, native window, sidebar, module registry, Home dashboard, config, theme, SQLite/migrations, backup creation/integrity, task management, packaging, installer/uninstaller, explicit updates, release workflow, docs.
 
+Done in the current checkpoint: confirmed restore from a backup list, integrity/schema validation, pre-restore safety copy, blocked restore screen, rollback attempt after a failed final check.
+
 Remaining:
 
-- Automated restore of a chosen backup with pre-restore safety backup, confirmation and safe restart/rollback semantics.
-- User-configurable keyboard shortcuts.
+- Configurable keyboard shortcuts.
 - Publish the first tagged GitHub release (maintainer action; not done here).
 
 ## Phase 2 — Planning and Journal
@@ -68,7 +69,7 @@ Remaining:
 
 Done: local events, all-day/timed, notes/location, daily/weekly/monthly recurrence with optional end date, month/week/day views, navigation, task due-date projection and a Home upcoming-events widget.
 
-Remaining: reminders, per-occurrence exceptions, timezone-aware events, external sync and calendar preferences (start of week, default view).
+Done: in-app timed-event reminders with bounded lead times and per-occurrence session suppression. Remaining: OS notifications, per-occurrence exceptions, timezone-aware events, external sync and calendar preferences (start of week, default view).
 
 ### Wellness — done for implemented scope
 
@@ -108,7 +109,6 @@ Remaining:
 
 ### Reliability
 
-- Backup restore/rollback path and pre-restore safety backup.
 - More tests for migration upgrades from prior databases.
 - Robust background-job cancellation where writes may be in progress.
 - Consider a stock-movement/audit ledger for kitchen/inventory.
@@ -149,10 +149,9 @@ Remaining:
 
 ## Immediate next tasks
 
-1. Automated backup restore with pre-restore safety backup.
-2. Calendar reminders.
-3. AI application tools with permission tests.
-4. OS keyring support.
-5. Project timer pause/resume/manual corrections.
-6. Kitchen aliases/expiry/location and supplement intake history.
-7. Inventory part/purchase fields and QR-friendly labels.
+1. AI application tools with permission tests.
+2. OS keyring support.
+3. Project timer pause/resume/manual corrections.
+4. Kitchen aliases/expiry/location and supplement intake history.
+5. Inventory part/purchase fields and QR-friendly labels.
+6. Optional OS calendar notifications.

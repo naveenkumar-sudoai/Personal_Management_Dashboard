@@ -304,6 +304,9 @@ impl PccApp {
                         confirm::ConfirmAction::RollbackUpdate => {
                             self.start_update_rollback(ctx);
                         }
+                        confirm::ConfirmAction::RestoreBackup(path) => {
+                            self.start_restore_backup(ctx, path);
+                        }
                         confirm::ConfirmAction::DeleteGoal(goal_id) => {
                             self.delete_goal(goal_id);
                         }

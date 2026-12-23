@@ -27,6 +27,7 @@ fn calendar_events_round_trip_and_expand_recurrence() {
                 end_minute: Some(9 * 60 + 30),
                 recurrence: CalendarRecurrence::Daily,
                 recurrence_end_date: Some(NaiveDate::from_ymd_opt(2026, 12, 23).unwrap()),
+                reminder_minutes_before: Some(10),
             },
             now(),
         )
@@ -34,6 +35,7 @@ fn calendar_events_round_trip_and_expand_recurrence() {
     assert_eq!(event.title, "Standup");
     assert_eq!(event.start_minute, Some(540));
     assert_eq!(event.end_minute, Some(570));
+    assert_eq!(event.reminder_minutes_before, Some(10));
 
     let occurrences = events
         .occurrences_between(
@@ -63,6 +65,7 @@ fn calendar_events_round_trip_and_expand_recurrence() {
                 end_minute: None,
                 recurrence: CalendarRecurrence::None,
                 recurrence_end_date: None,
+                reminder_minutes_before: None,
             },
             now(),
         )
@@ -94,6 +97,7 @@ fn invalid_event_times_are_rejected() {
             end_minute: Some(500),
             recurrence: CalendarRecurrence::None,
             recurrence_end_date: None,
+            reminder_minutes_before: None,
         },
         now(),
     );

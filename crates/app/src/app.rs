@@ -29,8 +29,8 @@ use crate::saved_view_editor::SavedViewEditorState;
 use crate::search::SearchState;
 use crate::state::{
     AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob,
-    InventoryState, JournalState, KitchenState, PlanningState, ProjectState, TaskSummary, Toast,
-    ToastKind, WellnessState, Workspace, error_text, today_local,
+    InventoryState, JournalState, KitchenState, PlanningState, ProjectState, RestoreJob,
+    TaskSummary, Toast, ToastKind, WellnessState, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -103,6 +103,7 @@ pub(crate) struct PccApp {
     pub(crate) toast: Option<Toast>,
     pub(crate) backup_job: Option<BackupJob>,
     pub(crate) integrity_job: Option<IntegrityJob>,
+    pub(crate) restore_job: Option<RestoreJob>,
     pub(crate) last_backup: Option<BackupFileInfo>,
     pub(crate) last_integrity: Option<std::result::Result<IntegrityReport, String>>,
     pub(crate) install_layout: Option<InstallLayout>,
@@ -190,6 +191,7 @@ impl PccApp {
             toast: None,
             backup_job: None,
             integrity_job: None,
+            restore_job: None,
             last_backup,
             last_integrity: None,
             install_layout,
@@ -640,6 +642,19 @@ impl eframe::App for PccApp {
                 "A version switch is in progress. PCC will close when it is safe.",
             );
         }
+        if self.restore_job.is_some() && ctx.input(|input| input.viewport().close_requested()) {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.toast(
+                ToastKind::Info,
+                "A database restore is in progress. PCC will close when it is safe.",
+            );
+        }
+        if self.restore_job.is_some() {
+            self.show_restore_screen(ui);
+            self.tick_config_save(&ctx);
+            self.show_toast(&ctx);
+            return;
+        }
         self.handle_shortcuts(&ctx);
 
         if let Err(error) = &self.workspace {
@@ -652,6 +667,7 @@ impl eframe::App for PccApp {
 
         self.ensure_data();
         self.tick_journal_save(&ctx);
+        self.check_calendar_reminders(&ctx);
         let palette = self.palette();
 
         self.show_sidebar(ui);
@@ -669,7 +685,15 @@ impl eframe::App for PccApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.flush_journal_now();
+        let restore_running = self.restore_job.is_some();
+        if let Some(job) = self.restore_job.take()
+            && let Some(handle) = job.handle
+        {
+            let _ = handle.join();
+        }
+        if !restore_running {
+            self.flush_journal_now();
+        }
         self.flush_config_now();
         if let Some(job) = self.backup_job.take()
             && let Some(handle) = job.handle

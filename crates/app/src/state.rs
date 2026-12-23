@@ -1,6 +1,6 @@
 //! Application state shared by the shell and feature views.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::Receiver;
 use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime};
@@ -9,12 +9,12 @@ use chrono::{Datelike, Duration, NaiveDate, Utc};
 use pcc_core::{AppPaths, PccError, Result};
 use pcc_integrations::{AiCompletionResponse, AiMessage, GitInspection};
 use pcc_life::{
-    CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
-    GoalService, GoalStatusFilter, Ingredient, InventoryItem, InventoryItemId, InventoryKind,
-    InventoryMaintenance, InventoryService, JournalEntry, JournalEntryId, JournalLinkTarget,
-    JournalService, KitchenService, MealPlanEntry, MealSlot, Project, ProjectId, ProjectService,
-    ProjectSession, ProjectStatus, Recipe, RecipeId, RecipePlan, Routine, RoutineId, ShoppingItem,
-    Supplement, WellnessLog, WellnessService,
+    CalendarEventId, CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId,
+    GoalProgress, GoalService, GoalStatusFilter, Ingredient, InventoryItem, InventoryItemId,
+    InventoryKind, InventoryMaintenance, InventoryService, JournalEntry, JournalEntryId,
+    JournalLinkTarget, JournalService, KitchenService, MealPlanEntry, MealSlot, Project, ProjectId,
+    ProjectService, ProjectSession, ProjectStatus, Recipe, RecipeId, RecipePlan, Routine,
+    RoutineId, ShoppingItem, Supplement, WellnessLog, WellnessService,
 };
 use pcc_storage::{
     Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteInventoryRepository,
@@ -383,6 +383,8 @@ pub(crate) struct CalendarState {
     pub(crate) upcoming: Vec<CalendarOccurrence>,
     pub(crate) tasks: Vec<pcc_tasks::Task>,
     pub(crate) loaded_key: Option<CalendarLoadedKey>,
+    pub(crate) reminded: HashSet<(CalendarEventId, NaiveDate)>,
+    pub(crate) last_reminder_check: Option<Instant>,
 }
 
 impl CalendarState {
@@ -394,6 +396,8 @@ impl CalendarState {
             upcoming: Vec::new(),
             tasks: Vec::new(),
             loaded_key: None,
+            reminded: HashSet::new(),
+            last_reminder_check: None,
         }
     }
 
@@ -743,6 +747,20 @@ pub(crate) struct BackupJob {
 /// Background integrity-check job.
 pub(crate) struct IntegrityJob {
     pub(crate) receiver: Receiver<std::result::Result<pcc_storage::IntegrityReport, String>>,
+    pub(crate) handle: Option<JoinHandle<()>>,
+}
+
+/// Successful backup-restore result.
+#[derive(Clone, Debug)]
+pub(crate) struct RestoreOutcome {
+    pub(crate) restored_from: std::path::PathBuf,
+    pub(crate) safety_backup: std::path::PathBuf,
+}
+
+/// Background database-restore job. The worker uses the live database lock, and
+/// the app hides all database-backed views until it completes.
+pub(crate) struct RestoreJob {
+    pub(crate) receiver: Receiver<std::result::Result<RestoreOutcome, String>>,
     pub(crate) handle: Option<JoinHandle<()>>,
 }
 

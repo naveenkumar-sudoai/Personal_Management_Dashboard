@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, Utc};
 use pcc_core::{PccError, Result};
 use serde::{Deserialize, Serialize};
 
@@ -14,6 +14,8 @@ pub const MAX_EVENT_TITLE_CHARS: usize = 200;
 pub const MAX_EVENT_NOTES_CHARS: usize = 20_000;
 /// Maximum event location length.
 pub const MAX_EVENT_LOCATION_CHARS: usize = 300;
+/// Maximum reminder lead time (seven days).
+pub const MAX_REMINDER_MINUTES: u16 = 7 * 24 * 60;
 
 /// Recurrence rule for a calendar event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +93,8 @@ pub struct CalendarEvent {
     pub recurrence: CalendarRecurrence,
     /// Last date on which a recurring event may occur.
     pub recurrence_end_date: Option<NaiveDate>,
+    /// Minutes before a timed occurrence to show an in-app reminder.
+    pub reminder_minutes_before: Option<u16>,
     /// Creation timestamp in UTC.
     pub created_at: DateTime<Utc>,
     /// Last update timestamp in UTC.
@@ -116,6 +120,8 @@ pub struct CalendarEventDraft {
     pub recurrence: CalendarRecurrence,
     /// Optional end date for recurrence.
     pub recurrence_end_date: Option<NaiveDate>,
+    /// Minutes before a timed occurrence to show an in-app reminder.
+    pub reminder_minutes_before: Option<u16>,
 }
 
 impl CalendarEventDraft {
@@ -130,6 +136,7 @@ impl CalendarEventDraft {
             end_minute: None,
             recurrence: CalendarRecurrence::None,
             recurrence_end_date: None,
+            reminder_minutes_before: None,
         }
     }
 }
@@ -141,6 +148,35 @@ pub struct CalendarOccurrence {
     pub event: CalendarEvent,
     /// Date of this occurrence.
     pub date: NaiveDate,
+}
+
+impl CalendarOccurrence {
+    /// Local wall-clock start time for a timed occurrence.
+    pub fn start_local_naive(&self) -> Option<NaiveDateTime> {
+        let minute = self.event.start_minute?;
+        self.date
+            .and_hms_opt(u32::from(minute / 60), u32::from(minute % 60), 0)
+    }
+
+    /// Local wall-clock reminder time for this occurrence.
+    pub fn reminder_local_naive(&self) -> Option<NaiveDateTime> {
+        self.start_local_naive()?
+            .checked_sub_signed(Duration::minutes(i64::from(
+                self.event.reminder_minutes_before?,
+            )))
+    }
+
+    /// Whether a reminder for this occurrence is due at a local wall-clock time.
+    ///
+    /// A two-minute grace window catches the first scheduler tick after the
+    /// reminder time without re-notifying long after the event has begun.
+    pub fn reminder_is_due(&self, now: NaiveDateTime) -> bool {
+        let (Some(reminder), Some(start)) = (self.reminder_local_naive(), self.start_local_naive())
+        else {
+            return false;
+        };
+        now >= reminder && now <= start + Duration::minutes(2)
+    }
 }
 
 /// Persistence operations for calendar events.
@@ -199,6 +235,7 @@ impl<R: CalendarRepository> CalendarService<R> {
             end_minute: draft.end_minute,
             recurrence: draft.recurrence,
             recurrence_end_date: draft.recurrence_end_date,
+            reminder_minutes_before: draft.reminder_minutes_before,
             created_at: now,
             updated_at: now,
         };
@@ -227,6 +264,7 @@ impl<R: CalendarRepository> CalendarService<R> {
             end_minute: draft.end_minute,
             recurrence: draft.recurrence,
             recurrence_end_date: draft.recurrence_end_date,
+            reminder_minutes_before: draft.reminder_minutes_before,
             updated_at: now,
             ..existing
         };
@@ -329,6 +367,18 @@ fn normalize_draft(mut draft: CalendarEventDraft) -> Result<CalendarEventDraft> 
         return Err(PccError::validation(
             "The recurrence end date cannot be before the event date.",
         ));
+    }
+    if let Some(reminder) = draft.reminder_minutes_before {
+        if draft.start_minute.is_none() {
+            return Err(PccError::validation(
+                "Reminders need a start time. Add times or remove the reminder.",
+            ));
+        }
+        if reminder > MAX_REMINDER_MINUTES {
+            return Err(PccError::validation(
+                "Reminder lead time must be seven days or less.",
+            ));
+        }
     }
     Ok(draft)
 }
@@ -439,6 +489,7 @@ mod tests {
             end_minute: None,
             recurrence: CalendarRecurrence::None,
             recurrence_end_date: None,
+            reminder_minutes_before: None,
             created_at: Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap(),
             updated_at: Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap(),
         }
@@ -492,6 +543,49 @@ mod tests {
                 NaiveDate::from_ymd_opt(2026, 4, 30).unwrap(),
             ]
         );
+    }
+
+    #[test]
+    fn reminder_window_uses_occurrence_date_and_lead_time() {
+        let mut event = at(NaiveDate::from_ymd_opt(2026, 12, 23).unwrap());
+        event.start_minute = Some(9 * 60 + 30);
+        event.end_minute = Some(10 * 60);
+        event.reminder_minutes_before = Some(15);
+        let occurrence = CalendarOccurrence {
+            event,
+            date: NaiveDate::from_ymd_opt(2026, 12, 24).unwrap(),
+        };
+        assert_eq!(
+            occurrence.start_local_naive(),
+            NaiveDate::from_ymd_opt(2026, 12, 24)
+                .unwrap()
+                .and_hms_opt(9, 30, 0)
+        );
+        assert_eq!(
+            occurrence.reminder_local_naive(),
+            NaiveDate::from_ymd_opt(2026, 12, 24)
+                .unwrap()
+                .and_hms_opt(9, 15, 0)
+        );
+        let at_reminder = NaiveDate::from_ymd_opt(2026, 12, 24)
+            .unwrap()
+            .and_hms_opt(9, 15, 0)
+            .unwrap();
+        assert!(occurrence.reminder_is_due(at_reminder));
+        assert!(!occurrence.reminder_is_due(at_reminder - Duration::minutes(1)));
+    }
+
+    #[test]
+    fn reminders_require_times_and_a_bounded_lead() {
+        let mut draft = CalendarEventDraft::new(NaiveDate::from_ymd_opt(2026, 1, 1).unwrap());
+        draft.title = "Reminder".to_owned();
+        draft.reminder_minutes_before = Some(10);
+        assert!(normalize_draft(draft.clone()).is_err());
+        draft.start_minute = Some(540);
+        draft.end_minute = Some(600);
+        assert!(normalize_draft(draft.clone()).is_ok());
+        draft.reminder_minutes_before = Some(MAX_REMINDER_MINUTES + 1);
+        assert!(normalize_draft(draft).is_err());
     }
 
     #[test]

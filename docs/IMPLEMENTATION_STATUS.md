@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.2.0**. Configuration schema: **2**. SQLite schema: **9**.
+Target version: **0.2.1**. Configuration schema: **2**. SQLite schema: **10**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -11,12 +11,12 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Area | Status |
 | --- | --- |
 | Phase 0 — environment/toolchain inspection | Done |
-| Phase 1 — native foundation, local data, config, backup creation, packaging and explicit updates | Done, with backup restore still missing |
+| Phase 1 — native foundation, local data, config, backup creation/restore, packaging and explicit updates | Done, except configurable shortcuts and a published release |
 | Task management | Done for the documented task scope |
 | Goals and milestones | Done |
 | Saved custom task views | Done |
 | Journal | Done, except optional Obsidian vault linking |
-| Calendar | Partial — events, recurrence, views and task due dates; reminders are missing |
+| Calendar | Done for the implemented scope; in-app reminders, no external sync |
 | Projects, timer, sessions, read-only Git | Done for local Git; no GitHub remote API |
 | Wellness routines | Done |
 | Kitchen | Done for the implemented scope; no aliases/expiry/photos or intake history |
@@ -35,7 +35,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Config schema 2 with one-time upgrade from schema 1: newly available Home widgets are enabled once without changing order or width. Unknown ids remain preserved.
 - Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
 - Global search, fixed keyboard shortcuts, toasts and inline validation errors.
-- Background workers for backup, integrity, read-only Git inspection and explicit AI requests.
+- Background workers for backup, integrity, restore, read-only Git inspection and explicit AI requests.
 - Full journal autosave/date switching flush and config flush on exit.
 
 ### Planning and tasks
@@ -57,7 +57,9 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Month/week/day views, navigation and `today` handling.
 - Open task due dates are projected onto the calendar automatically; clicking a task opens its editor.
 - Recurrence editing applies to the series. Monthly recurrence clamps to the last valid day.
-- **Not implemented:** reminders, external calendar sync, per-occurrence exceptions, timezone-aware events (they use local wall times) and calendar configuration.
+- Optional timed-event reminders (at start through seven days before, in-app). Reminders are session-tracked, suppressed after display, and appear as a toast; all-day events cannot have reminders.
+- A periodic app-side check also keeps the current local date fresh. Reminder marking clears an event's session reminder when it is edited.
+- **Not implemented:** operating-system notifications, external calendar sync, per-occurrence exceptions, timezone-aware events (they use local wall times) and calendar configuration.
 
 ### Journal
 
@@ -133,15 +135,16 @@ Registered but still unavailable: `wellness_ritual` (separate exercise/meditatio
 ### Storage and reliability
 
 - SQLite with bundled engine, WAL, `foreign_keys=ON`, 5-second busy timeout and transactions for multi-table writes.
-- Migrations 1–9 applied append-only.
+- Migrations 1–10 applied append-only.
 - Backup naming/creation, `.partial` staging, integrity verification, automatic startup backup and manual backup.
 - Integrity check in a background worker.
-- No automated restore; manual restore still requires closing the app and replacing the database file.
+- Confirmed restore from a backup list in Settings: the selected file is integrity-checked and schema-checked, a current-database safety backup is created first, the pages are copied into the live connection, pending migrations run, and a final integrity check runs. The app shows a blocking restore screen and returns to Home on success.
+- Restore refuses in-memory databases, non-PCC SQLite files, newer-schema backups, the live database itself, and concurrent backup/integrity jobs. A failed post-copy check tries to restore the safety copy.
 - No encryption at rest.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
 - No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
@@ -156,48 +159,46 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **100 tests**, 0 failed.
+Current suite: **106 tests**, 0 failed.
 
-- `pcc-app`: 6
+- `pcc-app`: 7 (backup listing/name/interval plus app state)
 - `pcc-core`: 12
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
-- `pcc-life`: 16
-- `pcc-storage`: 27 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view and database/backup integration)
+- `pcc-life`: 18 (including reminder timing/validation)
+- `pcc-storage`: 30 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
 - `pcc-updates`: 13
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. Automation of further clicks became unreliable in this environment, so the remaining newly added screens are compile-checked and covered through their service/storage/domain tests rather than a complete interactive walkthrough.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path is covered by domain and app compilation/tests; the restore workflow is covered by database integration tests, while its Settings confirmation/overlay was not manually clicked because pointer/keyboard automation became unreliable in this environment. Do not treat that last UI path as interactively exercised.
 
 ## Known limitations and unfinished requirements
 
-1. Automated backup restore and a pre-restore safety workflow are missing.
-2. Calendar event reminders and external sync are missing.
-3. AI application tools, OS keyring integration, streaming and provider-specific history are missing. Chat does not access local data.
-4. `recent_activity` and `wellness_ritual` Home widgets remain unavailable.
-5. Project pause/resume segments, manual corrections and GitHub remote activity are missing.
-6. Kitchen aliases, expiry, storage locations, recipe photos/tags and supplement intake history are missing.
-7. Inventory manufacturer/model/part-number/package/purchase-specific fields, datasheets and QR labels are missing.
-8. Optional Obsidian vault linking is missing.
-9. Task shortcuts are fixed; bulk actions, task drag ordering and standalone tag-management UI are missing.
-10. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
-11. No JSON export, encryption at rest or attachments workflow exists.
-12. No gamification is implemented; that work was deferred at the user's request.
-13. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
-14. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
-15. AI keys currently must be re-entered each session where OS keyring support is unavailable.
-16. Debug builds are large; use release builds for daily use.
+1. Calendar reminders are in-app only and require PCC to be open; external calendar sync is still missing.
+2. AI application tools, OS keyring integration, streaming and provider-specific history are missing. Chat does not access local data.
+3. `recent_activity` and `wellness_ritual` Home widgets remain unavailable.
+4. Project pause/resume segments, manual corrections and GitHub remote activity are missing.
+5. Kitchen aliases, expiry, storage locations, recipe photos/tags and supplement intake history are missing.
+6. Inventory manufacturer/model/part-number/package/purchase-specific fields, datasheets and QR labels are missing.
+7. Optional Obsidian vault linking is missing.
+8. Task shortcuts are fixed; bulk actions, task drag ordering and standalone tag-management UI are missing.
+9. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
+10. No JSON export, encryption at rest or attachments workflow exists.
+11. No gamification is implemented; that work was deferred at the user's request.
+12. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
+13. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
+14. AI keys currently must be re-entered each session where OS keyring support is unavailable.
+15. Debug builds are large; use release builds for daily use.
 
 ## Next recommended tasks
 
-1. Add safe backup restore with pre-restore safety backup and confirmation.
-2. Add calendar reminders (in-app at minimum) and a reminder policy field.
-3. Implement the AI tool layer with enforced permission classes, explicit confirmation and data-minimisation tests.
-4. Add OS credential-manager support behind the existing credential-store trait.
-5. Refine project sessions (pause/resume/manual correction) and add focused project activity history.
-6. Add ingredient aliases/expiry/location and supplement intake history on top of the current kitchen schema.
-7. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
+1. Implement the AI tool layer with enforced permission classes, explicit confirmation and data-minimisation tests.
+2. Add OS credential-manager support behind the existing credential-store trait.
+3. Refine project sessions (pause/resume/manual correction) and add focused project activity history.
+4. Add ingredient aliases/expiry/location and supplement intake history on top of the current kitchen schema.
+5. Add OS calendar notifications if the desktop integration is worth the platform surface.
+6. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
 
 ## Build and run
 
@@ -220,15 +221,15 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.2.0/install.sh
+tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.1/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main`, clean after the 0.2.0 implementation pass, and is not pushed or tagged.
-- All ten post-V1 implementation commits are local; version/config/documentation updates are part of the final 0.2.0 checkpoint.
+- The repository is on `main` at the end of the 0.2.1 implementation pass and is not pushed or tagged.
+- All post-V1 implementation commits, including calendar reminders and safe restore, are local.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above.
-- A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.2.0 package is produced separately.
+- A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.2.1 package is produced separately.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

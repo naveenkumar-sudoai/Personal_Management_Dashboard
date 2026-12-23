@@ -33,18 +33,18 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | --- | --- | --- |
 | Home | Configurable overview of tasks, goals, projects, routines, meals, stock and activity | Available for all implemented data-backed widgets |
 | Planning | Tasks, goals, lists, priorities, deadlines, history and saved views | Available |
-| Calendar | Local events, recurrence, task due dates and navigation | Partial; reminders and external sync missing |
+| Calendar | Local events, recurrence, in-app reminders, task due dates and navigation | Available for the in-app scope; external sync missing |
 | Wellness | Custom daily/weekly routines and completion history | Available |
 | Kitchen | Ingredients, recipes/scaling, meal plans, supplements and shopping | Available for documented scope |
 | Projects | Projects, milestones, timer, sessions and read-only local Git | Available for local Git scope |
 | Journal | Markdown daily entries, prompts, search, links and export | Available; optional Obsidian linking missing |
 | Inventory | Personal tools/equipment and electronics components | Available for documented scope |
 | AI Assistant | Optional explicit chat | Partial; chat with session keys, no tools/keyring |
-| Settings | Appearance, navigation, dashboard, startup, data, AI, updates, shortcuts and about | Available; backup restore and shortcut editing remain gaps |
+| Settings | Appearance, navigation, dashboard, startup, data/backup restore, AI, updates, shortcuts and about | Available; shortcut editing and OS keyring remain gaps |
 
 ## Current milestone scope
 
-Phase 0 and almost all of Phase 1 are implemented. The current 0.2.0 line adds the planned personal modules: goals, calendar events, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with session-only credentials. Backups and integrity checks work, but automated backup restore is still missing. Calendar reminders and AI application tools are explicit remaining gaps. Native screens store no fake personal data.
+Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.2.1 line adds goals, calendar events with in-app reminders, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with session-only credentials. AI application tools, OS notifications and several optional refinements remain. Native screens store no fake personal data.
 
 V1 also has a user-level Linux package and desktop integration: a versioned
 `~/.local/opt/pcc` installation, stable launcher, application menu entry, icon
@@ -55,7 +55,7 @@ restore the previous version and restarts PCC. Source/development builds cannot
 self-replace. The actual GitHub repository currently has no published releases,
 so the update card reports that honestly rather than inventing an update feed.
 
-The main remaining foundation gap is **automated backup restore**. The next feature priorities are calendar reminders and the permissioned AI tool layer; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+The next feature priorities are the permissioned AI tool layer, OS credential storage and optional refinement work; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the exact checklist.
 

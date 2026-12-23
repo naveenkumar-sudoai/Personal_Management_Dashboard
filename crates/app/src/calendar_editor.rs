@@ -59,6 +59,7 @@ impl EventEditorState {
                 end_minute: event.end_minute,
                 recurrence: event.recurrence,
                 recurrence_end_date: event.recurrence_end_date,
+                reminder_minutes_before: event.reminder_minutes_before,
             },
             date_text: event.event_date.format("%Y-%m-%d").to_string(),
             start_text: event.start_minute.map(format_minute).unwrap_or_default(),
@@ -88,6 +89,9 @@ impl EventEditorState {
         draft.start_minute = start;
         draft.end_minute = end;
         draft.recurrence_end_date = recurrence_end;
+        if start.is_none() {
+            draft.reminder_minutes_before = None;
+        }
         Ok(draft)
     }
 }
@@ -205,6 +209,42 @@ pub(crate) fn show(
                     );
 
                     ui.add_space(8.0);
+                    ui.columns(2, |columns| {
+                        columns[0].vertical(|ui| {
+                            ui::field_label(ui, palette, "Reminder");
+                            let timed = !state.start_text.trim().is_empty()
+                                && !state.end_text.trim().is_empty();
+                            if timed {
+                                egui::ComboBox::from_id_salt("calendar_event_reminder")
+                                    .selected_text(reminder_label(
+                                        state.draft.reminder_minutes_before,
+                                    ))
+                                    .width(ui.available_width())
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(
+                                            &mut state.draft.reminder_minutes_before,
+                                            None,
+                                            "No reminder",
+                                        );
+                                        for (minutes, label) in REMINDER_OPTIONS {
+                                            ui.selectable_value(
+                                                &mut state.draft.reminder_minutes_before,
+                                                Some(minutes),
+                                                label,
+                                            );
+                                        }
+                                    });
+                            } else {
+                                ui.label(
+                                    RichText::new("Add both times to enable an in-app reminder.")
+                                        .size(10.5)
+                                        .color(palette.muted),
+                                );
+                            }
+                        });
+                    });
+
+                    ui.add_space(8.0);
                     ui::field_label(ui, palette, "Location");
                     ui.add(
                         TextEdit::singleline(&mut state.draft.location)
@@ -286,4 +326,27 @@ pub(crate) fn show(
         action = EventEditorAction::Cancel;
     }
     action
+}
+
+const REMINDER_OPTIONS: [(u16, &str); 9] = [
+    (0, "At start"),
+    (5, "5 minutes before"),
+    (10, "10 minutes before"),
+    (15, "15 minutes before"),
+    (30, "30 minutes before"),
+    (60, "1 hour before"),
+    (120, "2 hours before"),
+    (1_440, "1 day before"),
+    (10_080, "7 days before"),
+];
+
+fn reminder_label(value: Option<u16>) -> String {
+    let Some(value) = value else {
+        return "No reminder".to_owned();
+    };
+    REMINDER_OPTIONS
+        .iter()
+        .find(|(minutes, _)| *minutes == value)
+        .map(|(_, label)| (*label).to_owned())
+        .unwrap_or_else(|| format!("{value} minutes before"))
 }

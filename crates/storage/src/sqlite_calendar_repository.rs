@@ -9,8 +9,8 @@ use crate::database::Database;
 use crate::time::{format_timestamp, parse_timestamp};
 
 const EVENT_SELECT: &str = "SELECT id, title, notes, location, event_date, start_minute, \
-                            end_minute, recurrence, recurrence_end_date, created_at, updated_at \
-                            FROM calendar_events";
+                            end_minute, recurrence, recurrence_end_date, reminder_minutes_before, \
+                            created_at, updated_at FROM calendar_events";
 
 /// SQLite calendar event repository.
 #[derive(Clone, Debug)]
@@ -64,8 +64,9 @@ impl CalendarRepository for SqliteCalendarRepository {
             .execute(
                 "INSERT INTO calendar_events
                     (id, title, notes, location, event_date, start_minute, end_minute,
-                     recurrence, recurrence_end_date, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                     recurrence, recurrence_end_date, reminder_minutes_before, created_at,
+                     updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                  ON CONFLICT(id) DO UPDATE SET
                     title = excluded.title,
                     notes = excluded.notes,
@@ -75,6 +76,7 @@ impl CalendarRepository for SqliteCalendarRepository {
                     end_minute = excluded.end_minute,
                     recurrence = excluded.recurrence,
                     recurrence_end_date = excluded.recurrence_end_date,
+                    reminder_minutes_before = excluded.reminder_minutes_before,
                     updated_at = excluded.updated_at",
                 params![
                     event.id.to_string(),
@@ -86,6 +88,7 @@ impl CalendarRepository for SqliteCalendarRepository {
                     event.end_minute,
                     event.recurrence.as_str(),
                     event.recurrence_end_date.map(|date| date.to_string()),
+                    event.reminder_minutes_before,
                     format_timestamp(&event.created_at),
                     format_timestamp(&event.updated_at),
                 ],
@@ -117,6 +120,7 @@ struct EventRecord {
     end_minute: Option<i64>,
     recurrence: String,
     recurrence_end_date: Option<String>,
+    reminder_minutes_before: Option<i64>,
     created_at: String,
     updated_at: String,
 }
@@ -132,6 +136,7 @@ fn event_record(row: &Row<'_>) -> rusqlite::Result<EventRecord> {
         end_minute: row.get("end_minute")?,
         recurrence: row.get("recurrence")?,
         recurrence_end_date: row.get("recurrence_end_date")?,
+        reminder_minutes_before: row.get("reminder_minutes_before")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
@@ -163,6 +168,10 @@ fn hydrate_event(record: EventRecord) -> Result<CalendarEvent> {
             .recurrence_end_date
             .as_deref()
             .map(|value| parse_date(value, "recurrence end"))
+            .transpose()?,
+        reminder_minutes_before: record
+            .reminder_minutes_before
+            .map(|value| minute(value, "reminder"))
             .transpose()?,
         created_at: parse_timestamp(&record.created_at, "calendar event creation")?,
         updated_at: parse_timestamp(&record.updated_at, "calendar event update")?,

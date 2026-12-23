@@ -96,7 +96,7 @@ Design points:
 
 - `ids.rs` — typed UUIDs for goals, milestones, events, journal, projects, sessions, routines, ingredients, recipes, meal slots/entries, supplements, shopping, inventory, maintenance, labels and stock movements.
 - `goals.rs` — goals, milestones, task links, weighted progress, filters.
-- `calendar.rs` — events, recurrence expansion, validation, occurrences.
+- `calendar.rs` — events, recurrence expansion, validation, occurrences, reminder timing helpers.
 - `journal.rs` — daily entries, tags, polymorphic links, search, Markdown rendering.
 - `projects.rs` — projects, milestones, single-active-session timer, manual sessions, task links, filters.
 - `wellness.rs` — routines, weekday schedules, completion marks/history.
@@ -107,7 +107,7 @@ Design points:
 Service rules worth preserving:
 
 - Goal/task and project/task links are separate join tables; the task table has no goal/project columns. Task save coordinates both links in the application layer.
-- Calendar occurrences expand from base events at read time; editing applies to the series.
+- Calendar occurrences expand from base events at read time; editing applies to the series. Timed-event reminders are computed from the occurrence date, start minute and bounded lead time.
 - Journal links intentionally have no target foreign key; the target may be in different tables. The UI must handle missing targets.
 - Project timers enforce at most one active session. Session duration is derived from UTC timestamps.
 - Recipe scaling aggregates requirements per ingredient and converts compatible units to stock units. Incompatible units are reported. Stock deduction is explicit and atomic.
@@ -117,8 +117,8 @@ Service rules worth preserving:
 
 ### pcc-storage
 
-- `database.rs` — SQLite handle, pragmas, migration entry, integrity check and backup.
-- `migrations.rs` — append-only migrations 1–9.
+- `database.rs` — SQLite handle, pragmas, migration entry, integrity check, backup and validated restore with safety copy.
+- `migrations.rs` — append-only migrations 1–10.
 - `sqlite_task_repository.rs`, `sqlite_goal_repository.rs`, `sqlite_calendar_repository.rs`, `sqlite_journal_repository.rs`, `sqlite_project_repository.rs`, `sqlite_wellness_repository.rs`, `sqlite_kitchen_repository.rs`, `sqlite_inventory_repository.rs`.
 - `time.rs` — UTC timestamp formatting/parsing.
 - `tests/` — end-to-end service/storage tests.
@@ -182,19 +182,19 @@ It refuses source builds, requires checksums, validates paths and never touches 
 - `main.rs` — CLI, path/config boot, eframe startup.
 - `app.rs` — `PccApp` construction, caches, module dispatch, fatal screen, exit hooks.
 - `state.rs` — workspace services and module cache states (planning, goals, calendar, journal, projects, wellness, kitchen, inventory, AI chat).
-- `actions.rs`, `goal_actions.rs`, `calendar_actions.rs`, `journal_actions.rs`, `project_actions.rs`, `wellness_actions.rs`, `kitchen_actions.rs`, `inventory_actions.rs`, `saved_view_actions.rs`, `ai_actions.rs` — mutation/load/orchestration logic.
-- `background.rs` — backup and integrity workers.
+- `actions.rs`, `goal_actions.rs`, `calendar_actions.rs` (including the periodic in-app reminder check), `journal_actions.rs`, `project_actions.rs`, `wellness_actions.rs`, `kitchen_actions.rs`, `inventory_actions.rs`, `saved_view_actions.rs`, `ai_actions.rs` — mutation/load/orchestration logic.
+- `background.rs` — backup, integrity and restore workers plus the blocked restore screen.
 - `dialogs.rs` — modal orchestration for tasks, goals, calendar, journal, projects, wellness, kitchen, inventory, saved views and confirmations.
 - `task_editor.rs`, `goal_editor.rs`, `calendar_editor.rs`, `project_editor.rs`, `routine_editor.rs`, `kitchen_editors.rs`, `inventory_editors.rs`, `saved_view_editor.rs` — module editor UI.
 - `update.rs` — update phases, worker channels, install/rollback and restart helper.
 - `views/` — Home, Planning (Tasks/Goals), Calendar, Journal, Projects, Wellness, Kitchen, Inventory, AI Assistant, Settings, shell.
 - `views/home.rs` — configurable Home widgets.
 - `views/ai_panel.rs` — explicit chat panel.
-- `views/settings/` — appearance/navigation/dashboard, journal prompts, AI, startup, local data, updates, shortcuts, about.
+- `views/settings/` — appearance/navigation/dashboard, journal prompts, AI, startup, local data with backup restore, updates, shortcuts, about.
 
-`PccApp` owns paths/config, current module, workspace services, per-module caches, modal state, toast state, background jobs (backup, integrity, Git inspection, AI chat), startup service/status and installed-layout detection. Module views call actions that delegate to services; they do not issue SQL.
+`PccApp` owns paths/config, current module, workspace services, per-module caches, modal state, toast state, background jobs (backup, integrity, restore, Git inspection, AI chat), startup service/status and installed-layout detection. Module views call actions that delegate to services; they do not issue SQL.
 
-Background jobs use `std::thread` + `mpsc` and request repaints. Backup/integrity workers are joined on exit because they may write data. Read-only Git and AI jobs are dropped rather than delaying exit. The update/restart helper waits for the old process before launching the new binary.
+Background jobs use `std::thread` + `mpsc` and request repaints. Backup/integrity/restore workers are joined on exit because they may write data. While a restore owns the live SQLite lock, the app renders only a blocked progress screen and ignores close requests; restored data invalidates all caches and returns to Home. Read-only Git and AI jobs are dropped rather than delaying exit. The update/restart helper waits for the old process before launching the new binary.
 
 ## 3. UI and interaction rules
 

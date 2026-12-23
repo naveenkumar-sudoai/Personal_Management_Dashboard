@@ -1,6 +1,9 @@
 //! Calendar range loading, navigation, CRUD and task-due projection.
 
-use chrono::{Datelike, Duration, Months, NaiveDate};
+use std::time::{Duration as StdDuration, Instant};
+
+use chrono::{Datelike, Duration, Local, Months, NaiveDate};
+use eframe::egui::Context;
 use pcc_core::CALENDAR_MODULE;
 use pcc_life::{CalendarEvent, CalendarEventDraft};
 use pcc_tasks::{DueFilter, TaskFilter, TaskStatusFilter};
@@ -157,6 +160,11 @@ impl PccApp {
         };
         match result {
             Ok(message) => {
+                if let Some(id) = event_id {
+                    self.calendar
+                        .reminded
+                        .retain(|(event_id, _)| *event_id != id);
+                }
                 self.event_editor = None;
                 self.invalidate_data();
                 self.toast(ToastKind::Success, message);
@@ -179,6 +187,58 @@ impl PccApp {
         self.milestone_editor = None;
         self.event_editor = None;
         self.confirm = Some(ConfirmDialog::delete_calendar_event(event));
+    }
+
+    pub(crate) fn check_calendar_reminders(&mut self, ctx: &Context) {
+        let now = Instant::now();
+        if let Some(last) = self.calendar.last_reminder_check {
+            let elapsed = now.duration_since(last);
+            if elapsed < StdDuration::from_secs(30) {
+                ctx.request_repaint_after(StdDuration::from_secs(30) - elapsed);
+                return;
+            }
+        }
+        self.calendar.last_reminder_check = Some(now);
+        let local_now = Local::now().naive_local();
+        let today = self.current_date;
+        self.calendar
+            .reminded
+            .retain(|(_, date)| *date >= today - Duration::days(1));
+        let mut due = Vec::new();
+        for occurrence in &self.calendar.upcoming {
+            if occurrence.reminder_is_due(local_now)
+                && !self
+                    .calendar
+                    .reminded
+                    .contains(&(occurrence.event.id, occurrence.date))
+            {
+                due.push(occurrence.clone());
+            }
+        }
+        if !due.is_empty() {
+            let mut labels = Vec::new();
+            for occurrence in &due {
+                self.calendar
+                    .reminded
+                    .insert((occurrence.event.id, occurrence.date));
+                let time = occurrence
+                    .event
+                    .start_minute
+                    .map(|minute| format!("{:02}:{:02}", minute / 60, minute % 60))
+                    .unwrap_or_default();
+                let date = if occurrence.date == today {
+                    "Today".to_owned()
+                } else {
+                    occurrence.date.format("%d %b").to_string()
+                };
+                labels.push(format!("{date} {time} {}", occurrence.event.title));
+            }
+            self.toast(
+                ToastKind::Info,
+                format!("Calendar reminder: {}", labels.join("; ")),
+            );
+        }
+        ctx.request_repaint_after(StdDuration::from_secs(30));
     }
 
     pub(crate) fn delete_event(&mut self, id: pcc_life::CalendarEventId) {

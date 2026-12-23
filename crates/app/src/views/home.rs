@@ -428,7 +428,12 @@ impl PccApp {
                         .map(|minute| format!("{:02}:{:02} ", minute / 60, minute % 60))
                         .unwrap_or_default();
                     ui.add_space(6.0);
-                    let label = format!("{day_label} · {time}{}", occurrence.event.title);
+                    let reminder = if occurrence.event.reminder_minutes_before.is_some() {
+                        "⏰ "
+                    } else {
+                        ""
+                    };
+                    let label = format!("{day_label} · {time}{reminder}{}", occurrence.event.title);
                     if ui
                         .add(
                             Label::new(RichText::new(label).size(12.0).color(palette.text))

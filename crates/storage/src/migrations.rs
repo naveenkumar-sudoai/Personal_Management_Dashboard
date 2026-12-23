@@ -545,6 +545,17 @@ CREATE TABLE saved_task_views (
 CREATE INDEX idx_saved_task_views_kind ON saved_task_views (kind);
 "#,
     },
+    Migration {
+        version: 10,
+        name: "calendar_reminders",
+        sql: r#"
+ALTER TABLE calendar_events ADD COLUMN reminder_minutes_before INTEGER
+    CHECK (
+        reminder_minutes_before IS NULL
+        OR (reminder_minutes_before >= 0 AND reminder_minutes_before <= 10080)
+    );
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

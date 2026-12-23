@@ -1,5 +1,7 @@
 //! Explicit confirmation for destructive task operations.
 
+use std::path::PathBuf;
+
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
 use pcc_life::{
     CalendarEvent, CalendarEventId, Goal, GoalId, Ingredient, IngredientId, InventoryItem,
@@ -10,11 +12,12 @@ use pcc_life::{
 };
 use pcc_tasks::{SavedTaskView, SavedTaskViewId, TaskId};
 
+use crate::state::BackupFileInfo;
 use crate::theme::Palette;
 use crate::ui;
 
 /// Operations that require explicit confirmation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ConfirmAction {
     /// Permanently delete a task.
     DeleteTask(TaskId),
@@ -59,6 +62,8 @@ pub(crate) enum ConfirmAction {
     },
     /// Switch back to the retained previous application version.
     RollbackUpdate,
+    /// Replace the live database with a verified backup.
+    RestoreBackup(PathBuf),
 }
 
 /// State for the confirmation modal.
@@ -354,6 +359,27 @@ impl ConfirmDialog {
         }
     }
 
+    /// Build a confirmation for replacing the live database from a backup.
+    pub(crate) fn restore_backup(backup: &BackupFileInfo) -> Self {
+        let name = backup
+            .path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "selected backup".to_owned());
+        Self {
+            title: "Restore database backup?".to_owned(),
+            message: format!(
+                "The live database will be replaced from “{name}”. A safety copy of the current \
+                 database is created first. Configuration, backups and attachments are unchanged. \
+                 The app reloads its views with the restored data."
+            ),
+            confirm_label: "Restore database".to_owned(),
+            action: ConfirmAction::RestoreBackup(backup.path.clone()),
+            error: None,
+            destructive: true,
+        }
+    }
+
     /// Build an install-update confirmation after the package has been
     /// downloaded and its SHA-256 digest verified.
     pub(crate) fn install_update(version: &semver::Version) -> Self {
@@ -404,7 +430,7 @@ pub(crate) fn show(ctx: &Context, state: &mut ConfirmDialog, palette: &Palette) 
                     ui::primary_button(ui, palette, &state.confirm_label).clicked()
                 };
                 if clicked {
-                    result = ConfirmResult::Confirm(state.action);
+                    result = ConfirmResult::Confirm(state.action.clone());
                 }
                 if ui::secondary_button(ui, "Cancel").clicked() {
                     result = ConfirmResult::Cancel;

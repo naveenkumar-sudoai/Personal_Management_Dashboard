@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **9**. Configuration schema **2**.
+SQLite schema **10**. Configuration schema **2**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -45,7 +45,7 @@ Release packages are `pcc-<version>-<target-triple>.tar.gz` with a top-level `VE
 - `PRAGMA foreign_keys = ON` on every connection.
 - File databases use WAL and `synchronous=NORMAL`; busy timeout is 5 seconds.
 - One connection is owned by `Database` inside `Arc<Mutex<Connection>>`; clones share it.
-- `Database::backup_to` and file-backed integrity checks use separate connections.
+- `Database::backup_to`, `Database::restore_from_backup` and file-backed integrity checks use separate verification connections. Restore acquires the live connection only after source validation and safety-backup creation.
 - Multi-table writes are transactional. Migrations run in transactions and are recorded in `schema_migrations`.
 - A database with a higher schema version than the running build is refused.
 - Migration 1 seeds the structural Inbox list. Migration 7 seeds four meal slots. No sample tasks, diary entries, recipes or personal records are seeded.
@@ -70,6 +70,7 @@ Canonical values:
 | 7 | `kitchen` | Ingredients, recipes, recipe ingredients, default/custom meal slots, meal-plan entries, supplements and shopping items. |
 | 8 | `inventory` | Inventory items and maintenance records. |
 | 9 | `saved_task_views` | Named saved task views with base kind and optional filters. |
+| 10 | `calendar_reminders` | Adds a bounded optional reminder lead time to calendar events. |
 
 Rules:
 
@@ -115,12 +116,13 @@ Saved-view filters map onto `TaskFilter` with status/due windows plus optional l
 
 ### Calendar (migration 3)
 
-`calendar_events(id, title, notes, location, event_date, start_minute, end_minute, recurrence, recurrence_end_date, created_at, updated_at)`
+`calendar_events(id, title, notes, location, event_date, start_minute, end_minute, recurrence, recurrence_end_date, reminder_minutes_before, created_at, updated_at)`
 
 - All-day events have both start/end NULL; timed events require `0 <= start < end <= 1440`.
 - Recurrence: none/daily/weekly/monthly; optional recurrence end date not before the event date.
 - Occurrences are expanded at read time, not stored. Recurrence series are edited/deleted as a whole.
 - Task due dates are projected in the UI from open tasks; they are not calendar rows.
+- `reminder_minutes_before` is NULL or 0–10080 minutes. Timed events may have reminders; all-day events reject them. Reminders are expanded per occurrence and shown in-app while PCC is running. The reminder key is event id + occurrence date and is session-tracked.
 
 ### Journal (migration 4)
 
@@ -266,9 +268,11 @@ Properties:
 - Backups are standalone SQLite files: `pcc-backup-YYYYMMDD-HHMMSS.sqlite3` with collision suffix.
 - Process: refuse overwrite → write to `.partial` → close → `PRAGMA integrity_check` → publish only on `ok` → atomic rename.
 - Automatic backups run at startup when enabled and older than the interval (default 24 hours).
-- Manual backup runs from Settings. There is no automated restore or retention UI yet.
+- Manual backup runs from Settings. There is no retention UI yet.
 - WAL contents are included through SQLite's backup API.
-- Manual restore is possible while closed by replacing the database with a verified backup.
+- Settings lists backups and offers a confirmed restore. Restore validates the source with an integrity check and a schema-version check, creates a safety backup of the current database, copies the source into the live connection, runs pending migrations, and verifies integrity. A failed final check attempts to restore the safety copy.
+- Restore refuses in-memory databases, non-PCC SQLite files, newer-schema backups, the live database path, and while a backup or integrity worker is active. The app shows a blocked restore screen until it finishes.
+- Manual restore while the app is closed remains possible by replacing the database with a verified backup.
 
 ## 8. Eframe state
 
@@ -284,6 +288,5 @@ Properties:
 - Backup creation verifies integrity before publish.
 - Migration failures roll back.
 - Invalid config files are protected from overwrite.
-- Automated restore/rollback of the live database is missing.
 - No encryption at rest. Protect the filesystem account and backups.
 - API keys are not written to the database or configuration; the AI chat transcript is in memory only.

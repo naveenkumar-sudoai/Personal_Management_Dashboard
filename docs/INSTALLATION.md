@@ -26,16 +26,16 @@ SHA256SUMS
 ```
 
 For example, on this Fedora x86_64 machine the archive is
-`pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz`.
+`pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz`.
 
 A user-level installation uses this layout:
 
 ```text
 ~/.local/opt/pcc/
-├── current -> versions/0.2.0
+├── current -> versions/0.2.1
 ├── previous -> versions/<older-version>   (after an update)
 └── versions/
-    └── 0.2.0/
+    └── 0.2.1/
         ├── bin/personal-command-center
         ├── VERSION
         ├── LICENSE
@@ -94,8 +94,8 @@ export CARGO_TARGET_DIR="$PWD/target"
 (cd dist && sha256sum -c SHA256SUMS)
 
 # Install for the current user
-tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.2.0/install.sh
+tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.1/install.sh
 ```
 
 The installer prints the final paths. It creates a menu entry and a launcher

@@ -126,9 +126,9 @@ pub const MODULES: &[ModuleDefinition] = &[
         icon: "▦",
         default_visible: true,
         essential: false,
-        status: ModuleStatus::Partial,
+        status: ModuleStatus::Available,
         phase: "Phase 4",
-        status_detail: "Events, recurrence, month/week/day views and task due dates are available. Reminders are not implemented yet.",
+        status_detail: "Events, recurrence, month/week/day views, task due dates and in-app reminders are available.",
     },
     ModuleDefinition {
         id: WELLNESS_MODULE,

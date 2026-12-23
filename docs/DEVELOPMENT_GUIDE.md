@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **100 tests**.
+The current verification passes formatting, check, clippy and **106 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -126,7 +126,7 @@ crates/life
   src/inventory.rs       items, low stock, maintenance
 crates/storage
   src/database.rs        SQLite ownership, pragmas, migrations entry, backup, integrity
-  src/migrations.rs      versioned SQL (1–9)
+  src/migrations.rs      versioned SQL (1–10)
   src/sqlite_task_repository.rs
   src/sqlite_goal_repository.rs
   src/sqlite_calendar_repository.rs
@@ -150,7 +150,7 @@ crates/app
   src/main.rs            entry point
   src/app.rs             PccApp, caches, panel composition
   src/actions.rs         user mutations
-  src/background.rs      backup/integrity workers
+  src/background.rs      backup/integrity/restore workers
   src/shortcuts.rs       global shortcuts
   src/dialogs.rs         modal orchestration
   src/toast.rs           operation toasts
@@ -399,8 +399,8 @@ The distribution reference path is a versioned user-level tarball:
 ```bash
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.2.0/install.sh
+tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.1/install.sh
 ```
 
 The installer creates the versioned application tree, `current`/`previous` links,
@@ -416,7 +416,7 @@ XDG_DATA_HOME="$PWD/target/install-test/data" \
 XDG_CONFIG_HOME="$PWD/target/install-test/config" \
 PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
 PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
-./dist/pcc-0.2.0/install.sh
+./dist/pcc-0.2.1/install.sh
 ```
 
 The in-app flow is `Settings → Updates`:

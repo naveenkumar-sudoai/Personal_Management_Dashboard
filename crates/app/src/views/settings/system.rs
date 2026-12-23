@@ -7,7 +7,9 @@ use pcc_integrations::{AiProviderKind, AutostartService, AutostartStatus};
 use super::settings_card;
 use crate::app::PccApp;
 use crate::backup;
+use crate::confirm::ConfirmDialog;
 use crate::formatting;
+use crate::state::BackupFileInfo;
 use crate::theme::Palette;
 use crate::ui;
 
@@ -351,11 +353,13 @@ impl PccApp {
         let mut changed = false;
         let mut request_backup = false;
         let mut request_integrity = false;
+        let mut request_restore: Option<BackupFileInfo> = None;
         let ctx = ui.ctx().clone();
         let paths = self.paths.clone();
         let backup_running = self.backup_job.is_some();
         let integrity_running = self.integrity_job.is_some();
         let latest_backup = self.last_backup.clone();
+        let backups = backup::list_backups(&paths.backup_dir());
         let last_integrity = self.last_integrity.clone();
 
         settings_card(
@@ -517,17 +521,72 @@ impl PccApp {
                     }
                 }
 
+                ui.add_space(10.0);
+                ui.separator();
                 ui.add_space(8.0);
                 ui.label(
+                    RichText::new("Restore a backup")
+                        .size(12.5)
+                        .color(palette.text),
+                );
+                ui.label(
                     RichText::new(
-                        "Restore is not automated in this milestone. Backups are ordinary SQLite \
-                         files; restoring requires closing the application and replacing the \
-                         database file. A one-click restore workflow is tracked in \
-                         docs/IMPLEMENTATION_STATUS.md.",
+                        "A restore first creates a safety copy of the current database. \
+                         Configuration, backups and attachments are not changed. The app \
+                         reloads its views with the restored data.",
                     )
                     .size(10.5)
-                    .color(palette.warning),
+                    .color(palette.muted),
                 );
+                if backups.is_empty() {
+                    ui.label(
+                        RichText::new("No backups are available to restore.")
+                            .size(11.0)
+                            .color(palette.muted),
+                    );
+                } else {
+                    ui.add_space(4.0);
+                    for info in backups.iter().take(8) {
+                        let modified: DateTime<Utc> = info.modified.into();
+                        ui.horizontal(|ui| {
+                            let name = info
+                                .path
+                                .file_name()
+                                .map(|name| name.to_string_lossy().into_owned())
+                                .unwrap_or_else(|| "backup".to_owned());
+                            ui.label(RichText::new(name).monospace().size(10.5))
+                                .on_hover_text(info.path.to_string_lossy());
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} · {}",
+                                    formatting::local_timestamp(modified),
+                                    backup::format_bytes(info.bytes)
+                                ))
+                                .size(10.0)
+                                .color(palette.muted),
+                            );
+                            if ui
+                                .add_enabled(
+                                    !backup_running && !integrity_running,
+                                    egui::Button::new("Restore"),
+                                )
+                                .clicked()
+                            {
+                                request_restore = Some(info.clone());
+                            }
+                        });
+                    }
+                    if backups.len() > 8 {
+                        ui.label(
+                            RichText::new(format!(
+                                "Showing the newest 8 of {} backups. Every backup file remains in the backups directory.",
+                                backups.len()
+                            ))
+                            .size(10.0)
+                            .color(palette.muted),
+                        );
+                    }
+                }
             },
         );
 
@@ -539,6 +598,16 @@ impl PccApp {
         }
         if request_integrity {
             self.start_integrity_check(&ctx);
+        }
+        if let Some(info) = request_restore {
+            if backup_running || integrity_running {
+                self.toast(
+                    crate::state::ToastKind::Info,
+                    "Wait for the current backup or integrity check before restoring.",
+                );
+            } else {
+                self.confirm = Some(ConfirmDialog::restore_backup(&info));
+            }
         }
     }
 }

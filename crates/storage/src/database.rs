@@ -138,6 +138,82 @@ impl Database {
         integrity_check_connection(&connection)
     }
 
+    /// Restore the live database from a verified backup.
+    ///
+    /// A safety copy of the current database is written first. The restore
+    /// validates the source, copies its pages into the live SQLite connection,
+    /// then applies any pending migrations. On a post-copy integrity failure the
+    /// safety copy is restored before returning the error.
+    pub fn restore_from_backup(&self, backup: &Path, safety_destination: &Path) -> Result<()> {
+        let Some(live_path) = &self.path else {
+            return Err(PccError::validation(
+                "An in-memory database cannot be restored from a backup file.",
+            ));
+        };
+        if !backup.is_file() {
+            return Err(PccError::validation(format!(
+                "Backup {} is not a readable database file.",
+                backup.display()
+            )));
+        }
+        if backup.canonicalize().ok().is_some_and(|path| {
+            path == live_path
+                .canonicalize()
+                .unwrap_or_else(|_| live_path.clone())
+        }) {
+            return Err(PccError::validation(
+                "The selected backup is the live database; choose a backup file.",
+            ));
+        }
+
+        let latest = migrations::latest_version();
+        let source_version = {
+            let connection = open_read_only(backup)?;
+            let report = integrity_check_connection(&connection)?;
+            if !report.ok {
+                return Err(PccError::validation(format!(
+                    "Backup {} failed its integrity check: {}",
+                    backup.display(),
+                    report.messages.join("; ")
+                )));
+            }
+            let version = source_schema_version(&connection)?;
+            if version > latest {
+                return Err(PccError::validation(format!(
+                    "Backup {} uses schema version {version}, but this build understands at most {latest}.",
+                    backup.display()
+                )));
+            }
+            version
+        };
+
+        self.backup_to(safety_destination)?;
+
+        let mut connection = self.lock()?;
+        copy_pages_into(backup, &mut connection)?;
+        let applied = migrations::apply(&connection)?;
+        if applied > latest {
+            return Err(PccError::Database(format!(
+                "The restored database schema version {applied} is newer than this build supports ({latest})."
+            )));
+        }
+        if applied < source_version {
+            return Err(PccError::Database(
+                "The restored database returned an older schema version.".to_owned(),
+            ));
+        }
+
+        if !integrity_check_connection(&connection)?.ok {
+            copy_pages_into(safety_destination, &mut connection)?;
+            let _ = migrations::apply(&connection);
+            return Err(PccError::Database(format!(
+                "The restored backup failed its final integrity check. The previous database was restored; a safety copy also remains at {}.",
+                safety_destination.display()
+            )));
+        }
+        Ok(())
+    }
+
     /// Copy the live database to a new file atomically and verify the copy.
     ///
     /// The destination must not already exist. For file-backed databases a
@@ -286,4 +362,46 @@ fn integrity_check_connection(connection: &Connection) -> Result<IntegrityReport
         .map_err(|error| PccError::Database(format!("Read integrity check: {error}")))?;
     let ok = messages.len() == 1 && messages[0].eq_ignore_ascii_case("ok");
     Ok(IntegrityReport { ok, messages })
+}
+
+fn open_read_only(path: &Path) -> Result<Connection> {
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|error| PccError::Database(format!("Open backup {}: {error}", path.display())))?;
+    connection
+        .busy_timeout(Duration::from_secs(5))
+        .map_err(|error| PccError::Database(format!("Set backup busy timeout: {error}")))?;
+    Ok(connection)
+}
+
+fn source_schema_version(connection: &Connection) -> Result<i64> {
+    let has_table: bool = connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations')",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|value| value != 0)
+        .map_err(|error| PccError::Database(format!("Inspect backup schema: {error}")))?;
+    if !has_table {
+        return Err(PccError::validation(
+            "The selected file is not a Personal Command Center database.",
+        ));
+    }
+    connection
+        .query_row(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(|error| PccError::Database(format!("Read backup schema version: {error}")))
+}
+
+fn copy_pages_into(source_path: &Path, connection: &mut Connection) -> Result<()> {
+    let source = open_read_only(source_path)?;
+    let backup = Backup::new(&source, connection)
+        .map_err(|error| PccError::Database(format!("Start database restore: {error}")))?;
+    backup
+        .run_to_completion(64, Duration::from_millis(5), None)
+        .map_err(|error| PccError::Database(format!("Copy restored database pages: {error}")))?;
+    Ok(())
 }

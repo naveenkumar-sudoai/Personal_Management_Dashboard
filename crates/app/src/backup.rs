@@ -33,10 +33,12 @@ pub(crate) fn next_backup_path(directory: &Path, now: DateTime<Utc>) -> PathBuf 
     ))
 }
 
-/// Find the most recently modified valid-looking backup file.
-pub(crate) fn latest_backup(directory: &Path) -> Option<BackupFileInfo> {
-    let entries = fs::read_dir(directory).ok()?;
-    let mut latest: Option<BackupFileInfo> = None;
+/// List valid-looking backup files, newest first.
+pub(crate) fn list_backups(directory: &Path) -> Vec<BackupFileInfo> {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut backups = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
@@ -49,21 +51,24 @@ pub(crate) fn latest_backup(directory: &Path) -> Option<BackupFileInfo> {
         if !metadata.is_file() {
             continue;
         }
-        let modified = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-        let bytes = metadata.len();
-        let candidate = BackupFileInfo {
+        backups.push(BackupFileInfo {
             path: entry.path(),
-            modified,
-            bytes,
-        };
-        if latest
-            .as_ref()
-            .is_none_or(|current| candidate.modified > current.modified)
-        {
-            latest = Some(candidate);
-        }
+            modified: metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+            bytes: metadata.len(),
+        });
     }
-    latest
+    backups.sort_by(|left, right| {
+        right
+            .modified
+            .cmp(&left.modified)
+            .then_with(|| right.path.cmp(&left.path))
+    });
+    backups
+}
+
+/// Find the most recently modified valid-looking backup file.
+pub(crate) fn latest_backup(directory: &Path) -> Option<BackupFileInfo> {
+    list_backups(directory).into_iter().next()
 }
 
 /// Whether an automatic backup is due.
@@ -128,6 +133,28 @@ mod tests {
         let latest = latest_backup(&directory).expect("latest backup");
         assert!(latest.path.ends_with("pcc-backup-old.sqlite3"));
         assert_eq!(latest.bytes, 6);
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn backup_listing_is_sorted_newest_first() {
+        let directory = temporary_directory("backup-list");
+        fs::write(directory.join("notes.txt"), b"not a backup").expect("write notes");
+        let old = directory.join("pcc-backup-oldest.sqlite3");
+        let newer = directory.join("pcc-backup-newer.sqlite3");
+        fs::write(&old, b"old").expect("write old backup");
+        fs::write(&newer, b"newer").expect("write new backup");
+        let old_time = SystemTime::now() - Duration::from_secs(60);
+        fs::File::options()
+            .write(true)
+            .open(&old)
+            .expect("open old backup")
+            .set_modified(old_time)
+            .expect("set old backup time");
+        let backups = list_backups(&directory);
+        assert_eq!(backups.len(), 2);
+        assert_eq!(backups[0].path, newer);
+        assert_eq!(backups[1].path, old);
         let _ = fs::remove_dir_all(directory);
     }
 

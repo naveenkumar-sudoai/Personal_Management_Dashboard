@@ -12,13 +12,14 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.2.0**. SQLite schema **9**. Configuration schema **2**. Current automated tests: **100 passing**.
+Target version **0.2.1**. SQLite schema **10**. Configuration schema **2**. Current automated tests: **106 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
 - Navigation is registry-driven. Module visibility/order and Home widgets are configurable.
 - Config schema 2 upgrades schema-1 configs by enabling the currently available Home widgets once, preserving order and width. Unknown ids are preserved.
 - Schema migrations are append-only and run in transactions.
+- Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
 - UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
 - Destructive actions use explicit confirmation dialogs.
@@ -44,7 +45,7 @@ Supporting modules:
 - `crates/life/src/ids.rs` — typed UUIDs for life records (goals, events, journal, projects, routines, kitchen, inventory).
 - `crates/integrations/src/git.rs` — read-only Git inspection.
 - `crates/integrations/src/ai_http.rs` — explicit OpenAI-compatible chat client and session-only credential store.
-- `crates/storage/src/migrations.rs` — migrations 1–9.
+- `crates/storage/src/migrations.rs` — migrations 1–10.
 - `crates/app/src/app.rs` — state construction, module dispatch, caches, startup/exit.
 - `crates/app/src/state.rs` — workspace services and all module caches.
 
@@ -95,6 +96,7 @@ Migrations are append-only:
 7. `kitchen` — ingredients, recipes, recipe ingredients, meal slots (Breakfast/Lunch/Dinner/Snack), meal plan entries, supplements, shopping.
 8. `inventory` — items and maintenance records.
 9. `saved_task_views` — named task views with base kind and optional filters.
+10. `calendar_reminders` — reminder lead time on calendar events.
 
 Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released migration.
 
@@ -102,13 +104,12 @@ Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released mi
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the full truthful list. Highest-priority next tasks:
 
-1. Safe automated backup restore with a pre-restore safety backup and confirmation.
-2. Calendar reminders and reminder policy.
-3. AI application tools with enforced read-only/confirmation/destructive permissions and data-minimisation tests.
-4. OS credential-manager support behind `AiCredentialStore`.
-5. Project pause/resume/manual time corrections and activity history.
-6. Ingredient aliases/expiry/location, supplement intake history.
-7. Inventory manufacturer/model/part-number/purchase fields, datasheets and optional QR labels.
+1. AI application tools with enforced read-only/confirmation/destructive permissions and data-minimisation tests.
+2. OS credential-manager support behind `AiCredentialStore`.
+3. Project pause/resume/manual time corrections and activity history.
+4. Ingredient aliases/expiry/location, supplement intake history.
+5. Inventory manufacturer/model/part-number/purchase fields, datasheets and optional QR labels.
+6. Operating-system calendar notifications; current reminders are in-app only while PCC is open.
 
 Do not describe these as implemented.
 
@@ -139,13 +140,15 @@ Package:
 ./scripts/smoke-linux-package.sh
 ```
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **100 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **106 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
 
 - Follow [AGENTS.md](../AGENTS.md).
 - No `sudo`, system package installation, global toolchain changes or host desktop/autostart/Git configuration edits.
 - Never edit migrations in place; append and test.
+- Calendar reminders are in-app only; do not claim OS notifications exist.
+- Backup restore requires confirmation, a safety backup, integrity/schema validation and a blocked DB view during the copy.
 - Never silently overwrite user data. Destructive UI actions require confirmation.
 - Never write API keys to TOML, logs, source or errors. Never make background AI requests.
 - Git integration stays read-only.

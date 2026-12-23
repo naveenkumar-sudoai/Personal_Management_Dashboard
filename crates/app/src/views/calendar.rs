@@ -377,7 +377,12 @@ fn event_label(occurrence: &CalendarOccurrence) -> String {
     } else {
         ""
     };
-    format!("{time}{repeat}{}", occurrence.event.title)
+    let reminder = if occurrence.event.reminder_minutes_before.is_some() {
+        "⏰ "
+    } else {
+        ""
+    };
+    format!("{time}{repeat}{reminder}{}", occurrence.event.title)
 }
 
 fn range_title(

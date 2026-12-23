@@ -4,16 +4,16 @@ A native, local-first desktop environment for daily life and engineering work. I
 
 Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
-## Current state — 0.2.0
+## Current state — 0.2.1
 
-This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **9**; configuration schema version is **2**.
+This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **10**; configuration schema version is **2**.
 
 Implemented and tested:
 
 - **Foundation** — Rust 2024 workspace, egui/eframe desktop shell, dark/light themes, five accents, configurable sidebar and Home dashboard, responsive layout, toasts, global search, fixed keyboard shortcuts, fatal-data recovery screen and window-state persistence.
 - **Planning** — tasks, lists, categories, tags, priorities, due dates, subtasks, notes, search, daily/weekly/overdue/completed/custom-list views, recurring tasks with duplicate-safe successors, and saved custom task views that store the current base view, search and optional filters.
 - **Goals** — short/long-term goals, milestones, active/completed/archived states, target dates, task links and weighted progress.
-- **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, and open task due dates displayed automatically alongside events.
+- **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, optional in-app reminder lead times, and open task due dates displayed automatically alongside events.
 - **Journal** — one Markdown entry per date, autosave with error reporting, editor and block-level preview, tags, search, task/goal/project links, previous/next/today navigation, configurable prompts, Markdown export and a Home shortcut.
 - **Projects** — records, active/paused/completed/archived states, dates, milestones, linked tasks, notes, timer, session history, and explicit read-only local Git inspection (branch, HEAD, working-tree count, ahead/behind, recent commits). Git inspection refuses non-root paths, disables fsmonitor and optional locks, and never fetches, commits, checks out or modifies files.
 - **Wellness** — custom daily/weekly routines, weekday schedules, notes, daily completion marks and completion history.
@@ -21,13 +21,12 @@ Implemented and tested:
 - **Inventory** — tools/equipment/components with quantities, units, locations, categories, low-stock filters, Markdown notes and maintenance records with next-due dates.
 - **Home** — configurable widgets for quick capture, tasks, task counts, goals, journal, projects, active project timer, upcoming events, daily routines, today's meal plan and ingredient stock alerts.
 - **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are session-only and never written to configuration. The panel sends only the visible conversation and current module name; application tools and write/delete AI actions are **not enabled**.
-- **Storage and operations** — versioned append-only migrations, foreign keys, transactions, local SQLite backups with integrity verification, background backup/integrity workers, config corruption protection and explicit update checks.
+- **Storage and operations** — versioned append-only migrations, foreign keys, transactions, local SQLite backups with integrity verification, confirmed safe restore with an automatic pre-restore safety copy, background backup/integrity/restore workers, config corruption protection and explicit update checks.
 - **Linux distribution** — versioned user-level tarball plus `SHA256SUMS`, no-sudo installer, stable launcher, managed desktop entry/icon, opt-in autostart, data-preserving uninstall, explicit update/rollback flow and tag-driven release workflow.
 
 Known gaps, stated plainly:
 
-- One-click restore of a chosen backup is not implemented; manual restore requires closing the app.
-- Calendar reminders are stored/planned at the roadmap level only; event reminders are not implemented.
+- Calendar reminders are in-app only while PCC is open; there are no operating-system notifications.
 - AI tools that read or write application records, and OS keyring integration, are not implemented. Chat is explicit and session-credential only.
 - Optional Obsidian vault linking is not implemented.
 - User-configurable keyboard shortcuts, bulk task actions, project pause/resume segments/manual time edits, ingredient expiry/aliases/photos, dedicated supplement intake history, and QR inventory labels are not implemented.
@@ -71,8 +70,8 @@ Release build and Linux package:
 ```bash
 ./scripts/local-cargo build --release -p pcc-app
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.2.0/install.sh
+tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.1/install.sh
 ```
 
 The installer uses `~/.local/opt/pcc` and the stable launcher does not require `sudo`. It is a user-level installation and preserves application data. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for verification, updates, rollback, custom paths and uninstall.
@@ -120,7 +119,7 @@ PCC_DATA_DIR="$PWD/target/dev-data" \
 | `Ctrl+Enter` | Save in the task editor |
 | `Esc` | Close the active dialog/search |
 
-Shortcuts are fixed in 0.2.0; customization remains a later refinement.
+Shortcuts are fixed in 0.2.1; customization remains a later refinement.
 
 ## AI and privacy boundaries
 
@@ -157,7 +156,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **100 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **106 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 
