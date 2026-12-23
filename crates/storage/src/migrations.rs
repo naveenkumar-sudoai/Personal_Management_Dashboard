@@ -517,6 +517,34 @@ CREATE TABLE inventory_maintenance (
 CREATE INDEX idx_inventory_maintenance_item ON inventory_maintenance (item_id);
 "#,
     },
+    Migration {
+        version: 9,
+        name: "saved_task_views",
+        sql: r#"
+CREATE TABLE saved_task_views (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    kind TEXT NOT NULL
+        CHECK (kind IN ('all_open', 'today', 'this_week', 'upcoming', 'overdue', 'completed', 'list')),
+    list_id TEXT,
+    search TEXT NOT NULL DEFAULT '',
+    category_id TEXT,
+    priority TEXT,
+    tag TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (list_id) REFERENCES task_lists (id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    FOREIGN KEY (category_id) REFERENCES task_categories (id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    CHECK (priority IS NULL OR priority IN ('low', 'medium', 'high', 'urgent'))
+);
+
+CREATE INDEX idx_saved_task_views_kind ON saved_task_views (kind);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

@@ -7,8 +7,9 @@
 use chrono::NaiveDate;
 use pcc_core::Result;
 
-use crate::ids::{TaskCategoryId, TaskId, TaskListId};
+use crate::ids::{SavedTaskViewId, TaskCategoryId, TaskId, TaskListId};
 use crate::models::{Task, TaskCategory, TaskCounts, TaskFilter, TaskList};
+use crate::saved_views::SavedTaskView;
 
 /// Persistence operations required by the task service.
 ///
@@ -62,4 +63,11 @@ pub trait TaskRepository: Send + Sync {
 
     /// Find the instance generated from a given recurring task, if any.
     fn find_recurrence_successor(&self, source_id: TaskId) -> Result<Option<Task>>;
+
+    /// All saved task views.
+    fn saved_views(&self) -> Result<Vec<SavedTaskView>>;
+    /// Insert or update a saved task view.
+    fn save_saved_view(&self, view: &SavedTaskView) -> Result<()>;
+    /// Delete a saved task view.
+    fn delete_saved_view(&self, id: SavedTaskViewId) -> Result<()>;
 }

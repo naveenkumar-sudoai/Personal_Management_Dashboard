@@ -33,10 +33,14 @@ impl PccApp {
         let goal_status = self.goal_state.status_filter;
         let mut goal_horizon = self.goal_state.horizon_filter;
         let mut selected_goal_status = None;
+        let mut selected_saved_view = None;
+        let mut save_current_view = false;
+        let mut delete_saved_view = None;
 
         let lists = self.summary.lists.clone();
         let counts = self.summary.counts;
         let current_view = self.planning.view;
+        let saved_views = self.planning.saved_views.clone();
         let goal_counts = [
             (
                 GoalStatusFilter::Active,
@@ -144,6 +148,41 @@ impl PccApp {
                                     selected_view = Some(view);
                                 }
                             }
+
+                            ui.add_space(12.0);
+                            ui::section_label(ui, &palette, "Saved views");
+                            if saved_views.is_empty() {
+                                ui.label(
+                                    RichText::new("No saved views yet.")
+                                        .size(10.5)
+                                        .color(palette.muted),
+                                );
+                            }
+                            let current_filter = self.planning.effective_filter();
+                            for saved in &saved_views {
+                                let selected = saved.filter() == current_filter;
+                                ui.horizontal(|ui| {
+                                    if ui.selectable_label(selected, &saved.name).clicked() {
+                                        selected_saved_view = Some(saved.clone());
+                                    }
+                                    if ui
+                                        .small_button("×")
+                                        .on_hover_text("Delete saved view")
+                                        .clicked()
+                                    {
+                                        delete_saved_view = Some(saved.clone());
+                                    }
+                                });
+                            }
+                            if ui
+                                .small_button("+ Save current view")
+                                .on_hover_text(
+                                    "Save the current base view, search and optional filters",
+                                )
+                                .clicked()
+                            {
+                                save_current_view = true;
+                            }
                         });
 
                     if ui
@@ -164,6 +203,15 @@ impl PccApp {
 
         if mode != self.planning.mode {
             self.planning.mode = mode;
+        }
+        if let Some(saved) = selected_saved_view {
+            self.apply_saved_view(&saved);
+        }
+        if save_current_view {
+            self.open_saved_view_editor();
+        }
+        if let Some(saved) = delete_saved_view {
+            self.ask_delete_saved_view(&saved);
         }
         if let Some(status) = selected_goal_status {
             self.goal_state.status_filter = status;

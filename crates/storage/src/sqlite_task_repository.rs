@@ -5,11 +5,11 @@ use std::str::FromStr;
 use chrono::{DateTime, NaiveDate, Utc};
 use pcc_core::{PccError, Result};
 use pcc_tasks::{
-    DueFilter, Subtask, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskId,
-    TaskList, TaskListId, TaskPriority, TaskRecurrence, TaskRepository, TaskStatusFilter,
-    calendar_week_bounds,
+    DueFilter, SavedTaskView, SavedTaskViewId, SavedTaskViewKind, Subtask, Task, TaskCategory,
+    TaskCategoryId, TaskCounts, TaskFilter, TaskId, TaskList, TaskListId, TaskPriority,
+    TaskRecurrence, TaskRepository, TaskStatusFilter, calendar_week_bounds,
 };
-use rusqlite::types::Value;
+use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params, params_from_iter};
 use uuid::Uuid;
 
@@ -837,4 +837,134 @@ impl TaskRepository for SqliteTaskRepository {
             query_optional_task(connection, &sql, &source_id.to_string())
         })
     }
+
+    fn saved_views(&self) -> Result<Vec<SavedTaskView>> {
+        self.database.with_connection(|connection| {
+            let mut statement = connection
+                .prepare(
+                    "SELECT id, name, kind, list_id, search, category_id, priority, tag,                      created_at, updated_at FROM saved_task_views ORDER BY name COLLATE NOCASE",
+                )
+                .map_err(|error| db_error("prepare saved views", error))?;
+            let rows = statement
+                .query_map([], saved_view_record)
+                .map_err(|error| db_error("query saved views", error))?;
+            let mut views = Vec::new();
+            for row in rows {
+                views.push(hydrate_saved_view(row.map_err(|error| {
+                    db_error("read saved view", error)
+                })?)?);
+            }
+            Ok(views)
+        })
+    }
+
+    fn save_saved_view(&self, view: &SavedTaskView) -> Result<()> {
+        self.database.with_connection(|connection| {
+            connection
+                .execute(
+                    "INSERT INTO saved_task_views                         (id, name, kind, list_id, search, category_id, priority, tag,                          created_at, updated_at)                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)                      ON CONFLICT(id) DO UPDATE SET name = excluded.name, kind = excluded.kind,                         list_id = excluded.list_id, search = excluded.search,                         category_id = excluded.category_id, priority = excluded.priority,                         tag = excluded.tag, updated_at = excluded.updated_at",
+                    params![
+                        view.id.to_string(),
+                        view.name,
+                        view.kind.as_str(),
+                        view.list_id.map(|id| id.to_string()),
+                        view.search,
+                        view.category_id.map(|id| id.to_string()),
+                        view.priority.map(TaskPriority::as_str),
+                        view.tag,
+                        format_timestamp(&view.created_at),
+                        format_timestamp(&view.updated_at),
+                    ],
+                )
+                .map_err(|error| db_error("save saved view", error))?;
+            Ok(())
+        })
+    }
+
+    fn delete_saved_view(&self, id: SavedTaskViewId) -> Result<()> {
+        self.database.with_connection(|connection| {
+            connection
+                .execute(
+                    "DELETE FROM saved_task_views WHERE id = ?1",
+                    [id.to_string()],
+                )
+                .map_err(|error| db_error("delete saved view", error))?;
+            Ok(())
+        })
+    }
+}
+
+#[derive(Debug)]
+struct SavedViewRecord {
+    id: SavedTaskViewId,
+    name: String,
+    kind: String,
+    list_id: Option<String>,
+    search: String,
+    category_id: Option<String>,
+    priority: Option<String>,
+    tag: Option<String>,
+    created_at: String,
+    updated_at: String,
+}
+
+fn saved_view_record(row: &Row<'_>) -> rusqlite::Result<SavedViewRecord> {
+    let id: String = row.get("id")?;
+    Ok(SavedViewRecord {
+        id: id.parse().map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
+        })?,
+        name: row.get("name")?,
+        kind: row.get("kind")?,
+        list_id: row.get("list_id")?,
+        search: row.get("search")?,
+        category_id: row.get("category_id")?,
+        priority: row.get("priority")?,
+        tag: row.get("tag")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+    })
+}
+
+fn hydrate_saved_view(record: SavedViewRecord) -> Result<SavedTaskView> {
+    let list_id = record
+        .list_id
+        .as_deref()
+        .map(|value| {
+            value
+                .parse()
+                .map_err(|error| PccError::Database(format!("Invalid saved view list id: {error}")))
+        })
+        .transpose()?;
+    let category_id = record
+        .category_id
+        .as_deref()
+        .map(|value| {
+            value.parse().map_err(|error| {
+                PccError::Database(format!("Invalid saved view category id: {error}"))
+            })
+        })
+        .transpose()?;
+    let priority = record
+        .priority
+        .as_deref()
+        .map(|value| {
+            TaskPriority::from_storage(value)
+                .ok_or_else(|| PccError::Database(format!("Invalid saved view priority: {value}")))
+        })
+        .transpose()?;
+    Ok(SavedTaskView {
+        id: record.id,
+        name: record.name,
+        kind: SavedTaskViewKind::from_storage(&record.kind).ok_or_else(|| {
+            PccError::Database(format!("Invalid saved view kind: {}", record.kind))
+        })?,
+        list_id,
+        search: record.search,
+        category_id,
+        priority,
+        tag: record.tag,
+        created_at: parse_timestamp(&record.created_at, "saved view creation")?,
+        updated_at: parse_timestamp(&record.updated_at, "saved view update")?,
+    })
 }

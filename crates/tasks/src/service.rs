@@ -9,6 +9,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use pcc_core::{PccError, Result};
 
 use crate::dates::next_due_date;
+use crate::ids::SavedTaskViewId;
 use crate::ids::{SubtaskId, TaskCategoryId, TaskId, TaskListId};
 use crate::models::{
     CompleteTaskOutcome, MAX_LIST_NAME_CHARS, MAX_SUBTASKS_PER_TASK, MAX_TAG_CHARS,
@@ -16,6 +17,7 @@ use crate::models::{
     TaskCategory, TaskCounts, TaskDraft, TaskFilter, TaskList, TaskPriority, TaskRecurrence,
 };
 use crate::repository::TaskRepository;
+use crate::saved_views::{SavedTaskView, SavedTaskViewDraft, SavedTaskViewKind};
 
 /// Stateless task business logic over a repository.
 #[derive(Clone, Debug)]
@@ -400,6 +402,123 @@ impl<R: TaskRepository> TaskService<R> {
             tags,
             subtasks,
         })
+    }
+
+    /// All saved task views.
+    pub fn saved_views(&self) -> Result<Vec<SavedTaskView>> {
+        self.repository.saved_views()
+    }
+
+    /// Create a saved task view.
+    pub fn create_saved_view(
+        &self,
+        draft: SavedTaskViewDraft,
+        now: DateTime<Utc>,
+    ) -> Result<SavedTaskView> {
+        let draft = self.prepare_saved_view(draft)?;
+        let view = SavedTaskView {
+            id: SavedTaskViewId::new(),
+            name: draft.name,
+            kind: draft.kind,
+            list_id: draft.list_id,
+            search: draft.search,
+            category_id: draft.category_id,
+            priority: draft.priority,
+            tag: draft.tag,
+            created_at: now,
+            updated_at: now,
+        };
+        self.repository.save_saved_view(&view)?;
+        Ok(view)
+    }
+
+    /// Update a saved task view.
+    pub fn update_saved_view(
+        &self,
+        id: SavedTaskViewId,
+        draft: SavedTaskViewDraft,
+        now: DateTime<Utc>,
+    ) -> Result<SavedTaskView> {
+        let draft = self.prepare_saved_view(draft)?;
+        let existing = self
+            .repository
+            .saved_views()?
+            .into_iter()
+            .find(|view| view.id == id)
+            .ok_or_else(|| PccError::not_found("That saved view no longer exists."))?;
+        let view = SavedTaskView {
+            name: draft.name,
+            kind: draft.kind,
+            list_id: draft.list_id,
+            search: draft.search,
+            category_id: draft.category_id,
+            priority: draft.priority,
+            tag: draft.tag,
+            updated_at: now,
+            ..existing
+        };
+        self.repository.save_saved_view(&view)?;
+        Ok(view)
+    }
+
+    /// Delete a saved task view.
+    pub fn delete_saved_view(&self, id: SavedTaskViewId) -> Result<()> {
+        self.repository.delete_saved_view(id)
+    }
+
+    fn prepare_saved_view(&self, mut draft: SavedTaskViewDraft) -> Result<SavedTaskViewDraft> {
+        draft.name = draft.name.trim().to_owned();
+        if draft.name.is_empty() {
+            return Err(PccError::validation("A saved view needs a name."));
+        }
+        if draft.name.chars().count() > 80 {
+            return Err(PccError::validation(
+                "Saved view names must be 80 characters or fewer.",
+            ));
+        }
+        draft.search = draft.search.trim().to_owned();
+        if draft.search.chars().count() > 200 {
+            return Err(PccError::validation(
+                "Saved view searches must be 200 characters or fewer.",
+            ));
+        }
+        draft.tag = draft
+            .tag
+            .map(|tag| tag.trim().trim_start_matches('#').to_owned())
+            .filter(|tag| !tag.is_empty());
+        if let Some(tag) = &draft.tag
+            && tag.chars().count() > MAX_TAG_CHARS
+        {
+            return Err(PccError::validation(format!(
+                "Saved view tags must be {MAX_TAG_CHARS} characters or fewer."
+            )));
+        }
+        if draft.kind == SavedTaskViewKind::List {
+            let list_id = draft.list_id.ok_or_else(|| {
+                PccError::validation("Choose a list for a list-based saved view.")
+            })?;
+            if !self
+                .repository
+                .lists()?
+                .iter()
+                .any(|list| list.id == list_id)
+            {
+                return Err(PccError::not_found("That task list no longer exists."));
+            }
+            draft.list_id = Some(list_id);
+        } else {
+            draft.list_id = None;
+        }
+        if let Some(category_id) = draft.category_id
+            && !self
+                .repository
+                .categories()?
+                .iter()
+                .any(|category| category.id == category_id)
+        {
+            return Err(PccError::not_found("That task category no longer exists."));
+        }
+        Ok(draft)
     }
 }
 

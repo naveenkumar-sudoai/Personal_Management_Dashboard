@@ -15,6 +15,7 @@ use crate::project_editor::{
     self, MilestoneEditorAction as ProjectMilestoneAction, ProjectEditorAction,
 };
 use crate::routine_editor::{self, RoutineEditorAction};
+use crate::saved_view_editor::{self, SavedViewEditorAction};
 use crate::search::{self, SearchAction};
 use crate::task_editor::{self, TaskEditorAction};
 
@@ -267,6 +268,21 @@ impl PccApp {
             }
         }
 
+        if self.saved_view_editor.is_some() {
+            let action = {
+                let editor = self
+                    .saved_view_editor
+                    .as_mut()
+                    .expect("saved view editor presence was checked");
+                saved_view_editor::show(ctx, editor, &palette)
+            };
+            match action {
+                SavedViewEditorAction::None => {}
+                SavedViewEditorAction::Cancel => self.saved_view_editor = None,
+                SavedViewEditorAction::Save(name) => self.save_saved_view_from_editor(name),
+            }
+        }
+
         if self.confirm.is_some() {
             let result = {
                 let confirm = self
@@ -335,6 +351,9 @@ impl PccApp {
                         }
                         confirm::ConfirmAction::DeleteInventoryMaintenance(record_id) => {
                             self.delete_maintenance(record_id);
+                        }
+                        confirm::ConfirmAction::DeleteSavedTaskView(view_id) => {
+                            self.delete_saved_view(view_id);
                         }
                     }
                 }

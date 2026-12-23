@@ -20,6 +20,8 @@ mod organizer;
 mod project_actions;
 mod project_editor;
 mod routine_editor;
+mod saved_view_actions;
+mod saved_view_editor;
 mod search;
 mod shortcuts;
 mod state;

@@ -65,6 +65,7 @@ macro_rules! define_id {
 
 define_id!(TaskId);
 define_id!(TaskListId);
+define_id!(SavedTaskViewId);
 define_id!(TaskCategoryId);
 define_id!(SubtaskId);
 

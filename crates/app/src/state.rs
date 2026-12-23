@@ -22,8 +22,8 @@ use pcc_storage::{
     SqliteTaskRepository, SqliteWellnessRepository,
 };
 use pcc_tasks::{
-    DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
-    TaskPriority, TaskService, TaskStatusFilter,
+    DueFilter, SavedTaskView, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList,
+    TaskListId, TaskPriority, TaskService, TaskStatusFilter,
 };
 
 /// Runtime services available once the database has opened successfully.
@@ -228,6 +228,8 @@ pub(crate) struct PlanningState {
     pub(crate) tag_filter: Option<String>,
     pub(crate) tasks: Vec<Task>,
     pub(crate) loaded_key: Option<PlanningLoadedKey>,
+    pub(crate) saved_views: Vec<SavedTaskView>,
+    pub(crate) saved_views_version: Option<u64>,
 }
 
 impl Default for PlanningState {
@@ -241,6 +243,8 @@ impl Default for PlanningState {
             tag_filter: None,
             tasks: Vec::new(),
             loaded_key: None,
+            saved_views: Vec::new(),
+            saved_views_version: None,
         }
     }
 }

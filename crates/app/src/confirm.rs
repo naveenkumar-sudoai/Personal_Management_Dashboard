@@ -8,7 +8,7 @@ use pcc_life::{
     ProjectMilestoneId, Recipe, RecipeId, RecipePlan, Routine, RoutineId, ShoppingItem,
     ShoppingItemId, Supplement, SupplementId,
 };
-use pcc_tasks::TaskId;
+use pcc_tasks::{SavedTaskView, SavedTaskViewId, TaskId};
 
 use crate::theme::Palette;
 use crate::ui;
@@ -48,6 +48,8 @@ pub(crate) enum ConfirmAction {
     DeleteInventoryItem(InventoryItemId),
     /// Delete one inventory maintenance record.
     DeleteInventoryMaintenance(MaintenanceRecordId),
+    /// Delete a saved task view.
+    DeleteSavedTaskView(SavedTaskViewId),
     /// Deduct stock by cooking a scaled recipe.
     CookRecipe {
         /// Recipe to cook.
@@ -186,6 +188,21 @@ impl ConfirmDialog {
             ),
             confirm_label: "Delete routine".to_owned(),
             action: ConfirmAction::DeleteRoutine(routine.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a saved-task-view deletion confirmation.
+    pub(crate) fn delete_saved_view(view: &SavedTaskView) -> Self {
+        Self {
+            title: "Delete saved view?".to_owned(),
+            message: format!(
+                "“{}”. This only removes the saved view, not tasks.",
+                view.name
+            ),
+            confirm_label: "Delete saved view".to_owned(),
+            action: ConfirmAction::DeleteSavedTaskView(view.id),
             error: None,
             destructive: true,
         }

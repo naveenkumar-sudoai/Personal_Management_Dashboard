@@ -24,6 +24,7 @@ use crate::kitchen_editors::{
 use crate::organizer::OrganizerState;
 use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
 use crate::routine_editor::RoutineEditorState;
+use crate::saved_view_editor::SavedViewEditorState;
 use crate::search::SearchState;
 use crate::state::{
     BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, InventoryState,
@@ -82,6 +83,7 @@ pub(crate) struct PccApp {
     pub(crate) wellness: WellnessState,
     pub(crate) routine_editor: Option<RoutineEditorState>,
     pub(crate) kitchen: KitchenState,
+    pub(crate) saved_view_editor: Option<SavedViewEditorState>,
     pub(crate) ingredient_editor: Option<IngredientEditorState>,
     pub(crate) recipe_editor: Option<RecipeEditorState>,
     pub(crate) supplement_editor: Option<SupplementEditorState>,
@@ -165,6 +167,7 @@ impl PccApp {
             wellness: WellnessState::new(),
             routine_editor: None,
             kitchen: KitchenState::new(current_date),
+            saved_view_editor: None,
             ingredient_editor: None,
             recipe_editor: None,
             supplement_editor: None,
@@ -245,16 +248,7 @@ impl PccApp {
         if !self.config.module_visible(module_id) || module(module_id).is_none() {
             return;
         }
-        self.search.close();
-        self.task_editor = None;
-        self.organizer = None;
-        self.goal_editor = None;
-        self.milestone_editor = None;
-        self.event_editor = None;
-        self.project_editor = None;
-        self.project_milestone_editor = None;
-        self.routine_editor = None;
-        self.confirm = None;
+        self.close_other_modals();
         if self.current_module != module_id {
             self.current_module = module_id.to_owned();
         }
@@ -283,12 +277,14 @@ impl PccApp {
             || self.project_editor.is_some()
             || self.project_milestone_editor.is_some()
             || self.routine_editor.is_some()
+            || self.saved_view_editor.is_some()
             || self.ingredient_editor.is_some()
             || self.recipe_editor.is_some()
             || self.supplement_editor.is_some()
             || self.meal_slot_editor.is_some()
             || self.inventory_editor.is_some()
             || self.maintenance_editor.is_some()
+            || self.saved_view_editor.is_some()
             || self.confirm.is_some()
             || self.search.open
     }
@@ -382,6 +378,7 @@ impl PccApp {
         self.ensure_wellness();
         self.ensure_kitchen();
         self.ensure_inventory();
+        self.ensure_saved_views();
 
         self.refresh_search_results();
     }

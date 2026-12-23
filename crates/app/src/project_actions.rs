@@ -452,6 +452,7 @@ impl PccApp {
         self.meal_slot_editor = None;
         self.inventory_editor = None;
         self.maintenance_editor = None;
+        self.saved_view_editor = None;
         self.routine_editor = None;
         self.confirm = None;
     }
