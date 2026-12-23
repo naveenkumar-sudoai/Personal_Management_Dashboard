@@ -1,54 +1,51 @@
 # Personal Command Center
 
-A native, local-first desktop environment for daily life and engineering work. It connects tasks, goals, a calendar, wellness, cooking, electronics projects, journaling, inventory and an optional AI assistant inside one Rust application.
+A native, local-first desktop environment for daily life and engineering work. It connects tasks, goals, a local calendar, journaling, projects with read-only Git awareness, wellness routines, kitchen records, inventory and an optional explicit AI chat inside one Rust application.
 
-The project is intentionally **not** a generic dashboard and not a Notion clone. It is a modular personal system designed to grow over years without turning into a cloud account or a web wrapper.
+Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
-## Current milestone
+## Current state — 0.2.0
 
-**Phase 0 is complete. Phase 1 foundation is implemented, with two explicit gaps:** one-click restore and custom keyboard-shortcut editing. Task management, the first working feature module, is functional and tested. V1 also has a user-level Linux installation and an explicit, checksum-verified in-app update flow. No GitHub release has been published yet.
+This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **9**; configuration schema version is **2**.
 
-Implemented now:
+Implemented and tested:
 
-- Native Rust workspace with a clear dependency direction.
-- egui/eframe desktop shell with a persistent sidebar, top bar and optional collapsible AI panel.
-- Dark theme by default, light theme, accent colors and density settings.
-- Configurable module visibility, module order and dashboard widget order/width/visibility.
-- Home dashboard with Quick capture, Today's tasks, Upcoming and Task overview.
-- Functional task management: daily/weekly views, priorities, due dates, completion history, recurring tasks, notes, tags, custom lists, categories, filters, search, subtasks and task editing.
-- SQLite storage with versioned migrations, foreign keys, transactions and UUID identifiers.
-- Local backup creation through SQLite's backup API, integrity checking and automatic startup backups.
-- Global search (`Ctrl+K`).
-- AI assistant panel shell and provider/settings interfaces. **No AI network request is made and no API key is stored.**
-- Opt-in XDG autostart setting, disabled by default. Only the application's own entry is managed, and installed builds point it at the stable launcher so updates do not break login startup.
-- Settings, window geometry and dashboard/navigation layout persistence.
-- Versioned Linux distribution with a user-level installer, launcher, menu entry, icon and preserving uninstall. No `sudo` is required.
-- In-app update card in Settings: explicit GitHub release checks, release notes, download, SHA-256 verification, confirmation before installation, atomic version switching, retained previous version, rollback and restart. Development/source builds cannot self-replace.
-- Project-local `rustfmt`/`clippy` bootstrap, CI verification and a tag-driven GitHub release workflow.
-- Documentation intended for future coding agents.
+- **Foundation** — Rust 2024 workspace, egui/eframe desktop shell, dark/light themes, five accents, configurable sidebar and Home dashboard, responsive layout, toasts, global search, fixed keyboard shortcuts, fatal-data recovery screen and window-state persistence.
+- **Planning** — tasks, lists, categories, tags, priorities, due dates, subtasks, notes, search, daily/weekly/overdue/completed/custom-list views, recurring tasks with duplicate-safe successors, and saved custom task views that store the current base view, search and optional filters.
+- **Goals** — short/long-term goals, milestones, active/completed/archived states, target dates, task links and weighted progress.
+- **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, and open task due dates displayed automatically alongside events.
+- **Journal** — one Markdown entry per date, autosave with error reporting, editor and block-level preview, tags, search, task/goal/project links, previous/next/today navigation, configurable prompts, Markdown export and a Home shortcut.
+- **Projects** — records, active/paused/completed/archived states, dates, milestones, linked tasks, notes, timer, session history, and explicit read-only local Git inspection (branch, HEAD, working-tree count, ahead/behind, recent commits). Git inspection refuses non-root paths, disables fsmonitor and optional locks, and never fetches, commits, checks out or modifies files.
+- **Wellness** — custom daily/weekly routines, weekday schedules, notes, daily completion marks and completion history.
+- **Kitchen** — pantry ingredients with stock units and low-stock thresholds, unit-aware recipes, serving scaling, missing-ingredient calculation, confirmed stock deduction, custom meal slots and weekly planner, manual shopping list, missing-ingredient replenishment items and supplements. Unit conversion is explicit for common mass/volume/count units; incompatible units are reported rather than guessed.
+- **Inventory** — tools/equipment/components with quantities, units, locations, categories, low-stock filters, Markdown notes and maintenance records with next-due dates.
+- **Home** — configurable widgets for quick capture, tasks, task counts, goals, journal, projects, active project timer, upcoming events, daily routines, today's meal plan and ingredient stock alerts.
+- **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are session-only and never written to configuration. The panel sends only the visible conversation and current module name; application tools and write/delete AI actions are **not enabled**.
+- **Storage and operations** — versioned append-only migrations, foreign keys, transactions, local SQLite backups with integrity verification, background backup/integrity workers, config corruption protection and explicit update checks.
+- **Linux distribution** — versioned user-level tarball plus `SHA256SUMS`, no-sudo installer, stable launcher, managed desktop entry/icon, opt-in autostart, data-preserving uninstall, explicit update/rollback flow and tag-driven release workflow.
 
-Planned next, in order:
+Known gaps, stated plainly:
 
-1. Safe one-click restore with a pre-restore safety backup and explicit confirmation.
-2. Goals and milestones in Planning.
-3. Markdown journal.
-4. Projects, read-only Git integration and the focused project timer.
-5. Calendar, wellness, kitchen, inventory and the remaining integrations described in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+- One-click restore of a chosen backup is not implemented; manual restore requires closing the app.
+- Calendar reminders are stored/planned at the roadmap level only; event reminders are not implemented.
+- AI tools that read or write application records, and OS keyring integration, are not implemented. Chat is explicit and session-credential only.
+- Optional Obsidian vault linking is not implemented.
+- User-configurable keyboard shortcuts, bulk task actions, project pause/resume segments/manual time edits, ingredient expiry/aliases/photos, dedicated supplement intake history, and QR inventory labels are not implemented.
+- The repository has **no published GitHub release**. The update path is implemented and locally tested; the in-app check correctly reports that no release exists.
+- Gamification was deliberately deferred at the user's request.
 
-The distribution and update path is documented in [docs/INSTALLATION.md](docs/INSTALLATION.md). It is the reference guide for building, installing, launching, updating and uninstalling PCC.
-
-The complete, honest checklist lives in [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+The complete checklist is [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Quick start
 
 Requirements:
 
-- Rust 1.95 or newer (this repository was built with Rust 1.100.1).
+- Rust 1.95 or newer (this checkpoint was built with Rust 1.100.1).
 - Linux with a graphical session (X11 or Wayland).
-- A C compiler and the usual X11/Wayland/OpenGL development libraries.
-- No webview, Node.js, database server or account is required. Ordinary functionality is local and works offline; only an explicit update check or download uses the network.
+- A C compiler and usual X11/Wayland/OpenGL development libraries.
+- No webview, Node.js, database server or account. Only explicit update checks/downloads and explicit AI chat use the network.
 
-Use **project-local Cargo storage**. Do not rely on a global `CARGO_HOME`:
+Use project-local Cargo storage:
 
 ```bash
 export CARGO_HOME="$PWD/.cargo-home"
@@ -56,80 +53,52 @@ export CARGO_TARGET_DIR="$PWD/target"
 cargo run -p pcc-app --bin personal-command-center
 ```
 
-For development checks, install matching `rustfmt`/`clippy` locally if the
-toolchain lacks them:
+If the toolchain lacks matching `rustfmt`/`clippy`, install them project-locally (no `sudo`):
 
 ```bash
 ./scripts/install-dev-tools.sh
 ```
 
-Or use the helper:
+Helper and quality gates:
 
 ```bash
 ./scripts/local-cargo run -p pcc-app --bin personal-command-center
-```
-
-Build a release binary:
-
-```bash
-./scripts/local-cargo build --release -p pcc-app
-./target/release/personal-command-center
-```
-
-Install it as a user-level desktop application:
-
-```bash
-./scripts/package-linux.sh
-tar -xzf dist/pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.1.0/install.sh
-```
-
-This installs the launcher at `~/.local/bin/personal-command-center`, adds the
-application menu entry and icon, and keeps user data separate. See
-[docs/INSTALLATION.md](docs/INSTALLATION.md) for release verification, update,
-rollback, custom paths and uninstall.
-
-Run all quality gates:
-
-```bash
 ./scripts/verify.sh
 ```
 
-The verified test suite for this milestone contains **59 tests**. The repository
-has no published GitHub releases yet, so the in-app update check correctly
-reports that no releases are available.
+Release build and Linux package:
 
-After building a package, exercise the installer/uninstaller without touching
-the real profile:
+```bash
+./scripts/local-cargo build --release -p pcc-app
+./scripts/package-linux.sh
+tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.0/install.sh
+```
+
+The installer uses `~/.local/opt/pcc` and the stable launcher does not require `sudo`. It is a user-level installation and preserves application data. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for verification, updates, rollback, custom paths and uninstall.
+
+Run the disposable installer smoke test after packaging:
 
 ```bash
 ./scripts/smoke-linux-package.sh
 ```
 
-`--help` and `--version` work without opening a window:
-
-```bash
-./target/debug/personal-command-center --version
-```
-
-## Where your data lives
-
-The application only writes to its own XDG directories. On Linux:
+## Where data lives
 
 | Purpose | Default path |
 | --- | --- |
-| Configuration | `$XDG_CONFIG_HOME/personal-command-center/config.toml` (normally `~/.config/...`) |
-| Database | `$XDG_DATA_HOME/personal-command-center/pcc.sqlite3` (normally `~/.local/share/...`) |
+| Configuration | `$XDG_CONFIG_HOME/personal-command-center/config.toml` |
+| Database | `$XDG_DATA_HOME/personal-command-center/pcc.sqlite3` |
 | Backups | `.../personal-command-center/backups/` |
 | Managed attachments | `.../personal-command-center/attachments/` |
+| Journal Markdown exports | `.../personal-command-center/exports/journal/` |
 | Window/egui state | `.../personal-command-center/window-state.ron` |
 | Update download cache | `.../personal-command-center/updates/` |
 | Autostart entry (opt-in) | `$XDG_CONFIG_HOME/autostart/personal-command-center.desktop` |
-| Installed application | `~/.local/opt/pcc/` (current and previous versions) |
+| Installed application | `~/.local/opt/pcc/` |
 | Stable launcher | `~/.local/bin/personal-command-center` |
-| Menu entry and icon | `~/.local/share/applications/`, `~/.local/share/icons/hicolor/scalable/apps/` |
 
-For isolated development and testing, use absolute overrides:
+For isolated development:
 
 ```bash
 PCC_CONFIG_DIR="$PWD/target/dev-config" \
@@ -137,75 +106,58 @@ PCC_DATA_DIR="$PWD/target/dev-data" \
 ./target/debug/personal-command-center
 ```
 
-`PCC_CONFIG_DIR` and `PCC_DATA_DIR` must be absolute. They let a developer run against disposable data without touching real application data. Settings and window geometry are intentionally persisted; the first launch creates the default Inbox list, but no sample tasks, recipes or projects.
+`PCC_CONFIG_DIR` and `PCC_DATA_DIR` must be absolute. No sample tasks, recipes or projects are seeded; only structural defaults such as the Inbox list and default meal slots exist.
 
 ## Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+K` | Open global search |
-| `Ctrl+Shift+N` | Create a new task |
-| `Ctrl+J` | Toggle the AI assistant panel |
-| `Ctrl+,` | Open Settings |
-| `Ctrl+1` … `Ctrl+9` | Open the first nine visible modules in sidebar order |
-| `Ctrl+Enter` | Save while the task editor is open |
-| `Esc` | Close the active dialog or search |
+| `Ctrl+K` | Global search |
+| `Ctrl+Shift+N` | New task |
+| `Ctrl+J` | Toggle AI panel |
+| `Ctrl+,` | Settings |
+| `Ctrl+1` … `Ctrl+9` | First nine visible modules in sidebar order |
+| `Ctrl+Enter` | Save in the task editor |
+| `Esc` | Close the active dialog/search |
 
-Shortcuts are fixed in this milestone. Their display lives in Settings → Keyboard shortcuts. Customization is tracked as a later refinement.
+Shortcuts are fixed in 0.2.0; customization remains a later refinement.
 
 ## AI and privacy boundaries
 
-- The AI panel exists, but provider networking is scheduled for Phase 6. This build makes **zero** AI network requests, including in the background.
-- Provider preferences are stored in TOML; API keys are deliberately absent from configuration, logs and source.
-- Future providers must implement the contracts in `pcc-integrations`. AI tools will use application services, never SQLite directly.
-- Read-only AI operations must be permissioned; writes require confirmation; deletes require explicit confirmation.
-- Repository-management Git and GitHub integrations are not implemented yet. The first Git milestone is read-only by design. The separate update feed uses GitHub Releases only for explicit application updates.
+- AI is optional. The application does not send anything to a provider until the user opens the panel, enters a prompt and presses **Send**.
+- The **endpoint is a provider URL** (for example `https://api.deepseek.com`), not an API key. If an older configuration has a key-like value in the endpoint field, the app masks it, warns, and offers an explicit **move to session key** action.
+- Session keys are kept in memory only. They are never written to `config.toml`, logs, errors or source, and disappear when the app closes.
+- The current assistant has no application tools. It cannot read or modify tasks, goals, calendar, journal, projects, kitchen, inventory or routine records, and it should never claim otherwise.
+- The provider response can request tool calls, but this build does not execute them. Tool execution, OS credential-manager integration and permissioned read/write actions remain future work.
+- Git inspection is local and read-only. No fetch, commit, push, pull, reset or checkout is performed; repository roots are required and external repository-management APIs are not used.
+- No git credentials or GitHub tokens are requested or stored.
 
 ## Install, update and uninstall
 
-- **Install:** build the package or download a published release, verify
-  `SHA256SUMS`, extract, and run `install.sh`. No administrator privileges are
-  required.
-- **Update:** open **Settings → Updates**, check explicitly, review release
-  notes, download, and approve installation. The package is SHA-256 verified,
-  the old version is retained, and PCC restarts into the new version.
-- **Rollback:** when a previous version is retained, use **Restore `<version>`**
-  in the Updates card; it asks for confirmation and restarts.
-- **Uninstall:** run `~/.local/opt/pcc/current/uninstall.sh`. Managed launcher,
-  menu, icon and autostart integration are removed. Your database,
-  configuration, backups and attachments remain.
-- **No release yet:** the actual GitHub repository has no tags or releases. The
-  update card says so; it does not pretend to update from an invented URL.
+- **Install:** build or download the release package, verify `SHA256SUMS`, extract and run `install.sh`. No administrator privileges.
+- **Update:** Settings → Updates, explicit check, review notes, download, SHA-256 verification, confirm, atomic switch, retain previous version and rollback support.
+- **Rollback:** when a previous version is retained, use the confirmation-gated restore action in Settings → Updates.
+- **Uninstall:** run `~/.local/opt/pcc/current/uninstall.sh`. Managed launcher/menu/icon/autostart integration is removed; database, config, backups and attachments remain.
+- **No release yet:** the actual GitHub repository has no tags/releases, so the checker says so instead of inventing an update.
 
-The full guide is [docs/INSTALLATION.md](docs/INSTALLATION.md).
-
-## Project documentation
+## Documentation
 
 Read in this order:
 
-1. [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md) — the entry point for future coding agents.
-2. [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) — what is really implemented.
-3. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — crates, boundaries, threads and UI shell.
-4. [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — schema, configuration and backup format.
+1. [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md) — entry point for the next coding agent.
+2. [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) — implemented features, tests and gaps.
+3. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — crate boundaries, modules, workers and UI shell.
+4. [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — migrations, tables, configuration and recovery.
 5. [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) — build/test workflows and extension recipes.
 
-Also available:
-
-- [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)
-- [docs/MODULE_REGISTRY.md](docs/MODULE_REGISTRY.md)
-- [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md)
-- [docs/decisions/](docs/decisions/) — architectural decision records
-- [docs/modules/](docs/modules/) — a README for every main module
-- [AGENTS.md](AGENTS.md) — operating rules for coding agents
+Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTRY.md](docs/MODULE_REGISTRY.md), [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/decisions/](docs/decisions/), [docs/modules/](docs/modules/) and [AGENTS.md](AGENTS.md).
 
 ## Verification environment
 
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
-- Linux prerequisites were already present: X11, Wayland, xkbcommon, OpenGL/EGL, pkg-config, linker and fontconfig.
-- The project-local `scripts/install-dev-tools.sh` unpacked matching Fedora `rustfmt` and `clippy` RPMs into `.tools/rust-components` (ignored by Git) because `sudo` was not available non-interactively. No system package or global toolchain was changed. `./scripts/verify.sh` now runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- `cargo fmt --check` and clippy pass with zero warnings. The workspace tests are **59 passed, 0 failed**. The release build and the Linux release package build pass.
-- The application was launched in an X11 session against disposable data, and Home, Planning, Settings, task creation, global search, AI panel, dark/light themes and maximized first launch were verified. The installed package's launcher, desktop entry and icon were validated; a package installation/uninstallation test confirmed that user data survives. Settings → Updates was checked against the real GitHub repository, which currently has no releases.
-- No startup or desktop configuration on the host was changed.
+- `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
+- `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
+- The current automated suite contains **100 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

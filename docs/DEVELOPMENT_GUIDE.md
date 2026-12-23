@@ -61,7 +61,7 @@ To build and install a desktop package for testing, see [INSTALLATION.md](INSTAL
 ### Environment overrides
 
 - `PCC_CONFIG_DIR`: absolute root for `config.toml`.
-- `PCC_DATA_DIR`: absolute root for database, backups, attachments, update cache and window state.
+- `PCC_DATA_DIR`: absolute root for database, backups, attachments, journal exports, update cache and window state.
 
 Default Linux roots come from `directories::ProjectDirs`:
 
@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The final milestone verification passed formatting, check, clippy and **59 tests**.
+The current verification passes formatting, check, clippy and **100 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -111,17 +111,35 @@ crates/core
   src/error.rs           PccError
 crates/tasks
   src/ids.rs             typed UUID ids
-  src/models.rs          domain entities, enums, filters, drafts
+  src/models.rs          task entities, enums, filters, drafts
+  src/saved_views.rs     saved view model/filter mapping
   src/dates.rs           week bounds and recurrence arithmetic
   src/repository.rs      TaskRepository port
-  src/service.rs         validation, CRUD, completion/recurrence
+  src/service.rs         validation, CRUD, completion/recurrence, saved views
+crates/life
+  src/goals.rs           goals, milestones, task links, progress
+  src/calendar.rs        events, recurrence, occurrences
+  src/journal.rs         daily entries, tags, links, Markdown rendering
+  src/projects.rs        projects, milestones, sessions, task links
+  src/wellness.rs        routines, schedules, logs
+  src/kitchen.rs         ingredients, recipes, units, scaling, meal plan, shopping
+  src/inventory.rs       items, low stock, maintenance
 crates/storage
   src/database.rs        SQLite ownership, pragmas, migrations entry, backup, integrity
-  src/migrations.rs      versioned SQL
+  src/migrations.rs      versioned SQL (1–9)
   src/sqlite_task_repository.rs
+  src/sqlite_goal_repository.rs
+  src/sqlite_calendar_repository.rs
+  src/sqlite_journal_repository.rs
+  src/sqlite_project_repository.rs
+  src/sqlite_wellness_repository.rs
+  src/sqlite_kitchen_repository.rs
+  src/sqlite_inventory_repository.rs
   tests/                 end-to-end storage/service tests
 crates/integrations
   src/ai.rs              provider/tool/credential contracts
+  src/ai_http.rs         explicit HTTP chat + session credential store
+  src/git.rs             read-only local Git inspection
   src/autostart.rs       managed XDG entry
 crates/updates
   src/github.rs          GitHub release query, checksums, verified download
@@ -141,11 +159,22 @@ crates/app
   src/theme.rs           palette and egui style
   src/ui.rs              reusable painted widgets
   src/task_editor.rs     task modal
+  src/goal_editor.rs     goal/milestone modals
+  src/calendar_editor.rs calendar event modal
+  src/project_editor.rs  project/milestone modals
+  src/routine_editor.rs  wellness routine modal
+  src/kitchen_editors.rs kitchen modals
+  src/inventory_editors.rs inventory modals
+  src/saved_view_editor.rs saved-view modal
   src/organizer.rs       lists/categories modal
   src/search.rs          global search
   src/confirm.rs         destructive confirmation
   src/backup.rs          backup naming/discovery
-  src/views/             module views (including views/settings/updates.rs)
+  src/ai_actions.rs      explicit AI chat/job/credential actions
+  src/calendar_actions.rs, journal_actions.rs, goal_actions.rs, project_actions.rs,
+  wellness_actions.rs, kitchen_actions.rs, inventory_actions.rs, saved_view_actions.rs
+  src/views/             module views (home, planning, calendar, journal, projects,
+                         wellness, kitchen, inventory, ai_panel, assistant, settings, shell)
 packaging/linux/         install.sh and uninstall.sh
 assets/                  desktop icon
 scripts/package-linux.sh release packaging
@@ -370,8 +399,8 @@ The distribution reference path is a versioned user-level tarball:
 ```bash
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.1.0/install.sh
+tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.0/install.sh
 ```
 
 The installer creates the versioned application tree, `current`/`previous` links,
@@ -387,7 +416,7 @@ XDG_DATA_HOME="$PWD/target/install-test/data" \
 XDG_CONFIG_HOME="$PWD/target/install-test/config" \
 PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
 PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
-./dist/pcc-0.1.0/install.sh
+./dist/pcc-0.2.0/install.sh
 ```
 
 The in-app flow is `Settings → Updates`:

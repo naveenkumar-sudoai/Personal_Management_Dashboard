@@ -23,7 +23,7 @@ The system is intentionally integrated but modular: tasks can connect to goals, 
 
 A persistent left navigation sidebar exposes the declared modules. A top bar provides global search, a new-task action and the optional AI panel toggle. The central area changes by module. A page can be added or hidden, but Home and Settings remain available.
 
-The AI assistant is a collapsible panel that can be opened over any module. It is optional by design. In the current milestone it exposes settings and the safety contract only; it does not contact a provider.
+The AI assistant is a collapsible panel that can be opened over any module. It is optional and makes no request unless the user presses Send. The current build supports explicit DeepSeek/OpenAI-compatible chat with session-only credentials and no application tools.
 
 The default visual language is dark and calm: deep neutral surfaces, a single accent colour, clear typography, compact metadata and restrained cards. Light mode, accent choices and density are user-configurable. The application should feel professional rather than decorative.
 
@@ -31,20 +31,20 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 
 | Module | Intended role | Current state |
 | --- | --- | --- |
-| Home | Configurable overview of tasks, goals, projects, routines, meals, stock and activity | Available for implemented widgets |
-| Planning | Tasks, goals, lists, priorities, deadlines and history | Tasks usable; goals/views pending |
-| Calendar | Local events, appointments, reminders and task due dates | Planned |
-| Wellness | Exercise, yoga, meditation, custom routines and history | Planned |
-| Kitchen | Ingredients, recipes, meal plans, diet plans, supplements and shopping | Planned |
-| Projects | Engineering projects, milestones, read-only Git, timer and session review | Planned |
-| Journal | Markdown daily entries, prompts, search, project/activity links and export | Planned |
-| Inventory | Personal tools/equipment and electronics components | Planned |
-| AI Assistant | Optional assistant using explicit application services | Shell + contracts only |
-| Settings | Appearance, navigation, dashboard, startup, data, AI, updates, shortcuts and about | Implemented; backup restore and shortcut editing remain gaps |
+| Home | Configurable overview of tasks, goals, projects, routines, meals, stock and activity | Available for all implemented data-backed widgets |
+| Planning | Tasks, goals, lists, priorities, deadlines, history and saved views | Available |
+| Calendar | Local events, recurrence, task due dates and navigation | Partial; reminders and external sync missing |
+| Wellness | Custom daily/weekly routines and completion history | Available |
+| Kitchen | Ingredients, recipes/scaling, meal plans, supplements and shopping | Available for documented scope |
+| Projects | Projects, milestones, timer, sessions and read-only local Git | Available for local Git scope |
+| Journal | Markdown daily entries, prompts, search, links and export | Available; optional Obsidian linking missing |
+| Inventory | Personal tools/equipment and electronics components | Available for documented scope |
+| AI Assistant | Optional explicit chat | Partial; chat with session keys, no tools/keyring |
+| Settings | Appearance, navigation, dashboard, startup, data, AI, updates, shortcuts and about | Available; backup restore and shortcut editing remain gaps |
 
 ## Current milestone scope
 
-Phase 0 is complete, and the Phase 1 foundation is implemented except for the documented restore and shortcut-customisation gaps. The application launches, persists configuration and window geometry, opens a real SQLite database with migrations, and provides a complete task-management path. Backups and integrity checks work. The AI panel and optional XDG startup integration have real UI and safety behaviour but no network/provider implementation. Native planned-module pages do not store fake data.
+Phase 0 and almost all of Phase 1 are implemented. The current 0.2.0 line adds the planned personal modules: goals, calendar events, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with session-only credentials. Backups and integrity checks work, but automated backup restore is still missing. Calendar reminders and AI application tools are explicit remaining gaps. Native screens store no fake personal data.
 
 V1 also has a user-level Linux package and desktop integration: a versioned
 `~/.local/opt/pcc` installation, stable launcher, application menu entry, icon
@@ -55,7 +55,7 @@ restore the previous version and restarts PCC. Source/development builds cannot
 self-replace. The actual GitHub repository currently has no published releases,
 so the update card reports that honestly rather than inventing an update feed.
 
-The main remaining foundation gap is **automated backup restore**. The next phase after that is goals and milestones, then the journal.
+The main remaining foundation gap is **automated backup restore**. The next feature priorities are calendar reminders and the permissioned AI tool layer; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the exact checklist.
 
@@ -78,7 +78,7 @@ Primary target: Fedora Linux with GNOME, with compatibility for Hyprland and oth
 
 The architecture deliberately keeps the following independent from egui and windowing:
 
-- domain models in `pcc-tasks`;
+- domain models in `pcc-tasks` and `pcc-life`;
 - repository interfaces;
 - configuration models and paths in `pcc-core`;
 - future modules' domain and storage interfaces.

@@ -2,142 +2,153 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: 0.1.0. Configuration schema: 1. SQLite schema: 1.
+Target version: **0.2.0**. Configuration schema: **2**. SQLite schema: **9**.
 
-This file is deliberately blunt. A feature is **Done** only when it is implemented, user-accessible, validated and covered by appropriate tests. Shells and contracts are labelled as such.
+A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
 ## Milestone summary
 
-| Milestone | Status |
+| Area | Status |
 | --- | --- |
-| Phase 0 — environment and toolchain inspection | Done |
-| Phase 1 — native application foundation | Mostly done; restore and custom shortcuts remain |
-| Functional task management (first Phase 2 module) | Done for the documented task scope |
-| V1 development, Linux packaging and in-app updates | Done; no GitHub release published yet |
-| Goals and milestones | Not started |
-| Journal, calendar, wellness, kitchen, projects, inventory | Not started |
-| AI networking and tools | Not started (contracts + shell only) |
-| Git/GitHub integration | Not started |
-| Cloud/mobile sync | Not started; intentionally out of scope |
+| Phase 0 — environment/toolchain inspection | Done |
+| Phase 1 — native foundation, local data, config, backup creation, packaging and explicit updates | Done, with backup restore still missing |
+| Task management | Done for the documented task scope |
+| Goals and milestones | Done |
+| Saved custom task views | Done |
+| Journal | Done, except optional Obsidian vault linking |
+| Calendar | Partial — events, recurrence, views and task due dates; reminders are missing |
+| Projects, timer, sessions, read-only Git | Done for local Git; no GitHub remote API |
+| Wellness routines | Done |
+| Kitchen | Done for the implemented scope; no aliases/expiry/photos or intake history |
+| Inventory | Done for the implemented scope; no QR labels or dedicated purchase/part-number fields |
+| AI networking | Partial — explicit chat with session keys; no tools or OS keyring |
+| Gamification | Intentionally deferred |
+| Cloud/mobile sync | Not implemented; intentionally out of scope |
 
-## Phase 0 — environment
+## What is implemented
 
-- Workspace was empty except for an existing three-line `README.md` and a Git repository; the README was inspected and then replaced with project documentation. No other pre-existing project files were present.
-- Rust `1.100.1`, Cargo `1.100.1`, edition 2024 selected.
-- Linux build prerequisites found: X11, Wayland client, xkbcommon, OpenGL/EGL, pkg-config, linker, fontconfig.
-- No `sudo`, system-package installation, global toolchain installation, or desktop-configuration edit was used.
-- On the follow-up development/distribution pass, `rustfmt` and `clippy` were installed **project-locally** from matching Fedora RPMs into `.tools/rust-components` via `scripts/install-dev-tools.sh`. `sudo` required a password and was not usable non-interactively; no system package was changed. `./scripts/verify.sh` now runs both tools and reports success.
-- Project-local Cargo storage is established via environment variables and `scripts/local-cargo`; `.cargo-home/`, `target/`, `dist/` and `.tools/` are ignored.
-- The actual GitHub remote was inspected: `naveenkumar-sudoai/Personal_Management_Dashboard`. It has no tags and no published releases. No tag, release or push was created.
-- Git checkpoints were created for the V1 baseline, formatting/tooling, and the distribution/update work.
+### Foundation and desktop shell
 
-## Phase 1 — foundation
+- Native eframe/egui application with glow renderer, persistent navigation, top bar, configurable Home dashboard, optional right-side AI panel and Settings.
+- Dark default, light theme, five accent choices and comfortable/compact density.
+- Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
+- Config schema 2 with one-time upgrade from schema 1: newly available Home widgets are enabled once without changing order or width. Unknown ids remain preserved.
+- Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
+- Global search, fixed keyboard shortcuts, toasts and inline validation errors.
+- Background workers for backup, integrity, read-only Git inspection and explicit AI requests.
+- Full journal autosave/date switching flush and config flush on exit.
 
-| Requirement | Status | Notes |
-| --- | --- | --- |
-| Cargo workspace | Done | `core`, `tasks`, `storage`, `integrations`, `app`; no cycles. |
-| Native window | Done | eframe/egui with glow renderer. First run maximizes when no stored geometry exists. |
-| Navigation sidebar | Done | Persistent; user-configurable visibility and order; essential modules cannot be hidden. |
-| Main content framework | Done | Module registry-driven dispatch; planned modules get honest planned pages. |
-| Home dashboard | Done for implemented widgets | Quick capture, Today's tasks, Upcoming, Task overview. All planned widgets are registered but disabled. |
-| Configurable dashboard | Done | Enable/disable available widgets, choose half/full width, reorder. |
-| Collapsible AI panel | Done as a shell | Opens from any module; configured provider metadata; no network. |
-| Settings | Done | Appearance, navigation, dashboard, AI preferences, startup, data/backups, updates, shortcuts, about. |
-| Theme system | Done | Dark default, light, five accents, comfortable/compact density. |
-| Module registry | Done | Names, descriptions, icons, order, default visibility, essential flag, status and phase. |
-| SQLite initialization | Done | Project-local file; foreign keys on; WAL for file DBs; busy timeout. |
-| Versioned migrations | Done | `schema_migrations`; append-only list; migration test coverage. |
-| Configuration storage | Done | Atomic TOML save, corruption protection, newer-schema refusal, normalization. |
-| Settings persistence | Done | Debounced auto-save; saved on exit; malformed existing files protected. |
-| Window geometry persistence | Done | eframe RON state under the data directory; launch smoke-tested. |
-| Backup/export foundation | Partially done | Automatic and manual backup with verification. **Automated restore is not implemented.** SQLite files are the export format. |
-| Data integrity checks | Done | Background SQLite `integrity_check`; separate connection for file DBs. |
-| Global search | Done | Tasks and visible modules. |
-| Keyboard shortcuts | Done, fixed | `Ctrl+K`, `Ctrl+Shift+N`, `Ctrl+J`, `Ctrl+,`, `Ctrl+1..9`, `Ctrl+Enter`, `Esc`. Editing them is not implemented. |
-| Startup setting | Done | Application-owned XDG entry only; disabled by default; protects unmanaged files; Hyprland snippet is copy-only. |
-| Documentation set | Done | README, AGENTS, architecture, data model, status, plan, AI context, ADRs, module READMEs. |
-| Observability/error UX | Done | Toasts, inline form errors, fatal screen with Retry/Quit, preserved config errors. |
+### Planning and tasks
 
-### Backup gap — explicit
+- Tasks, lists, categories, tags, priorities, due dates, subtasks, notes, completion history.
+- Daily/weekly/upcoming/overdue/completed/custom-list views with category/priority/tag/search filters.
+- Recurrence for none/daily/weekly/monthly, duplicate-safe successor generation and transactional completion.
+- Default Inbox protection, custom list rename/recolor, category management, task counts and global search.
+- Saved views store a name, base view, search, category, priority and tag. They are listed in Planning, can be applied and can be deleted with confirmation.
 
-Implemented:
+### Goals
 
-- `Database::backup_to` using SQLite's backup API.
-- Separate read connection for file-backed source databases.
-- `.partial` staging + integrity verification + atomic publish.
-- Refusal to overwrite an existing backup.
-- Manual "Back up now" button and automatic-at-startup backup with a 24-hour default interval.
-- Background worker so the UI is not blocked.
+- Short/long-term goals, active/completed/archived states, target dates, milestones, task links, weighted progress, filters/search, goal editing and deletion confirmations.
+- Goal progress Home widget.
 
-Not implemented:
+### Calendar
 
-- Selecting a backup and restoring it.
-- A pre-restore safety-backup workflow.
-- Restart/conflict semantics for restore.
+- Independent local events with optional start/end times, notes, location, base date and recurrence (none/daily/weekly/monthly) with optional recurrence end date.
+- Month/week/day views, navigation and `today` handling.
+- Open task due dates are projected onto the calendar automatically; clicking a task opens its editor.
+- Recurrence editing applies to the series. Monthly recurrence clamps to the last valid day.
+- **Not implemented:** reminders, external calendar sync, per-occurrence exceptions, timezone-aware events (they use local wall times) and calendar configuration.
 
-Manual restore is possible while the application is closed. A one-click restore is the next recommended task. The Settings UI and README do not pretend otherwise.
+### Journal
 
-## Functional task module
+- One local-Markdown entry per local date, title, tags, body, created/updated timestamps and an explicit entry id.
+- Editor/preview toggle, autosave (debounced), immediate save on navigation, flush on exit, word/character counts and visible autosave errors.
+- Tags are case-insensitively canonicalised through the shared `tags` table.
+- Search across title/body/tags; previous/today/next date navigation.
+- Structured links to tasks, goals and projects with add/remove controls; links are stored in a separate table.
+- Configurable end-of-day prompts in Settings → Journal prompts.
+- Export all entries to `exports/journal/YYYY-MM-DD.md` under the application data directory.
+- Home journal widget.
 
-This module belongs to the Phase 2 roadmap but was implemented as the first working feature.
+### Projects, Git and time
 
-| Requirement | Status |
-| --- | --- |
-| Tasks independent of daily/weekly record types | Done |
-| Daily, weekly and custom-list views | Done (fixed filters; saved user-defined custom views are not implemented) |
-| Priorities | Done |
-| Due dates | Done with validation and quick controls |
-| Completion and history | Done |
-| Recurring tasks | Done for none/daily/weekly/monthly; month-end drift caveat documented |
-| Categories, tags | Done; categories managed explicitly, tags created through task editing |
-| Subtasks | Done in editor and task aggregate |
-| Notes | Done |
-| Search/filtering | Done in Planning and globally |
-| Custom task lists | Done, with rename/recolor and protected default Inbox |
-| Delete confirmation | Done for tasks; lists/categories use inline confirmation |
-| Goals/milestones | Not implemented |
-| Saved custom views | Not implemented |
+- Projects with description, dates, status, target date, repository path, Markdown notes and milestones.
+- Task-project links; task editor selects one primary project.
+- Timer with one active session globally, stop, session history and total tracked time. Starting another timer while one is running is refused.
+- Timer start/stop validates project state; completed/archived projects cannot start timers.
+- Notes edited as Markdown and shown with the block-level previewer.
+- Read-only Git inspection in a background worker:
+  - requires a repository root;
+  - reports branch, HEAD, working-tree change count, ahead/behind, and up to five recent commits;
+  - uses `GIT_OPTIONAL_LOCKS=0`, disables fsmonitor, disables redirects/network prompts and never runs mutating Git commands.
+- **Not implemented:** project pause/resume segments, manual time corrections, project-specific notes/history feed, GitHub API, commit-to-session correlations, and remote activity.
 
-Storage/service guarantees:
+### Wellness
 
-- Tag/subtask replacements and completion + recurrence successor are transactional.
-- Unique partial index prevents duplicate successor generation.
-- Foreign keys enforce list/category/source integrity.
-- Service validation produces user-facing errors.
-- Recurring task completion is idempotent if the same task is completed twice without reopening.
-- Reopening a completed task does not delete an already scheduled successor.
+- Custom routines with daily or selected-weekday schedules, notes and archive/restore.
+- One completion mark per routine/date, with completion history.
+- Home Daily routines widget with today's checkboxes.
+- **Not implemented:** exercise sets/repetitions or duration fields, separate exercise/meditation history, and the standalone `wellness_ritual` widget.
 
-## V1 development, Linux packaging and in-app updates
+### Kitchen
 
-| Requirement | Status | Notes |
-| --- | --- | --- |
-| Rust formatting and lint components | Done | `rustfmt` 1.11.0 and `clippy` 0.1.100 available project-locally; full format/clippy gates pass. |
-| Git checkpoint | Done | Existing V1 committed before distribution work; tooling and final implementation have separate commits. |
-| Protective ignore rules | Done | Databases, SQLite sidecars, credentials, local backups, generated packages and build/tool directories are ignored. |
-| User-level package format | Done | Versioned `.tar.gz` plus `SHA256SUMS`; installs to `~/.local/opt/pcc` by default. |
-| Install/uninstall process | Done | No `sudo`; tested in a disposable home; reinstall uses `--force`; uninstall removes managed integration and preserves application data. |
-| Desktop launcher and menu | Done | Stable launcher symlink, managed application menu entry and scalable icon; `desktop-file-validate` passes. |
-| Version information | Done | Binary `--version`, package `VERSION`, SemVer tags, Settings current version and release version. |
-| Update source | Done and currently empty | Derived from the Cargo package repository, which points at the actual GitHub remote. No releases exist yet. |
-| Update check and release notes | Done | Explicit Settings action; shows version, date, notes, asset and checksum availability; a real check reports no releases. |
-| Download and checksum verification | Done | HTTPS download, required `SHA256SUMS`, SHA-256 check, partial-file cleanup and size checks. |
-| User approval | Done | Download is explicit; a confirmation dialog appears before installation. |
-| Safe replacement and previous version | Done (lower-level flow tested) | Staged extraction, path/link rejection, validation, atomic symlink switch, retained version and rollback. |
-| Restart | Done (helper tested) | New binary starts only after the old process exits. |
-| Development-build protection | Done | Source/target builds can check metadata but cannot self-replace. |
-| Autostart survives updates | Done | Installed builds use the stable launcher; existing managed autostart entries are refreshed at startup. |
-| Release publication workflow | Implemented, not run | GitHub Actions verifies, packages and publishes when a maintainer pushes a matching `v*` tag. |
-| AppImage / RPM / Flatpak | Not implemented | AppImage was considered; the versioned tarball is the V1 reference path. See ADR 0010. |
+- Ingredients with free-form category, stock quantity, stock unit, low-stock threshold and Markdown notes.
+- Recipes with description, base servings, prep/cook minutes, notes and ingredient lines.
+- Unit-aware conversion for common mass/volume/count units; incompatible units are reported instead of guessed.
+- Serving scaling, missing-ingredient calculation and shopping-list generation from missing items.
+- Stock deduction happens only after an explicit confirmation dialog; the repository re-checks availability atomically. No automatic stock deduction.
+- Meal plan with structural Breakfast/Lunch/Dinner/Snack slots, custom slots, rename/delete confirmation and weekly recipe assignment.
+- Supplements with dosage, unit, schedule, notes and active state.
+- Manual shopping items, check-off and delete confirmation.
+- Home Meal plan and Ingredient stock widgets.
+- **Not implemented:** ingredient aliases, expiry dates, storage location, optional recipe photos, recipe categories/tags, multiple recipes per slot, supplement intake history, and nutrition calculations.
 
-The GitHub repository still has zero releases. The absence is shown honestly in Settings; the
-update system does not use an invented URL or claim that an update exists. A complete
-installation from a real published GitHub release and its live restart were therefore not
-exercised. The release-check, download, checksum, extraction, install, rollback and restart
-helpers have automated or disposable-environment coverage.
+### Inventory
 
-## Automated verification (this milestone)
+- Tools, equipment, components, consumables and other items with quantity, unit, category, description, location, low-stock threshold and notes.
+- Low-stock-only filter, kind filter, search and low-stock pill.
+- Maintenance records with performed date, description, optional cost, optional next-due date, due indicator, edit/delete and cascade with the item.
+- **Not implemented:** manufacturer/model/part-number/package fields as dedicated columns, purchase history, attachment/datasheet links, QR labels, and an inventory-specific Home widget. Notes and description can hold free-form details.
 
-Commands (project-local Cargo environment):
+### Home dashboard
+
+Available and implemented:
+
+- Quick capture, Today's tasks, Upcoming tasks, Task overview.
+- Goal progress, Journal, Active projects, Active project timer.
+- Upcoming events, Daily routines, Meal plan, Ingredient stock alerts.
+
+Registered but still unavailable: `wellness_ritual` (separate exercise/meditation widget) and `recent_activity`.
+
+### AI
+
+- Provider contracts and metadata for DeepSeek, OpenAI-compatible and a future local provider.
+- Explicit HTTP chat completion for DeepSeek/OpenAI-compatible endpoints (`POST …/chat/completions`, no streaming, no redirects).
+- Session-only credential store. Keys are never written to TOML, logs or source files.
+- Chat panel with visible conversation, manual Send, busy spinner and errors; no background or automatic requests.
+- Endpoint validation. A non-http(s) endpoint is masked, warned about and rejected; the Settings screen can explicitly move a key-like endpoint value to the session key store and reset the endpoint.
+- The request sends only the visible conversation and current module name. No local records are included.
+- **Not implemented:** application tools, read-only/write/delete tool execution, OS credential-manager (`keyring`) integration, streaming, per-provider chat persistence, and local model serving.
+
+### Storage and reliability
+
+- SQLite with bundled engine, WAL, `foreign_keys=ON`, 5-second busy timeout and transactions for multi-table writes.
+- Migrations 1–9 applied append-only.
+- Backup naming/creation, `.partial` staging, integrity verification, automatic startup backup and manual backup.
+- Integrity check in a background worker.
+- No automated restore; manual restore still requires closing the app and replacing the database file.
+- No encryption at rest.
+
+### Distribution and updates
+
+- Versioned package name `pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
+- Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
+- No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
+
+## Automated verification
+
+Run with project-local tools:
 
 ```bash
 ./scripts/install-dev-tools.sh
@@ -145,96 +156,59 @@ Commands (project-local Cargo environment):
 ./scripts/package-linux.sh
 ```
 
-Results observed:
+Current suite: **100 tests**, 0 failed.
 
-- `cargo fmt --check`: passed.
-- `cargo check --workspace --all-targets`: passed, no warnings.
-- `cargo clippy --workspace --all-targets -- -D warnings`: passed.
-- `cargo test --workspace`: **59 passed, 0 failed**:
-  - `pcc-app`: 5
-  - `pcc-core`: 11
-  - `pcc-integrations`: 8
-  - `pcc-storage` database/backup integration: 4
-  - `pcc-storage` task workflow integration: 8
-  - `pcc-tasks`: 10
-  - `pcc-updates` unit: 10
-  - `pcc-updates` update-flow integration: 3
-- `cargo build --release -p pcc-app`: passed; optimized binary at `target/release/personal-command-center`.
-- `./scripts/package-linux.sh`: passed; produced `dist/pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz` and `SHA256SUMS`; `sha256sum -c` passed.
-- `./scripts/smoke-linux-package.sh`: passed; it verifies the archive, a disposable install with spaces in paths, launcher behavior, desktop validation, managed autostart cleanup, uninstall data preservation and refusal to overwrite a foreign menu entry.
-- The updater integration tests use a localhost release server to exercise release parsing, download, SHA-256 mismatch rejection, unsafe-path rejection, extraction, atomic install, previous-version retention and rollback.
-- A disposable-home manual install validated the launcher, managed desktop entry (`desktop-file-validate` passed), icon, app launch and uninstall. A sentinel data file and config file survived install and uninstall.
-- The final package smoke test confirmed that uninstall removes managed integration, including a managed autostart entry, while preserving user data. A separate case verifies the installer refuses to overwrite a foreign menu entry.
-- Installer paths containing spaces passed desktop validation and launcher execution. An unmanaged desktop entry was refused and left unchanged.
-- A synthetic 0.2.0 package install verified the manual version switch, retained 0.1.0 in `versions/` and as `previous`, and preserved user data; a repeat install of the same version without `--force` was refused.
-- Autostart tests prove managed login entries are moved from a version-pinned executable to the stable `current` launcher and that unmanaged entries remain untouched.
-- Settings → Updates was exercised from an installed layout against the real repository. The check completed and reported no published releases, matching the actual GitHub state.
-- The installed Updates card displayed a retained recovery version and opened its confirmation dialog. A managed autostart entry was observed being refreshed from a version-pinned path to the stable `current` launcher at startup.
-- A full GitHub release and live in-app replace/restart was not performed because none exists and nothing was pushed.
-- No system package was installed, no global toolchain was changed and no host startup/desktop configuration was modified.
+- `pcc-app`: 6
+- `pcc-core`: 12
+- `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
+- `pcc-life`: 16
+- `pcc-storage`: 27 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view and database/backup integration)
+- `pcc-tasks`: 10
+- `pcc-updates`: 13
 
-Manual X11 smoke test against disposable data under `target/`:
+`cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-- fresh launch and initial maximize;
-- Home;
-- Planning;
-- create task through the editor (Ctrl+Shift+N, title, Ctrl+Enter);
-- Settings and lower settings sections;
-- light theme in an isolated config;
-- global search (Ctrl+K) and task result;
-- AI panel (Ctrl+J);
-- automatic backup with integrity-verified output;
-- config and window-state persistence;
-- installed release launch through the stable launcher;
-- Settings → Updates check against the real repository (no releases).
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. Automation of further clicks became unreliable in this environment, so the remaining newly added screens are compile-checked and covered through their service/storage/domain tests rather than a complete interactive walkthrough.
 
-The UI smoke test is not a substitute for automated UI tests. There is no UI automation framework in this milestone.
+## Known limitations and unfinished requirements
 
-## Outstanding issues / known limitations
+1. Automated backup restore and a pre-restore safety workflow are missing.
+2. Calendar event reminders and external sync are missing.
+3. AI application tools, OS keyring integration, streaming and provider-specific history are missing. Chat does not access local data.
+4. `recent_activity` and `wellness_ritual` Home widgets remain unavailable.
+5. Project pause/resume segments, manual corrections and GitHub remote activity are missing.
+6. Kitchen aliases, expiry, storage locations, recipe photos/tags and supplement intake history are missing.
+7. Inventory manufacturer/model/part-number/package/purchase-specific fields, datasheets and QR labels are missing.
+8. Optional Obsidian vault linking is missing.
+9. Task shortcuts are fixed; bulk actions, task drag ordering and standalone tag-management UI are missing.
+10. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
+11. No JSON export, encryption at rest or attachments workflow exists.
+12. No gamification is implemented; that work was deferred at the user's request.
+13. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
+14. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
+15. AI keys currently must be re-entered each session where OS keyring support is unavailable.
+16. Debug builds are large; use release builds for daily use.
 
-1. Automated backup restore is missing; manual restore requires closing the app. This remains the largest Phase 1 reliability gap.
-2. Keyboard shortcuts are not user-configurable.
-3. Monthly recurrence can drift after a short month because there is no series anchor yet.
-4. Goals, saved custom task views and every planned module are unimplemented.
-5. AI networking, API credential UI and AI tool execution are unimplemented.
-6. Repository-management Git/GitHub integration (read-only) and the project timer are unimplemented. The GitHub Releases update feed is separate and implemented.
-7. No JSON export, encrypted database, attachment import or mobile sync.
-8. No UI automation tests; UI behavior is smoke-tested and non-UI logic has unit/integration coverage.
-9. The repository has **no published GitHub releases**, so the in-app path cannot yet offer a real update. The release workflow, update source, checksum handling, installer and update crate are implemented and tested, but a live end-to-end GitHub update and restart were not performed.
-10. The V1 package is Linux GNU x86_64 and relies on system graphics/windowing/font libraries; it is not an AppImage, RPM or Flatpak. The updater code recognises aarch64 GNU Linux, but the release workflow only builds x86_64.
-11. SHA-256 verification detects archive corruption/tampering but is not an independent signature. No release-signing key is configured.
-12. Automatic installation is intentionally disabled for source/development builds; users must install a release package first.
-13. Debug builds are large; use `--release` for daily use.
+## Next recommended tasks
 
-## Next recommended task
+1. Add safe backup restore with pre-restore safety backup and confirmation.
+2. Add calendar reminders (in-app at minimum) and a reminder policy field.
+3. Implement the AI tool layer with enforced permission classes, explicit confirmation and data-minimisation tests.
+4. Add OS credential-manager support behind the existing credential-store trait.
+5. Refine project sessions (pause/resume/manual correction) and add focused project activity history.
+6. Add ingredient aliases/expiry/location and supplement intake history on top of the current kitchen schema.
+7. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
 
-Implement safe backup restore first, using the suggested restart-marker approach in [AI_CONTEXT.md](AI_CONTEXT.md). It is the only remaining Phase 1 reliability gap. After that, implement Goals and milestones and then the Markdown journal per the roadmap. The distribution/update path is now documented in [INSTALLATION.md](INSTALLATION.md); publishing the first tagged GitHub release is a maintainer action after the commit.
-
-## Exact build and run commands
+## Build and run
 
 ```bash
 export CARGO_HOME="$PWD/.cargo-home"
 export CARGO_TARGET_DIR="$PWD/target"
-cargo build -p pcc-app
-cargo run -p pcc-app --bin personal-command-center
-```
-
-Or with the helper:
-
-```bash
 ./scripts/local-cargo build -p pcc-app
 ./scripts/local-cargo run -p pcc-app --bin personal-command-center
 ```
 
-Build the installable package and install it for the current user:
-
-```bash
-./scripts/package-linux.sh
-tar -xzf dist/pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.1.0/install.sh
-```
-
-Run the application against disposable data during development:
+Disposable run:
 
 ```bash
 PCC_CONFIG_DIR="$PWD/target/dev-config" \
@@ -242,14 +216,19 @@ PCC_DATA_DIR="$PWD/target/dev-data" \
 ./target/debug/personal-command-center
 ```
 
-Install/update/uninstall details are in [INSTALLATION.md](INSTALLATION.md).
+Package and install for the current user (no `sudo`):
+
+```bash
+./scripts/package-linux.sh
+tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.0/install.sh
+```
 
 ## Handoff state
 
-- The application builds and runs, and the V1 packages/installs as a user-level desktop application.
-- The working feature is Tasks, reachable from Planning and through Quick capture/global search.
-- In-app updates are explicit, checksum-verified, confirmation-gated and retain/restore the previous version. No GitHub release exists yet, and nothing was pushed.
-- The working feature set and the remaining gaps above are the exact truth for this checkpoint.
-- No feature outside the scope above should be described as implemented.
-- Keep the architecture and file boundaries in [ARCHITECTURE.md](ARCHITECTURE.md); do not rewrite it casually.
-- Update this file and [AI_CONTEXT.md](AI_CONTEXT.md) after the next milestone.
+- The repository is on `main`, clean after the 0.2.0 implementation pass, and is not pushed or tagged.
+- All ten post-V1 implementation commits are local; version/config/documentation updates are part of the final 0.2.0 checkpoint.
+- The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above.
+- A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.2.0 package is produced separately.
+- No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
+- Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

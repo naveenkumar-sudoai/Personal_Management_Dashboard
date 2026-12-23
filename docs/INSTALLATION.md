@@ -26,16 +26,16 @@ SHA256SUMS
 ```
 
 For example, on this Fedora x86_64 machine the archive is
-`pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz`.
+`pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz`.
 
 A user-level installation uses this layout:
 
 ```text
 ~/.local/opt/pcc/
-├── current -> versions/0.1.0
+├── current -> versions/0.2.0
 ├── previous -> versions/<older-version>   (after an update)
 └── versions/
-    └── 0.1.0/
+    └── 0.2.0/
         ├── bin/personal-command-center
         ├── VERSION
         ├── LICENSE
@@ -94,8 +94,8 @@ export CARGO_TARGET_DIR="$PWD/target"
 (cd dist && sha256sum -c SHA256SUMS)
 
 # Install for the current user
-tar -xzf dist/pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.1.0/install.sh
+tar -xzf dist/pcc-0.2.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.0/install.sh
 ```
 
 The installer prints the final paths. It creates a menu entry and a launcher
@@ -242,7 +242,7 @@ To publish a future release, the repository owner must:
 
 1. Bump the workspace package version in `Cargo.toml`.
 2. Commit the change.
-3. Create a tag matching the version, for example `v0.2.0`.
+3. Create a tag matching the version, for example `v0.2.1`.
 4. Push the commit and tag.
 
 The `.github/workflows/release.yml` workflow then runs formatting, lint, tests,

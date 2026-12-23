@@ -2,57 +2,37 @@
 
 ## Purpose
 
-A flexible personal wellness tracker covering exercise, yoga, meditation, personal routines and history. It must not hardcode a fixed fitness programme; every activity, pose and routine is user-defined.
+Custom personal routines with daily or weekday schedules and completion history. No fixed exercise programme.
 
 ## Status
 
-**Planned — not implemented.** The module page is informational only. No wellness tables, activity definitions, routines or history exist.
+Available for routine/check-in scope.
 
-## Planned features
+## Implemented
 
-- Exercise records with name, duration, sets, repetitions, notes, date and completion.
-- Yoga poses/sequences and personal routines.
-- Meditation activities and history.
-- Custom activity definitions rather than hardcoded catalogues.
-- Routine builder combining activities into daily or weekly schedules.
-- Completion tracking and personal history.
-- Dashboard activations: `daily_routines`, `wellness_ritual`.
-- Search/filter history by date, activity type and completion.
+- Daily and selected-weekday routines with notes and archive/restore.
+- One completion mark per routine/date and completion history.
+- Daily routines Home widget with today checkboxes.
 
-## Proposed data models (not yet implemented)
+## Data
 
-- Activity definition: type (exercise/yoga/meditation), name, notes, optional default duration.
-- Wellness session record: activity id, date, duration, sets, repetitions, notes, completion timestamp.
-- Pose: name, notes, optional default duration.
-- Routine: name, description, schedule type (daily/weekly/custom), items with activity/pose references and order.
-- Routine occurrence/completion records with local date and UTC timestamps.
-- History is derived from sessions/routine completions; do not overwrite past records when a definition is edited.
+- `routines`, `wellness_logs`.
 
-## Database tables
+## UI and code
 
-**None yet.** A future migration must define them. Do not create empty tables ahead of the feature.
+- `crates/life/src/wellness.rs`
+- `crates/storage/src/sqlite_wellness_repository.rs`
+- `crates/app/src/views/wellness.rs`, `wellness_actions.rs`, `routine_editor.rs`
 
-## Interfaces
+## Remaining / known gaps
 
-**None yet.** Planned boundaries:
-
-- Wellness service for activity/session/routine CRUD and history.
-- Repository trait, independent of egui.
-- Routine scheduling (local timezone aware) without requiring a network.
-
-## Dependencies
-
-Planned: `pcc-core`, chrono, a future wellness crate if the domain boundary remains substantial. No fitness API/service dependency.
+- Structured exercise sets/reps/duration and separate exercise/meditation history.
+- The separate wellness_ritual widget remains unavailable.
+- Completion notes are stored by the service but the current UI does not expose a note-entry field.
 
 ## Tests
 
-None yet beyond registry/planned-page coverage. Future tests must cover session validation (non-negative durations/counts), routine item ordering, history integrity and custom definitions.
+- Schedule validation and due-date domain tests.
+- Storage tests for completion, toggle-off, archiving, filtering and cascade.
 
-## Extension instructions
-
-1. Design custom activity/pose/routine entities and a migration; keep sessions as immutable history rather than overwriting past activity records.
-2. Do not bake in a prescribed fitness programme or medical advice.
-3. Provide routine schedule occurrences with clear timezone/date semantics.
-4. Add UI for custom definitions, routine builder, sessions and history.
-5. Activate the wellness dashboard widgets only when real data is available.
-6. Add tests for validation, deletion rules and historical data preservation.
+See [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md) and [DATA_MODEL.md](../../DATA_MODEL.md) for project-wide details.

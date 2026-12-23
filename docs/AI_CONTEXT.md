@@ -2,375 +2,152 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-This is the entry point for a coding agent continuing Personal Command Center. Read this file, then [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [DATA_MODEL.md](DATA_MODEL.md). Do not re-design the architecture before understanding the current boundaries.
+Read this file, then [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [DATA_MODEL.md](DATA_MODEL.md). Do not redesign the architecture before understanding the current boundaries.
 
-## 1. What this application does
+## 1. What this application is
 
-Personal Command Center is a native, local-first desktop environment for everyday life and engineering work. It is intended to eventually combine tasks and goals, a calendar, wellness routines, Indian-cooking-friendly kitchen records, engineering projects with read-only Git history and time tracking, a Markdown journal, personal tools/electronics inventory, and an optional AI assistant.
+Personal Command Center is a native, local-first desktop environment for everyday life and engineering work: tasks/goals, calendar, journal, projects with read-only local Git inspection and time tracking, wellness routines, kitchen records, inventory and an optional explicit AI chat.
 
-It is not a generic dashboard, Notion clone or WebView wrapper. Data is local SQLite, configuration is local TOML, and no account or cloud connection is required. Ordinary functionality must never depend on an API key.
+It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is local SQLite, configuration is local TOML, and ordinary functionality works offline. No account, cloud connection, AI key or repository action is required.
 
-## 2. What is currently implemented
+## 2. Current state
 
-### Working, tested functionality
+Target version **0.2.0**. SQLite schema **9**. Configuration schema **2**. Current automated tests: **100 passing**.
 
-- Native Rust/egui desktop application with:
-  - persistent left navigation;
-  - top bar with global search and AI-panel toggle;
-  - configurable Home dashboard;
-  - optional collapsible right-side AI panel;
-  - Settings screen with appearance, navigation, dashboard, AI preferences, startup, backups/integrity controls and an explicit update card;
-  - dark theme by default, light theme, accent colors and density choices.
-- Window geometry persistence through eframe. A first launch without stored geometry starts maximized; later launches restore the saved window state. AI-panel visibility, module visibility/order and dashboard configuration are persisted in TOML.
-- Module registry with an honest status (`Available`, `Partial`, `Planned`) and phases for all ten main navigation modules.
-- SQLite database initialization with:
-  - versioned migrations;
-  - `PRAGMA foreign_keys = ON`;
-  - transactions for multi-table task writes;
-  - UUID primary keys;
-  - default structural Inbox list (no sample personal content).
-- Task management:
-  - create/edit/delete tasks (delete requires confirmation);
-  - open/completed/all status, due filters: today, this Monday–Sunday week, upcoming, overdue, no-date;
-  - priorities, due dates, notes, tags, categories, custom lists, subtasks;
-  - search over title and notes, category/priority/tag filters, optional limits;
-  - completion history;
-  - daily, weekly and custom-list views;
-  - recurring tasks with successor generation, duplicate protection and atomic completion;
-  - list/category management, including rename and delete behavior;
-  - due-date quick controls in the editor.
-- Operational UI:
-  - task editor with validation, subtask rows and autosave of configuration changes after a debounce;
-  - global search (`Ctrl+K`);
-  - keyboard shortcuts;
-  - toasts for operation results and errors;
-  - fatal startup screen with Retry/Quit instead of panicking;
-  - background backup and integrity workers using `std::thread` + `mpsc`.
-- Local backups:
-  - manual and automatic-at-startup backups;
-  - SQLite backup API, `.partial` staging, integrity verification, atomic publish;
-  - backup names never overwrite existing files;
-  - optional automatic backup interval (default 24 hours, default enabled).
-- Upgrade-safe configuration loading:
-  - malformed/newer-schema config files are not overwritten;
-  - loading errors disable saving and are shown visibly;
-  - unknown module/widget ids are preserved.
-- AI architecture:
-  - provider metadata and trait contracts for DeepSeek, OpenAI-compatible endpoints and future local providers;
-  - tool contracts classified read-only / confirmation / destructive;
-  - credential-store abstraction.
-  - **No AI provider implementation, API key input or AI network request exists in this build.** The separate in-app updater talks to GitHub Releases only after an explicit user action.
-- Linux startup setting:
-  - XDG autostart entry creation/removal only on explicit user action;
-  - managed-marker protection against overwriting an unrelated file;
-  - Hyprland snippet is copy-only; no Hyprland configuration is edited;
-  - default is disabled.
-- Linux distribution and updates:
-  - versioned user-level tarball (`pcc-<version>-<target>.tar.gz`) plus `SHA256SUMS`;
-  - user-level install/uninstall scripts, stable launcher, managed application menu entry and icon;
-  - `Settings → Updates`: explicit check, release notes, download, SHA-256 verification, confirmation before installation, atomic switch, retention of the previous version, rollback and restart;
-  - source/development builds cannot self-replace.
-- Documentation set and module READMEs.
+The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
-### Not implemented (do not present it as working)
+- Navigation is registry-driven. Module visibility/order and Home widgets are configurable.
+- Config schema 2 upgrades schema-1 configs by enabling the currently available Home widgets once, preserving order and width. Unknown ids are preserved.
+- Schema migrations are append-only and run in transactions.
+- All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
+- UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
+- Destructive actions use explicit confirmation dialogs.
+- The app does not depend on Node/WebView or a cloud backend.
 
-- One-click restore of a chosen backup. Manual restore is possible by closing the app and replacing the database file. README/Settings state this honestly.
-- Custom keyboard-shortcut editing. Shortcuts are fixed and listed.
-- Goals and milestones, saved custom task views.
-- Calendar, wellness, kitchen and inventory modules.
-- Projects, Git history, repository-management GitHub API and project timer. The separate GitHub Releases update feed is implemented.
-- Markdown journal.
-- AI provider networking and AI tool execution.
-- Any cloud/mobile sync.
-- A public JSON export format.
-- PDF/photo/attachment ingestion. The attachments directory exists but is unused.
-- A published GitHub release. The update path is implemented and tested locally, but the actual repository has no tags/releases yet. No release has been published from this environment.
-- An AppImage, RPM, Flatpak or independently signed release. The V1 package is a user-level tarball; checksum verification is same-origin and is not a signature.
+## 3. Implemented modules and key files
 
-## 3. Code organization
+| Module | Domain | Storage | UI |
+| --- | --- | --- | --- |
+| Tasks/saved views | `crates/tasks/src` | `sqlite_task_repository.rs`, migration 1 and 9 | `views/planning/`, `task_editor.rs`, `organizer.rs`, `saved_view_*.rs` |
+| Goals/milestones | `crates/life/src/goals.rs` | `sqlite_goal_repository.rs`, migration 2 | `views/planning/goals.rs`, `goal_*.rs` |
+| Calendar | `crates/life/src/calendar.rs` | `sqlite_calendar_repository.rs`, migration 3 | `views/calendar.rs`, `calendar_*.rs` |
+| Journal | `crates/life/src/journal.rs` | `sqlite_journal_repository.rs`, migration 4 | `views/journal.rs`, `journal_*.rs` |
+| Projects/Git/timer | `crates/life/src/projects.rs` | `sqlite_project_repository.rs`, migration 5 | `views/projects.rs`, `project_*.rs` |
+| Wellness | `crates/life/src/wellness.rs` | `sqlite_wellness_repository.rs`, migration 6 | `views/wellness.rs`, `routine_editor.rs`, `wellness_actions.rs` |
+| Kitchen | `crates/life/src/kitchen.rs` | `sqlite_kitchen_repository.rs`, migration 7 | `views/kitchen.rs`, `kitchen_*.rs` |
+| Inventory | `crates/life/src/inventory.rs` | `sqlite_inventory_repository.rs`, migration 8 | `views/inventory.rs`, `inventory_*.rs` |
+| AI | `crates/integrations/src/ai.rs`, `ai_http.rs` | none (chat not persisted) | `views/ai_panel.rs`, `views/assistant.rs`, `ai_actions.rs`, `views/settings/system.rs` |
+| Home | UI/caches | reads module data | `views/home.rs`, `state.rs` |
 
-Workspace members:
+Supporting modules:
+
+- `crates/life/src/ids.rs` — typed UUIDs for life records (goals, events, journal, projects, routines, kitchen, inventory).
+- `crates/integrations/src/git.rs` — read-only Git inspection.
+- `crates/integrations/src/ai_http.rs` — explicit OpenAI-compatible chat client and session-only credential store.
+- `crates/storage/src/migrations.rs` — migrations 1–9.
+- `crates/app/src/app.rs` — state construction, module dispatch, caches, startup/exit.
+- `crates/app/src/state.rs` — workspace services and all module caches.
+
+## 4. Crate boundaries
 
 ```text
-crates/core         pcc-core          settings, paths, errors, module/widget registry
-crates/tasks        pcc-tasks         task models, validation, recurrence, service, repository trait
-crates/storage      pcc-storage       SQLite, migrations, task repository, backups
-crates/integrations pcc-integrations  AI contracts, autostart
-crates/updates      pcc-updates       GitHub release check, verified download, archive install/rollback
-crates/app          pcc-app           desktop entry point, eframe UI, theme, dialogs, workers
-```
+pcc-app
+ ├── pcc-core
+ ├── pcc-tasks
+ ├── pcc-life
+ ├── pcc-storage
+ ├── pcc-integrations
+ └── pcc-updates
 
-Dependency direction:
-
-```text
-pcc-app → pcc-core, pcc-tasks, pcc-storage, pcc-integrations, pcc-updates
-pcc-storage → pcc-tasks → pcc-core
+pcc-life → pcc-tasks, pcc-core
+pcc-storage → pcc-life, pcc-tasks, pcc-core
+pcc-tasks → pcc-core
 pcc-integrations → pcc-core
-pcc-updates → (no workspace crate)
+pcc-updates → external crates only
 ```
 
-No UI code issues SQL. The task service is the write boundary for task records. The AI layer is not connected.
+`pcc-life` owns personal-life domain rules and repository traits. `pcc-tasks` owns task rules. Neither depends on egui or SQLite. SQL, pragmas, migrations and SQLite repositories belong in `pcc-storage`. OS/network/Git adapters and AI contracts belong in `pcc-integrations`. Release discovery/verification/install belongs in `pcc-updates`. Desktop state, dialogs, views, themes and background orchestration belong in `pcc-app`.
 
-### Where each main module lives
+## 5. AI boundaries — current truth
 
-| Module | Where |
-| --- | --- |
-| Home | `crates/app/src/views/home.rs` |
-| Planning / tasks | `crates/app/src/views/planning/mod.rs`, `task_row.rs`; editor in `task_editor.rs`; organizer in `organizer.rs` |
-| Calendar | Registry/planned page only (`modules.rs`, `views/planned.rs`) |
-| Wellness | Registry/planned page only |
-| Kitchen | Registry/planned page only |
-| Projects | Registry/planned page only |
-| Journal | Registry/planned page only |
-| Inventory | Registry/planned page only |
-| AI Assistant | `views/assistant.rs`, `views/ai_panel.rs`, `integrations/src/ai.rs` |
-| Settings | `views/settings/mod.rs`, `views/settings/system.rs`, `views/settings/updates.rs` |
-| Distribution / updates | `crates/updates`, `crates/app/src/update.rs`, `packaging/linux/`, `scripts/package-linux.sh` |
-| Navigation / shell | `views/shell.rs`, `theme.rs`, `ui.rs` |
-| SQLite tasks | `storage/src/sqlite_task_repository.rs`, `migrations.rs` |
-| Configuration | `core/src/config.rs`, `core/src/paths.rs` |
+- DeepSeek and OpenAI-compatible chat-completions requests are implemented for **explicit Send** actions only.
+- Endpoint is a provider URL (`https://…`), not an API key. A key-like endpoint is masked, warned about and rejected as a URL.
+- API keys are session-only: `SessionCredentialStore` holds them in memory. They must not be written to TOML, logs, errors or source. OS keyring integration is future work.
+- No AI application tools exist. The assistant cannot inspect, create, edit or delete local records and must not claim to. Tool-call responses are not executed.
+- No streaming and no background/ambient requests. The current assistant sends only the visible conversation plus the current module name as system context.
+- Requests are spawned on a worker thread. If the user exits while a read-only AI or Git job is in flight, the process terminates it rather than delaying shutdown.
+- The GitHub release updater is separate from AI and uses its own explicit network path.
 
-`crates/app/src/app.rs` owns application state construction, panel composition, caches, configuration persistence and fatality handling. Actions, background workers, shortcuts, modal orchestration and toasts are split into sibling files (`actions.rs`, `background.rs`, `shortcuts.rs`, `dialogs.rs`, `toast.rs`). Update UI state, channels, installation orchestration and the after-exit restart helper live in `update.rs`; the independent release/install logic lives in `pcc-updates`.
+## 6. Git boundary
 
-### Current database structure
+`pcc-integrations::git` is read-only. It runs only local inspection commands (`rev-parse`, `status`, `symbolic-ref`, `log`), requires the supplied path to be the repository root, disables fsmonitor and optional locks, and sets no-prompt env vars. It never fetches, commits, pushes, checks out, resets or modifies files. No GitHub API integration exists.
 
-Migration version 1 (`tasks_and_lists`) creates:
+## 7. Current schema summary
 
-- `schema_migrations(version, name, applied_at)`
-- `task_lists(id, name, color, is_default, created_at, updated_at)`
-  - case-insensitive unique name;
-  - unique partial index allowing at most one default list;
-  - seeded with literal id `00000000-0000-4000-8000-000000000001` ("Inbox").
-- `task_categories(id, name, created_at)`
-- `tasks(id, title, notes, list_id, category_id, priority, due_date, recurrence, recurrence_source_id, completed_at, created_at, updated_at)`
-  - list FK restrict delete; category FK set null; recurrence source self-FK set null;
-  - `priority` in low/medium/high/urgent;
-  - `recurrence` in none/daily/weekly/monthly;
-  - CHECK requires a due date for recurring tasks;
-  - unique partial index on `recurrence_source_id`.
-- `task_subtasks(id, task_id, title, completed, position, created_at, updated_at)`
-- `tags(id, name, created_at)`
-- `task_tags(task_id, tag_id)` composite primary key.
+Migrations are append-only:
 
-Indexes cover task due dates, completion, list, category, recurrence source, subtask ordering, and tag lookup. Full details are in [DATA_MODEL.md](DATA_MODEL.md). Schema changes must be appended as new migrations, never edited in place.
+1. `tasks_and_lists` — tasks/lists/categories/subtasks/tags and Inbox.
+2. `goals_and_milestones` — goals, milestones, `goal_tasks`.
+3. `calendar_events` — local event table.
+4. `journal_entries` — daily entries, tags, polymorphic links.
+5. `projects_and_sessions` — projects, milestones, sessions, `project_tasks`.
+6. `wellness_routines` — routines and per-date logs.
+7. `kitchen` — ingredients, recipes, recipe ingredients, meal slots (Breakfast/Lunch/Dinner/Snack), meal plan entries, supplements, shopping.
+8. `inventory` — items and maintenance records.
+9. `saved_task_views` — named task views with base kind and optional filters.
 
-## 4. Distribution and update system
+Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released migration.
 
-### Installed layout
+## 8. Known gaps / next work
 
-```text
-~/.local/opt/pcc/versions/<version>/bin/personal-command-center
-~/.local/opt/pcc/current  -> versions/<version>
-~/.local/opt/pcc/previous -> versions/<older-version>
-~/.local/bin/personal-command-center -> ~/.local/opt/pcc/current/bin/personal-command-center
-```
+See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the full truthful list. Highest-priority next tasks:
 
-`InstallLayout::detect_current` only accepts this versioned layout and the
-matching `current` symlink. `cargo run`, target builds and uninstalled trees
-return `None` and cannot self-update. The install root is separate from all user
-data. `pcc-updates` has no UI dependency.
+1. Safe automated backup restore with a pre-restore safety backup and confirmation.
+2. Calendar reminders and reminder policy.
+3. AI application tools with enforced read-only/confirmation/destructive permissions and data-minimisation tests.
+4. OS credential-manager support behind `AiCredentialStore`.
+5. Project pause/resume/manual time corrections and activity history.
+6. Ingredient aliases/expiry/location, supplement intake history.
+7. Inventory manufacturer/model/part-number/purchase fields, datasheets and optional QR labels.
 
-### Release discovery and source
+Do not describe these as implemented.
 
-- The source is derived from the Cargo package `repository` field
-  (`env!("CARGO_PKG_REPOSITORY")`), which is the actual GitHub remote.
-- The updater queries `releases/latest` over HTTPS and only considers stable,
-  non-draft releases.
-- A 404 means `NoReleases`. It is shown as such; it is not converted into a
-  fake update. The repository currently has no releases.
-- Contract:
-  - archive asset: `pcc-<version>-<target-triple>.tar.gz`;
-  - checksum asset: `SHA256SUMS`;
-  - package top-level directory/`VERSION` must match the release version.
-- The target is `x86_64-unknown-linux-gnu` on the primary build. The library also
-  recognises `aarch64-unknown-linux-gnu`; the current release workflow builds
-  x86_64 only.
+## 9. Build, verify and run
 
-### Update flow
-
-1. The user clicks **Check for updates** in Settings. No check runs at startup.
-2. The worker discovers the latest stable release and returns version, notes,
-   asset metadata and a matching package.
-3. The user clicks **Download update**. The worker downloads `SHA256SUMS` and
-   the archive over HTTPS, writes a `.part` file, verifies size and SHA-256, and
-   publishes only the verified archive to the app data cache.
-4. The user clicks **Install update** and confirms. The install worker:
-   - re-verifies the archive digest;
-   - extracts with path traversal, link and size limits into a staging
-     directory under `versions/`;
-   - validates the packaged `VERSION` and executable;
-   - atomically replaces the `previous` and `current` symlinks;
-   - never modifies user data.
-5. The app launches the new binary via a shell helper that waits for the old
-   process to exit, then exits. This prevents two instances from opening the
-   database simultaneously.
-6. The old version directory remains. The Updates card can restore it through a
-   confirmed rollback action; the rollback function is also tested directly.
-
-The update UI is in `crates/app/src/views/settings/updates.rs`. Background work
-uses `std::thread` + `mpsc`, like the other workers. Network activity is explicit
-and never automatic.
-
-### Release workflow
-
-`.github/workflows/release.yml` runs on `v*` tags. It runs format/lint/tests,
-builds the package, requires the tag to match the binary version, and publishes
-the archive and `SHA256SUMS` with generated GitHub release notes. The workflow
-has not run because no tag was pushed. `.github/workflows/ci.yml` runs the same
-verification on branches/PRs. Do not push tags or create releases from a coding
-agent session.
-
-### Recovery and data
-
-- `current` selects the running version; `previous` points at the retained
-  recovery copy. Settings exposes a confirmed **Restore** action.
-- Manual recovery documentation is in [INSTALLATION.md](INSTALLATION.md).
-- The install root never contains user databases, settings, backups or
-  attachments. Uninstall removes managed launcher/menu/icon/autostart integration
-  and preserves the XDG app data/config directories.
-- Downloaded archives live under `~/.local/share/personal-command-center/updates/`.
-- Installed builds write/refresh the opt-in autostart entry with the stable
-  `current/bin/personal-command-center` launcher, not a version-pinned path. This
-  keeps login startup working after an update and is covered by autostart tests.
-
-## 5. How to build
-
-Use only project-local Cargo state:
+Use project-local Cargo storage and tools:
 
 ```bash
 export CARGO_HOME="$PWD/.cargo-home"
 export CARGO_TARGET_DIR="$PWD/target"
-cargo build -p pcc-app
-```
-
-or:
-
-```bash
-./scripts/local-cargo build -p pcc-app
-```
-
-Run:
-
-```bash
+./scripts/install-dev-tools.sh
+./scripts/verify.sh
 ./scripts/local-cargo run -p pcc-app --bin personal-command-center
 ```
 
-The binary is `target/debug/personal-command-center`. A release build uses the same command with `--release`.
-
-Build the installable Linux package and install it into a disposable home for testing:
+Disposable run:
 
 ```bash
-./scripts/package-linux.sh
-tar -xzf dist/pcc-0.1.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.1.0/install.sh
-```
-
-Do not install into the real home directory during development. Use
-`HOME`, `XDG_DATA_HOME`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` under `target/`.
-The full user guide is [INSTALLATION.md](INSTALLATION.md). The package is a
-Linux tarball, not an AppImage/RPM/Flatpak.
-
-For an isolated manual smoke test:
-
-```bash
-PCC_CONFIG_DIR="$PWD/target/manual-dev/config" \
-PCC_DATA_DIR="$PWD/target/manual-dev/data" \
+PCC_CONFIG_DIR="$PWD/target/dev-config" \
+PCC_DATA_DIR="$PWD/target/dev-data" \
 ./target/debug/personal-command-center
 ```
 
-Do not use real user data for testing UI changes.
-
-## 6. How to run tests and checks
+Package:
 
 ```bash
-./scripts/verify.sh
+./scripts/package-linux.sh
+./scripts/smoke-linux-package.sh
 ```
 
-It runs:
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **100 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
-```bash
-cargo fmt --check
-cargo check --workspace --all-targets
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
+## 10. Working agreements
 
-`rustfmt` and `clippy` are available project-locally via `.tools/rust-components`
-after running `./scripts/install-dev-tools.sh`; no system package was installed.
-The final development verification passed fmt, check, clippy and **59 tests**.
-
-Test locations:
-
-- `crates/core/src/config.rs`, `modules.rs`, `paths.rs` unit tests.
-- `crates/tasks/src/ids.rs`, `dates.rs`, `service.rs` unit tests.
-- `crates/integrations/src/ai.rs`, `autostart.rs` unit tests.
-- `crates/storage/tests/task_workflow.rs` end-to-end task service + SQLite/constraint tests.
-- `crates/storage/tests/database_backup.rs` migration, reopen, backup and integrity tests.
-- `crates/app/src/backup.rs` backup naming/retention tests; `update.rs` restart-helper test.
-- `crates/updates/src/` release parsing, checksum, layout and archive-path tests.
-- `crates/updates/tests/update_flow.rs` localhost release server: check, download, checksum mismatch, install, previous-version retention and rollback.
-
-Tests use in-memory databases or `target/` temp directories; they do not touch real XDG data. Autostart tests use an injected temp directory and never write the user's real autostart folder.
-
-## 7. Current data locations
-
-Default Linux paths (using `directories::ProjectDirs`):
-
-- Config: `~/.config/personal-command-center/config.toml`
-- Data: `~/.local/share/personal-command-center/`
-- Database: `.../pcc.sqlite3`
-- Backups: `.../backups/pcc-backup-YYYYMMDD-HHMMSS.sqlite3`
-- Attachments (reserved): `.../attachments/`
-- Eframe/egui state: `.../window-state.ron`
-- Update download cache: `.../updates/`
-- Installed application: `~/.local/opt/pcc/` (versions, current, previous; override with `PCC_INSTALL_ROOT`)
-- Stable launcher: `~/.local/bin/personal-command-center` (override with `PCC_BIN_DIR`)
-- Managed menu entry/icon: `~/.local/share/applications/`, `~/.local/share/icons/hicolor/scalable/apps/`
-
-`PCC_CONFIG_DIR` and `PCC_DATA_DIR` override the roots and must be absolute. The application owns these directories; do not write user data anywhere else. The autostart entry, when explicitly enabled, is `$XDG_CONFIG_HOME/autostart/personal-command-center.desktop`.
-
-## 8. Outstanding issues and risks
-
-1. **No automated restore.** Backups exist and are integrity-checked, but there is no UI/service to restore. A manual restore while the app is closed is the only supported path. This is the biggest remaining Phase 1 reliability gap.
-2. **No configurable shortcuts.** Shortcuts work but are fixed.
-3. **No published release.** The actual GitHub repository has no tags or releases. The update flow, checksum checks, installer, rollback and restart helper are implemented and tested, but a live GitHub update cannot be offered until a maintainer pushes a matching tag. Never invent a release URL or claim one exists.
-4. **Monthly recurrence drift.** Recurrence advances from the current occurrence; month-end series can shift after short months. An explicit series anchor is a future refinement.
-5. **No UI automation tests.** UI behavior was verified by build plus manual X11 smoke tests; pure logic and storage have automated tests.
-6. **No AppImage, RPM or Flatpak.** The V1 package is a user-level tarball that uses system graphics/windowing/font libraries. The updater recognises aarch64 GNU Linux, but only the x86_64 release workflow exists.
-7. **Checksums are not signatures.** `SHA256SUMS` is same-origin and detects package corruption/tampering; no signing key or verified signature flow exists yet.
-8. **No restore, export JSON, attachment ingestion or encryption at rest.** The database is local plain SQLite.
-9. **Background jobs use `std::thread`.** This is deliberate until an async runtime is justified. Update workers are user-triggered network jobs; backups and integrity checks use separate connections where needed.
-10. **Incomplete modules are honest placeholders.** Planned pages list future capabilities and store no data. Do not turn them into fake demos with sample content.
-11. **The debug build is large and slow.** A release build is recommended for daily use.
-12. **No local/session AI key UI exists.** That work belongs with Phase 6 provider implementation, together with the credential-manager adapter.
-
-## 9. Next recommended implementation task
-
-**Implement safe, confirmed backup restore.** This is the remaining Phase 1 reliability gap and should precede new feature modules.
-
-Suggested approach:
-
-- Add a storage-level restore operation that:
-  1. verifies the chosen backup's SQLite integrity and schema compatibility;
-  2. refuses a newer schema;
-  3. creates a pre-restore safety backup of the current database;
-  4. applies the restore with explicit confirmation and clear restart semantics;
-  5. never partially replaces the database.
-- A restart-marker approach is safer than replacing an open SQLite connection. The next agent should choose and document the mechanism, add tests that prove rollback/refusal behavior, and update Settings to list backups, show exactly what will be restored, and require explicit confirmation.
-- Do not write an automatic restore that silently runs at startup.
-
-After restore, the next feature milestone is goals and milestones in Planning, then the Markdown journal. Follow [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
-
-## 10. Rules that must not be relaxed
-
-- No direct SQL from UI or AI.
-- No secrets in TOML/logs/source; future AI credentials use OS credential storage or session-only memory.
-- No automatic AI requests or background AI network calls. User-triggered update checks/downloads are separate and must stay explicit.
-- Never add startup update checks, silent downloads or automatic installation.
-- Destructive actions require explicit confirmation; deleting is never silent.
-- Migrations are append-only.
-- No cloud sync/GitHub data storage. Git starts read-only.
-- Use project-local Cargo storage, keep Rust components project-local, and do not push tags/releases/branches.
-- Require `SHA256SUMS` and explicit confirmation for every update; never bypass the installed-layout guard that protects source builds.
-- Preserve the previous version and never change `current` non-atomically. Rollback/restore requires confirmation.
-- Update status/docs truthfully after each milestone.
+- Follow [AGENTS.md](../AGENTS.md).
+- No `sudo`, system package installation, global toolchain changes or host desktop/autostart/Git configuration edits.
+- Never edit migrations in place; append and test.
+- Never silently overwrite user data. Destructive UI actions require confirmation.
+- Never write API keys to TOML, logs, source or errors. Never make background AI requests.
+- Git integration stays read-only.
+- Do not push commits, tags or releases from an autonomous agent pass.
+- Update this file, [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [DATA_MODEL.md](DATA_MODEL.md), module READMEs and the registry docs after each meaningful milestone.

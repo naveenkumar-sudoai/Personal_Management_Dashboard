@@ -35,3 +35,8 @@ The application must be extensible and customisable without building a dynamic p
 - A module is not "available" just because it is in the registry; status is disciplined.
 - Changing order can move modules but does not make essential modules hideable.
 - A future dynamic plugin system would be a separate, explicit decision.
+
+## Schema 2 amendment (2026-12-23)
+
+- Configuration schema 2 adds optional journal prompts and upgrades schema-1 dashboard preferences by enabling the Home widgets that became available after schema 1 once. Order and width are preserved. A schema-2 user's later choice to disable a widget is respected.
+- Unknown ids remain preserved. Unavailable widgets remain forced off.

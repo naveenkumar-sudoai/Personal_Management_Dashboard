@@ -2,58 +2,40 @@
 
 ## Purpose
 
-An independent local calendar for events, appointments, reminders and task due dates. External calendar synchronization is a later feature; the initial module must not depend on network services.
+Independent local calendar for events and task due dates. It does not depend on external services.
 
 ## Status
 
-**Planned — not implemented.** The navigation entry is visible by default and opens an honest planned page. No calendar tables, events or reminders exist and no calendar data is stored.
+Partial. Events, recurrence, month/week/day views and task due dates are available; reminders are not.
 
-## Planned features
+## Implemented
 
-- Monthly, weekly and daily views.
-- Local events and appointments with descriptions.
-- Recurring events.
-- Reminders.
-- Calendar navigation.
-- Task due dates displayed alongside events.
-- Independent local calendar; optional external synchronization later.
-- Upcoming-events dashboard widget (`upcoming_events` is already registered as planned).
-- Configurable calendar views and start-of-week preferences if needed.
+- Event CRUD with title, notes, location, date, optional times, recurrence and recurrence end date.
+- Daily/weekly/monthly recurrence expansion with deterministic month-end clamping.
+- Month, week and day views with previous/today/next navigation.
+- Open task due dates displayed in the grid and agendas; editing applies to the recurrence series.
+- Upcoming-events Home widget.
 
-## Proposed data models (not yet implemented)
+## Data
 
-- Event: id, title, description, start/end, all-day flag, timezone/UTC semantics, recurrence, reminder policy.
-- Reminder: event id, offset/time, sent/acknowledged state.
-- Recurrence rule with explicit series identity to avoid duplicate-instance problems.
-- Task integration reads due dates from tasks; it must not copy or mutate tasks.
+- `calendar_events`.
+- Task due dates are projected from tasks, not copied into calendar rows.
 
-## Database tables
+## UI and code
 
-**None yet.** Do not assume a schema exists. Follow the append-only migration process when designing it.
+- `crates/life/src/calendar.rs`
+- `crates/storage/src/sqlite_calendar_repository.rs`
+- `crates/app/src/views/calendar.rs`, `calendar_actions.rs`, `calendar_editor.rs`
 
-## Interfaces
+## Remaining / known gaps
 
-**None yet.** Planned boundaries:
-
-- Calendar service for event CRUD and recurrence expansion.
-- Reminder scheduling in the application layer (explicit local notifications; no background network).
-- A repository trait in a future calendar domain crate if the boundary is substantial.
-
-## Dependencies
-
-Planned: `pcc-core`, `pcc-tasks` for due-date display, local time/date handling. Do not add cloud calendar SDKs for V1.
+- Event reminders.
+- Per-occurrence exceptions, timezone-aware events, external sync and calendar preferences.
 
 ## Tests
 
-None yet; only registry/planned-page coverage exists.
+- Domain tests for recurrence bounds and month-end clamping.
+- Storage tests for event CRUD, recurrence expansion and time validation.
+- Manual UI smoke verified event creation and task due markers.
 
-## Extension instructions
-
-1. Design UTC event storage/local display semantics and recurrence expansion.
-2. Add migration(s) and schema tests with FK/cascade rules.
-3. Add domain validation (end after start, reminder bounds).
-4. Add application services and tests.
-5. Add month/week/day views with empty/loading/error states.
-6. Add task due-date queries through `TaskService` without mutating tasks.
-7. Activate `upcoming_events` and document it.
-8. Do not implement external sync unless separately approved.
+See [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md) and [DATA_MODEL.md](../../DATA_MODEL.md) for project-wide details.

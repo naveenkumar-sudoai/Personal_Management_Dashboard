@@ -2,73 +2,36 @@
 
 ## Purpose
 
-Two related but distinct personal inventories: tools/equipment and electronics components. Users must be able to define their own records and categories; no fixed global component database is imposed.
+Personal tools, equipment and electronics components with stock, locations and maintenance history.
 
 ## Status
 
-**Planned — not implemented.** No equipment or component records exist. The page only lists intended scope.
+Available for the documented scope.
 
-## Planned features
+## Implemented
 
-### Personal tools and equipment
+- Kind, category, quantity/unit, location, description, low-stock threshold and Markdown notes.
+- Search, kind filter and low-stock-only filter.
+- Maintenance records with date, description, optional cost, optional next-due date and due indicator.
+- Delete confirmations, empty states and maintenance cascade.
 
-- Equipment name, category, manufacturer and model.
-- Purchase information.
-- Condition and storage location.
-- Notes.
-- Datasheet or manual link.
-- Maintenance history.
+## Data
 
-### Electronics component inventory
+- `inventory_items`, `inventory_maintenance`.
 
-- Component name, manufacturer, part number and category.
-- Package.
-- Quantity and unit.
-- Storage location.
-- Datasheet URL.
-- Minimum stock.
-- Personal notes.
+## UI and code
 
-### Cross-cutting
+- `crates/life/src/inventory.rs`
+- `crates/storage/src/sqlite_inventory_repository.rs`
+- `crates/app/src/views/inventory.rs`, `inventory_actions.rs`, `inventory_editors.rs`
 
-- Search and filtering.
-- User-defined component categories and locations.
-- Future QR-code labels.
-- Low-stock alerts exposed through the `stock_alerts` Home widget when appropriate (the widget is currently registered for kitchen ingredients; inventory may add its own widget or integrate carefully).
+## Remaining / known gaps
 
-## Proposed data models (not yet implemented)
-
-- Tool/equipment record, purchase details, maintenance event history.
-- Component record with quantity/minimum stock and unit.
-- User-defined categories, storage locations and units.
-- Attachments/links for datasheets/manuals should be references or files in the managed attachments directory, not large binary DB records.
-
-## Database tables
-
-**None yet.** Do not assume tables exist. A future migration must decide whether maintenance history is its own table and how quantity adjustments are recorded/audited.
-
-## Interfaces
-
-**None yet.** Planned:
-
-- Equipment service and component service (or one inventory service with separate views/entities).
-- Repository trait independent of egui.
-- Search/filter queries at the service boundary.
-- Future QR label generator encodes only a stable record id, not personal details.
-
-## Dependencies
-
-Planned: `pcc-core`, possibly chrono, a dedicated inventory crate if justified. Do not add a fixed component database or an external catalog API. No mandatory network.
+- Dedicated manufacturer/model/part-number/package/purchase fields, datasheet links, attachments, QR labels and an inventory-specific Home widget.
 
 ## Tests
 
-None yet beyond registry/planned-page coverage. Future tests must cover quantity/minimum-stock calculations, unique part-number semantics if any, maintenance history, search, category deletion behavior and label URLs.
+- Low-stock/maintenance date domain tests.
+- Storage tests for filters, maintenance CRUD, cascade and validation.
 
-## Extension instructions
-
-1. Keep equipment and electronics components as distinct entities, even if they share a view shell.
-2. Make categories/storage locations/units user-defined.
-3. Use stable UUIDs for future QR labels.
-4. Store datasheets/manuals as links/files, not embedded binary blobs.
-5. Define whether deleting a component with history is restricted or archives records; never silently delete maintenance history.
-6. Add tests and update the dashboard widget coverage before claiming the module available.
+See [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md) and [DATA_MODEL.md](../../DATA_MODEL.md) for project-wide details.

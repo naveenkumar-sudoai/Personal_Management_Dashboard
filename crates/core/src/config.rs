@@ -17,7 +17,20 @@ use crate::modules::{
 };
 
 /// Highest configuration schema understood by this build.
-pub const CONFIG_SCHEMA_VERSION: u32 = 1;
+pub const CONFIG_SCHEMA_VERSION: u32 = 2;
+
+/// Widgets that became available after schema 1. Enabling them once on upgrade
+/// gives existing users the new capabilities without touching their order or size.
+const NEW_WIDGETS_IN_SCHEMA_2: [&str; 8] = [
+    "goal_progress",
+    "journal_entry",
+    "active_projects",
+    "active_timer",
+    "upcoming_events",
+    "daily_routines",
+    "meal_plan",
+    "stock_alerts",
+];
 
 /// Theme preference. Dark is the default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -459,6 +472,14 @@ impl AppConfig {
     /// but enforces that all built-in entries exist, essential modules are
     /// visible, and unavailable widgets remain disabled.
     pub fn normalize(&mut self) {
+        let previous_schema = self.schema_version;
+        if previous_schema < 2 {
+            for widget in &mut self.dashboard.widgets {
+                if NEW_WIDGETS_IN_SCHEMA_2.contains(&widget.id.as_str()) {
+                    widget.enabled = true;
+                }
+            }
+        }
         if self.schema_version < CONFIG_SCHEMA_VERSION {
             self.schema_version = CONFIG_SCHEMA_VERSION;
         }
@@ -716,6 +737,32 @@ mod tests {
                 .iter()
                 .any(|widget| widget.id == "recent_activity")
         );
+    }
+
+    #[test]
+    fn schema_one_upgrade_enables_newly_available_widgets() {
+        let mut config = AppConfig {
+            schema_version: 1,
+            ..AppConfig::default()
+        };
+        for widget in &mut config.dashboard.widgets {
+            if NEW_WIDGETS_IN_SCHEMA_2.contains(&widget.id.as_str()) {
+                widget.enabled = false;
+            }
+        }
+        config.normalize();
+        assert_eq!(config.schema_version, CONFIG_SCHEMA_VERSION);
+        for id in NEW_WIDGETS_IN_SCHEMA_2 {
+            assert!(
+                config
+                    .dashboard
+                    .widgets
+                    .iter()
+                    .find(|widget| widget.id == id)
+                    .is_some_and(|widget| widget.enabled),
+                "expected {id} to be enabled after the schema-one upgrade"
+            );
+        }
     }
 
     #[test]

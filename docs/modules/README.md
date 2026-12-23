@@ -1,18 +1,18 @@
 # Module READMEs
 
-Each main module has a README covering purpose, current status, data, interfaces, dependencies, tests and extension guidance. A planned module's README explicitly does not claim tables or tests that do not exist.
+Each module has a README covering purpose, current status, data, code, tests and remaining gaps. Current statuses:
 
 | Module | Status | README |
 | --- | --- | --- |
-| Home | Available (implemented widgets only) | [home](home/README.md) |
-| Planning | Partial (tasks implemented) | [planning](planning/README.md) |
-| Calendar | Planned | [calendar](calendar/README.md) |
-| Wellness | Planned | [wellness](wellness/README.md) |
-| Kitchen | Planned | [kitchen](kitchen/README.md) |
-| Projects | Planned | [projects](projects/README.md) |
-| Journal | Planned | [journal](journal/README.md) |
-| Inventory | Planned | [inventory](inventory/README.md) |
-| AI Assistant | Partial (shell + contracts) | [ai-assistant](ai-assistant/README.md) |
-| Settings | Available | [settings](settings/README.md) |
+| Home | Available for implemented data-backed widgets | [home](home/README.md) |
+| Planning | Available | [planning](planning/README.md) |
+| Calendar | Partial (no reminders) | [calendar](calendar/README.md) |
+| Wellness | Available | [wellness](wellness/README.md) |
+| Kitchen | Available for documented scope | [kitchen](kitchen/README.md) |
+| Projects | Available for local read-only Git scope | [projects](projects/README.md) |
+| Journal | Available; optional vault linking missing | [journal](journal/README.md) |
+| Inventory | Available for documented scope | [inventory](inventory/README.md) |
+| AI Assistant | Partial (chat only, no tools/keyring) | [ai-assistant](ai-assistant/README.md) |
+| Settings | Available; backup restore/shortcut editing missing | [settings](settings/README.md) |
 
-Common extension rules are in [AGENTS.md](../../AGENTS.md), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATA_MODEL.md](../DATA_MODEL.md) and [MODULE_REGISTRY.md](../MODULE_REGISTRY.md).
+Project-wide rules live in [AGENTS.md](../../AGENTS.md), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATA_MODEL.md](../DATA_MODEL.md), [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) and [MODULE_REGISTRY.md](../MODULE_REGISTRY.md).

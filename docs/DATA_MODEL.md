@@ -1,6 +1,8 @@
 # Data model and storage
 
-Schema version: 1. Configuration schema: 1.
+Last updated: 2026-12-23
+
+SQLite schema **9**. Configuration schema **2**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -13,15 +15,16 @@ Default Linux paths:
 ~/.local/share/personal-command-center/pcc.sqlite3
 ~/.local/share/personal-command-center/backups/
 ~/.local/share/personal-command-center/attachments/
+~/.local/share/personal-command-center/exports/journal/
 ~/.local/share/personal-command-center/window-state.ron
 ~/.local/share/personal-command-center/updates/
 ```
 
-`PCC_CONFIG_DIR` and `PCC_DATA_DIR` override the two roots and must be absolute. The backup, attachment, update-download and eframe state paths are derived from those roots.
+`PCC_CONFIG_DIR` and `PCC_DATA_DIR` override the two roots and must be absolute. The backup, attachment, export, update-cache and eframe-state paths derive from those roots.
 
 ### Installation and update files
 
-The user-level application installation is separate from user data:
+The installed application is separate from user data:
 
 ```text
 ~/.local/opt/pcc/versions/<version>/bin/personal-command-center
@@ -32,238 +35,182 @@ The user-level application installation is separate from user data:
 ~/.local/share/icons/hicolor/scalable/apps/personal-command-center.svg
 ```
 
-`PCC_INSTALL_ROOT` and `PCC_BIN_DIR` can override the install and launcher paths for development or custom user layouts. `install.sh` writes managed markers into the desktop entry and icon and refuses to replace unmanaged files.
+`PCC_INSTALL_ROOT` and `PCC_BIN_DIR` override install/launcher paths for development. `install.sh` uses managed markers and refuses to replace unmanaged files. Installation, update, rollback and uninstall never modify the SQLite database, configuration, backups or attachments.
 
-The updater download cache (`.../updates/`) is application-owned cache data. Installation, update, rollback and uninstall never modify the SQLite database, configuration, backups or attachments. Version directories are immutable once installed; the `current` symlink selects the running version. The previous version directory and `previous` symlink are retained for recovery.
-
-Release packages contain a `VERSION` file and `bin/personal-command-center`; their archive name is `pcc-<version>-<target-triple>.tar.gz`. A `SHA256SUMS` asset lists the archive digest. `VERSION` must match the release version before the updater accepts the package.
-
-The attachment directory is reserved for future recipes/photos/manuals. Binary assets are not stored in ordinary SQLite records.
+Release packages are `pcc-<version>-<target-triple>.tar.gz` with a top-level `VERSION` and `bin/personal-command-center`; `SHA256SUMS` lists the archive digest. Version directories are immutable once installed; `current`/`previous` symlinks select versions.
 
 ## 2. SQLite conventions
 
-- SQLite is bundled through `rusqlite`/`libsqlite3-sys`; the runtime does not depend on a system database server.
+- Bundled SQLite through `rusqlite`; no system database server.
 - `PRAGMA foreign_keys = ON` on every connection.
-- File databases use WAL and `synchronous=NORMAL`.
-- Busy timeout: 5 seconds.
-- Database operations use `Arc<Mutex<Connection>>`; the desktop UI and background workers share the handle safely.
-- `Database::backup_to` and file-backed integrity checks use separate connections to avoid holding the UI connection during the whole file operation.
-- Writes that touch multiple tables are transactions.
-- `Database::open` creates missing parent directories, opens the file and applies migrations.
-- Migration state is recorded in `schema_migrations`. A database with a higher schema version than the running build is refused with a clear error.
-- The default Inbox is structural application data, seeded once by migration 1. No sample tasks or personal content are seeded.
+- File databases use WAL and `synchronous=NORMAL`; busy timeout is 5 seconds.
+- One connection is owned by `Database` inside `Arc<Mutex<Connection>>`; clones share it.
+- `Database::backup_to` and file-backed integrity checks use separate connections.
+- Multi-table writes are transactional. Migrations run in transactions and are recorded in `schema_migrations`.
+- A database with a higher schema version than the running build is refused.
+- Migration 1 seeds the structural Inbox list. Migration 7 seeds four meal slots. No sample tasks, diary entries, recipes or personal records are seeded.
 
-Canonical time rules:
+Canonical values:
 
-- Event/change timestamps are UTC RFC3339 strings with milliseconds (`to_rfc3339_opts(..., Millis, true)`).
-- Task due dates are local calendar dates stored as `YYYY-MM-DD` (no time or timezone).
-- Local-timezone conversion happens at display boundaries.
-- Backups use UTC in file names for uniqueness; Settings displays local times.
-
-Identifiers:
-
-- All entities use random UUIDv4 strings, exposed as typed wrappers in `pcc-tasks` (`TaskId`, `TaskListId`, `TaskCategoryId`, `SubtaskId`).
-- Default Inbox id is the literal `00000000-0000-4000-8000-000000000001`. It is a reserved structural id, not a random entity.
-- IDs are stable across edits and suitable for future synchronization adapters.
+- Event/change timestamps: UTC RFC3339 strings with milliseconds.
+- Task due dates, event dates, journal dates, routines, meal dates, project dates, maintenance dates: local calendar dates as `YYYY-MM-DD`.
+- Local-timezone display conversion happens at the UI boundary.
+- UUIDv4 strings are used for entity identifiers. The default Inbox id is `00000000-0000-4000-8000-000000000001`; default meal slots use `00000000-0000-4000-8000-000000000201` through `...204`.
 
 ## 3. Migration log
 
 | Version | Name | Summary |
 | --- | --- | --- |
-| 1 | `tasks_and_lists` | Creates `schema_migrations`, task lists, categories, tasks, subtasks, tags, join table, indexes and the default Inbox. |
+| 1 | `tasks_and_lists` | Schema migration table, Inbox, task lists, categories, tasks, subtasks, tags, `task_tags`. |
+| 2 | `goals_and_milestones` | Goals, goal milestones, and separate `goal_tasks` links. |
+| 3 | `calendar_events` | Local calendar events with optional start/end minute and recurrence fields. |
+| 4 | `journal_entries` | Daily entries, journal tags and polymorphic links to tasks/goals/projects. |
+| 5 | `projects_and_sessions` | Projects, project milestones, project sessions and `project_tasks`. |
+| 6 | `wellness_routines` | Routines and per-routine/per-date completion logs. |
+| 7 | `kitchen` | Ingredients, recipes, recipe ingredients, default/custom meal slots, meal-plan entries, supplements and shopping items. |
+| 8 | `inventory` | Inventory items and maintenance records. |
+| 9 | `saved_task_views` | Named saved task views with base kind and optional filters. |
 
 Rules:
 
-- Never edit a migration that has shipped. Append a new version.
-- Each migration runs in its own transaction and records `(version, name, applied_at)`.
-- Add a row to this log and update [AI_CONTEXT.md](AI_CONTEXT.md) for every schema change.
-- Data transforms inside migrations should be deterministic and tested on an existing database, not just a new one.
+- Never edit a shipped migration. Append a new version.
+- Add a row to this log for every schema change and update `DATA_MODEL.md`, `AI_CONTEXT.md` and `IMPLEMENTATION_STATUS.md`.
+- Each migration is transactional and deterministic.
+- Test upgrades from prior versions, not only fresh databases.
+- Write services and repositories against append-only changes; do not drop or rename released columns casually.
 
-Future migrations will cover goals, journal entries, calendar events, wellness records, kitchen/inventory tables, projects/time sessions and project-Git metadata. Do not pre-create tables for unapproved future features merely to look complete.
+## 4. Tables by module
 
-## 4. Schema version 1
+### Tasks and lists (migration 1 + saved views 9)
 
-### `schema_migrations`
+`task_lists(id, name UNIQUE NOCASE, color, is_default, created_at, updated_at)`
+`task_categories(id, name UNIQUE NOCASE, created_at)`
+`tasks(id, title, notes, list_id, category_id, priority, due_date, recurrence, recurrence_source_id, completed_at, created_at, updated_at)`
+`task_subtasks(id, task_id, title, completed, position, created_at, updated_at)`
+`tags(id, name UNIQUE NOCASE, created_at)`
+`task_tags(task_id, tag_id)`
+`saved_task_views(id, name UNIQUE NOCASE, kind, list_id, search, category_id, priority, tag, created_at, updated_at)`
 
-```text
-version      INTEGER PRIMARY KEY NOT NULL
-name         TEXT NOT NULL
-applied_at   TEXT NOT NULL
-```
+Key constraints:
 
-Created by the migration runner before applying app migrations.
+- `task_lists`: only one default via partial unique index; Inbox protected in the service; delete restricted while non-empty.
+- `tasks`: list FK restrict; category FK set null; recurrence source self-FK set null; priority in low/medium/high/urgent; recurrence in none/daily/weekly/monthly; recurring tasks require a due date.
+- `tasks` unique partial index prevents duplicate recurrence successors.
+- `task_subtasks` and `task_tags` cascade with their task; unused tags are cleaned by the service.
+- `saved_task_views.kind` is one of `all_open`, `today`, `this_week`, `upcoming`, `overdue`, `completed`, `list`. List/category FKs set null; the service only persists a list view with a valid list.
+- A name conflict is a database conflict and is surfaced to the user.
 
-### `task_lists`
+Saved-view filters map onto `TaskFilter` with status/due windows plus optional list/category/priority/tag/search. The mobile/sync boundary can reuse this model later.
 
-```text
-id            TEXT PRIMARY KEY NOT NULL
-name          TEXT NOT NULL COLLATE NOCASE UNIQUE
-color         TEXT NOT NULL
-is_default    INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0,1))
-created_at    TEXT NOT NULL
-updated_at    TEXT NOT NULL
-```
+### Goals (migration 2)
 
-Additional index:
+`goals(id, title, description, horizon, status, target_date, completed_at, created_at, updated_at)`
+`goal_milestones(id, goal_id, title, due_date, completed_at, position, created_at, updated_at)`
+`goal_tasks(goal_id, task_id, created_at)`
 
-```text
-CREATE UNIQUE INDEX idx_task_lists_single_default
-ON task_lists (is_default) WHERE is_default = 1;
-```
+- Horizon: `short`/`long`; status: `active`/`completed`/`archived`.
+- Milestones cascade with the goal and preserve manual ordering via `position`.
+- `goal_tasks` is a separate many-to-many link table; tasks are not altered by goal creation. The service enforces a single primary goal per task through `set_task_goal`.
+- Goal progress weights milestone completion and open/complete linked tasks.
 
-Rules:
+### Calendar (migration 3)
 
-- Names are unique case-insensitively.
-- Only one row can be the default list.
-- The default Inbox can be renamed/recoloured but cannot be deleted.
-- A non-empty list cannot be deleted; tasks must be moved or removed first.
-- `color` is validated in the service as `#RRGGBB` and normalised to uppercase.
+`calendar_events(id, title, notes, location, event_date, start_minute, end_minute, recurrence, recurrence_end_date, created_at, updated_at)`
 
-### `task_categories`
+- All-day events have both start/end NULL; timed events require `0 <= start < end <= 1440`.
+- Recurrence: none/daily/weekly/monthly; optional recurrence end date not before the event date.
+- Occurrences are expanded at read time, not stored. Recurrence series are edited/deleted as a whole.
+- Task due dates are projected in the UI from open tasks; they are not calendar rows.
 
-```text
-id         TEXT PRIMARY KEY NOT NULL
-name       TEXT NOT NULL COLLATE NOCASE UNIQUE
-created_at TEXT NOT NULL
-```
+### Journal (migration 4)
 
-Deleting a category sets `tasks.category_id` to NULL via foreign key; it does not delete tasks. There is no colour or ordering column yet.
+`journal_entries(id, entry_date UNIQUE, title, body, created_at, updated_at)`
+`journal_entry_tags(entry_id, tag_id)`
+`journal_entry_links(entry_id, target_type, target_id, created_at)`
 
-### `tasks`
+- One entry per date. Body is Markdown; title may be empty.
+- Tags reuse the global `tags` table and cascade with the entry.
+- Links use `target_type` in task/goal/project and preserve `target_id`. There is no target FK because the target may live in one of several tables; the UI shows "not found" when a target is missing.
+- Rendering/export is deterministic from the stored entry. Journal data is not sent to AI providers.
 
-```text
-id                    TEXT PRIMARY KEY NOT NULL
-title                 TEXT NOT NULL CHECK (length(trim(title)) > 0)
-notes                 TEXT NOT NULL DEFAULT ''
-list_id               TEXT NOT NULL
-category_id           TEXT
-priority              TEXT NOT NULL CHECK (priority IN ('low','medium','high','urgent'))
-due_date              TEXT
-recurrence            TEXT NOT NULL DEFAULT 'none'
-                      CHECK (recurrence IN ('none','daily','weekly','monthly'))
-recurrence_source_id  TEXT
-completed_at          TEXT
-created_at            TEXT NOT NULL
-updated_at            TEXT NOT NULL
-```
+### Projects and sessions (migration 5)
 
-Foreign keys:
+`projects(id, name, description, status, start_date, target_date, repo_path, notes, created_at, updated_at, completed_at)`
+`project_milestones(id, project_id, title, notes, due_date, completed_at, created_at, updated_at)`
+`project_sessions(id, project_id, started_at, ended_at, note)`
+`project_tasks(project_id, task_id, created_at)`
 
-- `list_id → task_lists(id) ON UPDATE CASCADE ON DELETE RESTRICT`
-- `category_id → task_categories(id) ON UPDATE CASCADE ON DELETE SET NULL`
-- `recurrence_source_id → tasks(id) ON UPDATE CASCADE ON DELETE SET NULL`
+- Status: active/paused/completed/archived. Date order is validated.
+- Status changes manage `completed_at` (preserved when archived; cleared when reactivated/paused).
+- Sessions allow `ended_at NULL` for the running timer. A partial unique index permits at most one active session.
+- Project task links are separate; the service enforces one primary project per task.
+- `repo_path` is a local filesystem path, not a remote URL. Git inspection is read-only and requires the repository root.
 
-Checks:
+### Wellness (migration 6)
 
-- due date, when present, must have SQL date-shape `YYYY-MM-DD`;
-- a recurring task must have a due date;
-- priority and recurrence values are constrained.
+`routines(id, name, description, schedule, weekdays, notes, archived, created_at, updated_at)`
+`wellness_logs(id, routine_id, log_date, completed_at, note, created_at, updated_at)`
 
-Indexes:
+- Schedule: `daily` or `weekly`; weekly requires one or more weekdays stored as 0–6 (Monday–Sunday).
+- Unique `(routine_id, log_date)` means a routine has at most one completion per date.
+- Logs cascade with the routine. There is no log of failed/off-schedule days; unchecking removes the completion.
 
-```text
-idx_tasks_due_date            (due_date)
-idx_tasks_completed_at        (completed_at)
-idx_tasks_list_id             (list_id)
-idx_tasks_category_id         (category_id)
-idx_tasks_recurrence_source   UNIQUE (recurrence_source_id)
-                              WHERE recurrence_source_id IS NOT NULL
-```
+### Kitchen (migration 7)
 
-Semantics:
+`ingredients(id, name, category, stock_quantity, stock_unit, reorder_threshold, notes, created_at, updated_at)`
+`recipes(id, name, description, base_servings, prep_minutes, cook_minutes, notes, created_at, updated_at)`
+`recipe_ingredients(id, recipe_id, ingredient_id, quantity, unit, note)`
+`meal_slots(id, name, position, created_at, updated_at)`
+`meal_plan_entries(id, plan_date, slot_id, recipe_id, servings, note, created_at, updated_at)`
+`supplements(id, name, dosage, unit, schedule, notes, active, created_at, updated_at)`
+`shopping_items(id, name, quantity, unit, checked, ingredient_id, created_at, updated_at)`
 
-- `completed_at` is NULL for open tasks and UTC for completed tasks.
-- Recurring task completion generates at most one successor. The successor has:
-  - a fresh task UUID;
-  - the next computed due date;
-  - the same title, notes, list, category, priority, recurrence and tags;
-  - reset subtasks with fresh ids;
-  - `recurrence_source_id = original task id`.
-- Completing the original a second time does not create another successor: the existing row with that source id is returned/used.
-- Reopening does not delete an already generated successor.
-- Service validation enforces title length (300), note length (50,000), tag limits (24 tags × 40 chars), subtask limit (50) and empty-input rules.
-- `TaskPriority` derives Low/Medium/High/Urgent; default Medium.
-- `TaskRecurrence` is None/Daily/Weekly/Monthly; default None.
-- Monthly recurrence advances by whole months and clamps to the last valid day. A future series-anchor field is needed to prevent drift after February-like months.
+Key constraints:
 
-### `task_subtasks`
+- Ingredient quantity/threshold must be non-negative; units are free text and non-empty.
+- Deleting an ingredient still referenced by a recipe is refused by foreign key (`ON DELETE RESTRICT`); deleting a shopping item's ingredient sets the link null.
+- Recipes replace their ingredient rows transactionally. Recipe lines allow duplicate ingredients; the service aggregates requirements.
+- Unit conversion is implemented for common mass/volume/count units. Incompatible units are a reported plan error, never silently converted.
+- A stock deduction uses one transaction and fails if current stock changed/unavailable. The UI requires confirmation first; there is no automatic consumption.
+- `meal_plan_entries` has a unique `(plan_date, slot_id)` and cascades with the recipe/slot.
+- Default slots are inserted structurally; users may add/rename/delete slots. Deleting a slot removes its planned entries after confirmation.
+- There is no stock-movement ledger in migration 7; stock is the current quantity plus explicit deduction operations. Ingredient stock editing also does not create an audit row in this version.
 
-```text
-id          TEXT PRIMARY KEY NOT NULL
-task_id     TEXT NOT NULL
-title       TEXT NOT NULL CHECK (length(trim(title)) > 0)
-completed   INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0,1))
-position    INTEGER NOT NULL DEFAULT 0
-created_at  TEXT NOT NULL
-updated_at  TEXT NOT NULL
-```
+### Inventory (migration 8)
 
-Foreign key:
+`inventory_items(id, name, kind, category, description, quantity, unit, location, min_quantity, notes, created_at, updated_at)`
+`inventory_maintenance(id, item_id, performed_on, description, cost, next_due_on, created_at)`
 
-- `task_id → tasks(id) ON UPDATE CASCADE ON DELETE CASCADE`
+- Kind: tool/equipment/component/consumable/other.
+- Quantity/threshold non-negative; cost non-negative; next maintenance date not before performed date.
+- Maintenance cascades with its item. Low stock is derived, not stored.
+- Dedicated manufacturer/model/part-number/purchase fields are not in this version; use description/notes.
 
-Index:
+## 5. Task filter semantics
 
-```text
-idx_task_subtasks_task_order (task_id, position)
-```
+`TaskFilter` supports:
 
-Subtask ids are preserved through edits when supplied. New subtasks receive UUIDs. The service deduplicates ids and initialises positions from display order.
-
-### `tags` and `task_tags`
-
-```text
-tags:
-id         TEXT PRIMARY KEY NOT NULL
-name       TEXT NOT NULL COLLATE NOCASE UNIQUE
-created_at TEXT NOT NULL
-
-task_tags:
-task_id TEXT NOT NULL
-tag_id  TEXT NOT NULL
-PRIMARY KEY (task_id, tag_id)
-FOREIGN KEY task_id → tasks(id) ON UPDATE CASCADE ON DELETE CASCADE
-FOREIGN KEY tag_id  → tags(id)  ON UPDATE CASCADE ON DELETE CASCADE
-```
-
-Index:
-
-```text
-idx_task_tags_tag_id (tag_id)
-```
-
-Tags are generated from task edits. The service removes leading `#`, trims, rejects commas/line breaks, limits length, case-insensitively deduplicates and sorts for display. Tag rows with no remaining joins are deleted. There is no separate tag-colour/management UI yet.
-
-## 5. Task filtering semantics
-
-`TaskFilter` composes:
-
-- status: Open / Completed / All;
-- due window:
-  - Today = `due_date = local today`;
-  - ThisWeek = due date within the Monday-to-Sunday calendar week containing today;
-  - Upcoming = `due_date > today`;
-  - Overdue = `due_date < today`;
-  - NoDue = `due_date IS NULL`;
+- status: open/completed/all;
+- due: any/today/this Monday–Sunday week/upcoming/overdue/no-date;
 - optional list, category, priority, tag;
-- case-insensitive search over title/notes using SQLite `instr(lower(...), lower(...))`;
-- optional SQL `LIMIT`.
+- case-insensitive search over title/notes;
+- optional SQL limit.
 
-Open tasks are ordered by nulls-last due date, then priority (urgent first), then creation time. Completed history is ordered by completion time descending. The current daily/weekly views are fixed filters over the same task table; saved user-defined view records are not yet implemented.
+Open tasks order by nulls-last due date, priority, then creation. Completed history orders by completion time descending. Saved views store a base kind plus optional search/category/priority/tag; the app applies the resulting filter.
 
 ## 6. Configuration file
 
 Default path: `~/.config/personal-command-center/config.toml`.
 
-Shape (abridged; the registry currently adds all module/widget entries):
+Abridged current shape:
 
 ```toml
-schema_version = 1
+schema_version = 2
 
 [appearance]
-theme = "dark"              # dark | light
-accent = "teal"             # teal | blue | violet | amber | rose
-density = "comfortable"     # comfortable | compact
+theme = "dark"
+accent = "teal"
+density = "comfortable"
 
 [window]
 width = 1440.0
@@ -276,20 +223,19 @@ last_module = "home"
 [[navigation.modules]]
 id = "home"
 visible = true
-# ... one entry per built-in module, in sidebar order
+# every registered module, in order
 
 [[dashboard.widgets]]
 id = "quick_capture"
 enabled = true
-size = "full"               # full | half
-# ... one entry per built-in widget
+size = "full"
+# every registered widget, in order
 
 [ai]
 panel_open = false
 provider = "deepseek"
 endpoint = "https://api.deepseek.com"
 model = "deepseek-chat"
-external_requests_enabled = false  # forced false in this phase
 
 [backup]
 auto_backup = true
@@ -297,78 +243,47 @@ interval_hours = 24
 
 [startup]
 launch_at_login = false
+
+[journal]
+prompts = ["What did I accomplish today?", "What did I learn?", "What problems did I encounter?", "What should I do tomorrow?", "Additional notes"]
 ```
 
-Important properties:
+Properties:
 
-- Every field has a serde default; the file can omit sections.
-- Unknown module/widget ids are preserved on save but ignored by current UI when they are not in the registry.
-- Missing built-in entries are appended during normalization.
-- Essential modules are forced visible.
-- Unavailable/planned widgets are forced disabled.
-- `schema_version` greater than the build's supported version is refused.
-- A malformed file yields an error; the app uses defaults in memory, disables writes for the session and shows a warning. It does not overwrite the file.
-- Saves are atomic: temp file → file sync → rename, mode 0600 on Unix.
-- Exactly one config write is debounced after changes. It is also flushed on exit.
-- No API keys or other secrets live in this file.
+- Every field has a serde default; sections can be missing.
+- Unknown module/widget ids are preserved; missing built-ins are appended.
+- Essential modules are always visible. Unavailable widgets are forced disabled.
+- Schema 2 upgrades from schema 1 by enabling newly available Home widgets (goal progress, journal, active projects, active timer, upcoming events, daily routines, meal plan, stock alerts) once, preserving order/width. Unknown ids remain preserved.
+- A schema newer than this build is refused.
+- Malformed files are not overwritten; the app uses in-memory defaults, disables saving and shows a warning.
+- Saves are atomic (temp → sync → rename), mode 0600 on Unix, debounced and flushed on exit.
+- AI keys are not part of this file. `external_requests_enabled` remains in the schema for compatibility but is not used to trigger requests; the app always requires an explicit Send.
+- The endpoint must be an `http://` or `https://` URL. A key-like value is masked in Settings and rejected as an endpoint; the app offers an explicit move-to-session-key action and resets the endpoint to the provider default.
+- Session API keys live only in memory in `SessionCredentialStore`.
 
-Configuration source of truth:
+## 7. Backup and recovery
 
-- appearance, module order/visibility, dashboard, AI preferences, backup preferences, startup preference: `config.toml`;
-- last module: `[navigation] last_module`;
-- AI panel visibility: `[ai] panel_open`;
-- window geometry/egui layout state: `window-state.ron` (framework-owned);
-- currently opened modal/editor contents: in-memory only and intentionally not persisted.
-
-## 7. Backup format
-
-- A backup is a normal standalone SQLite database file.
-- Name pattern: `pcc-backup-YYYYMMDD-HHMMSS.sqlite3` (UTC; suffix `-1`, `-2`, … if a name exists).
-- The successful backup process:
-  1. refuse an existing destination;
-  2. write SQLite backup pages to `<name>.partial`;
-  3. close the destination;
-  4. run `PRAGMA integrity_check`;
-  5. refuse to publish if the result is not exactly `ok`;
-  6. rename the verified partial file into place.
-- Automatic backups run at startup only when enabled and when the latest backup is older than the configured interval (default 24 hours).
-- Manual backups run from Settings. Checks and errors surface as toasts.
-- There is no backup deletion/retention UI and no automated restore yet.
-- Because backups use SQLite's backup API, WAL contents are included in the backup database.
-
-A manual restore while the application is closed is possible by replacing `pcc.sqlite3` with a verified backup. Automated restore is tracked as the next reliability task.
+- Backups are standalone SQLite files: `pcc-backup-YYYYMMDD-HHMMSS.sqlite3` with collision suffix.
+- Process: refuse overwrite → write to `.partial` → close → `PRAGMA integrity_check` → publish only on `ok` → atomic rename.
+- Automatic backups run at startup when enabled and older than the interval (default 24 hours).
+- Manual backup runs from Settings. There is no automated restore or retention UI yet.
+- WAL contents are included through SQLite's backup API.
+- Manual restore is possible while closed by replacing the database with a verified backup.
 
 ## 8. Eframe state
 
-`window-state.ron` is owned by eframe/egui and contains:
-
-- normal window geometry/position, scale factor and maximized/fullscreen state;
-- egui memory, including some panel/scroll/user-interface state.
-
-The app also has an explicit one-time maximize path for the first run when no state file exists. Once the state file exists, restored geometry is respected. This RON state is not a data backup and should not be edited as application configuration.
+`window-state.ron` is owned by eframe and stores window geometry, scale, maximized/fullscreen and egui memory. First launch can maximize once when no state exists. This is not a data backup.
 
 ## 9. Autostart entry
 
-Default, explicitly opt-in location:
+`$XDG_CONFIG_HOME/autostart/personal-command-center.desktop` contains standard desktop-entry fields and the marker `X-PCC-Managed=true`. The service refuses to overwrite/delete unmanaged files. Disabling removes only its own entry. Hyprland support is a copyable snippet; the app never edits Hyprland configuration.
 
-```text
-$XDG_CONFIG_HOME/autostart/personal-command-center.desktop
-```
+## 10. Integrity and limitations
 
-The file includes:
-
-- a `[Desktop Entry]` with name/exec/type/terminal/categories;
-- `Hidden=false` and `X-GNOME-Autostart-enabled=true`;
-- the marker `X-PCC-Managed=true`.
-
-The service refuses to overwrite/delete a file at that path without the marker. Disabling removes only that managed file. Hyprland users receive a copyable `exec-once = "..."` snippet only; the application never edits Hyprland config.
-
-## 10. Data integrity and recovery
-
-- `PRAGMA integrity_check` is available from Settings and runs in a background worker.
-- A backup is integrity-checked before publication.
-- Schema migration failures roll back their transaction.
+- `PRAGMA integrity_check` runs in the background from Settings.
+- Backup creation verifies integrity before publish.
+- Migration failures roll back.
 - Invalid config files are protected from overwrite.
-- Fatal database-open errors show a Retry/Quit screen with the diagnostic and instructions.
-- Automated restore is not implemented, so a corrupted live database currently requires manual recovery from a backup while the application is closed.
-- There is no encryption at rest in this milestone. Protect the filesystem account accordingly.
+- Automated restore/rollback of the live database is missing.
+- No encryption at rest. Protect the filesystem account and backups.
+- API keys are not written to the database or configuration; the AI chat transcript is in memory only.
