@@ -27,6 +27,7 @@ use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
 use crate::routine_editor::RoutineEditorState;
 use crate::saved_view_editor::SavedViewEditorState;
 use crate::search::SearchState;
+use crate::session_editor::SessionEditorState;
 use crate::state::{
     AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob,
     InventoryState, JournalState, KitchenState, PlanningState, ProjectState, RestoreJob,
@@ -81,6 +82,7 @@ pub(crate) struct PccApp {
     pub(crate) projects: ProjectState,
     pub(crate) project_editor: Option<ProjectEditorState>,
     pub(crate) project_milestone_editor: Option<ProjectMilestoneEditorState>,
+    pub(crate) session_editor: Option<SessionEditorState>,
     pub(crate) wellness: WellnessState,
     pub(crate) routine_editor: Option<RoutineEditorState>,
     pub(crate) kitchen: KitchenState,
@@ -169,6 +171,7 @@ impl PccApp {
             projects: ProjectState::new(),
             project_editor: None,
             project_milestone_editor: None,
+            session_editor: None,
             wellness: WellnessState::new(),
             routine_editor: None,
             kitchen: KitchenState::new(current_date),
@@ -285,6 +288,7 @@ impl PccApp {
             || self.event_editor.is_some()
             || self.project_editor.is_some()
             || self.project_milestone_editor.is_some()
+            || self.session_editor.is_some()
             || self.routine_editor.is_some()
             || self.saved_view_editor.is_some()
             || self.ingredient_editor.is_some()

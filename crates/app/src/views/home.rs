@@ -619,7 +619,10 @@ impl PccApp {
         let mut open_projects = false;
         let mut open_project = None;
         let mut stop = None;
+        let mut resume = false;
+        let mut discard = false;
         let session = self.projects.active_session.clone();
+        let paused = self.projects.paused_timer.clone();
         if session.is_some() {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_secs(1));
@@ -672,14 +675,60 @@ impl PccApp {
                         });
                     });
                 }
-                None => {
-                    ui.add_space(5.0);
-                    ui.label(
-                        RichText::new("No timer running. Start one from a project.")
-                            .size(12.0)
-                            .color(palette.muted),
-                    );
-                }
+                None => match paused {
+                    Some(paused) => {
+                        let project = self
+                            .projects
+                            .projects
+                            .iter()
+                            .find(|project| project.id == paused.project_id);
+                        let name = project
+                            .map(|project| project.name.as_str())
+                            .unwrap_or("Deleted project");
+                        ui.add_space(5.0);
+                        if ui
+                            .add(
+                                Label::new(
+                                    RichText::new(name).size(13.0).color(palette.text).strong(),
+                                )
+                                .sense(Sense::click()),
+                            )
+                            .on_hover_text("Open project")
+                            .clicked()
+                        {
+                            open_project = Some(paused.project_id);
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(format!(
+                                    "Paused · {}",
+                                    paused
+                                        .paused_at
+                                        .with_timezone(&chrono::Local)
+                                        .format("%d %b, %H:%M")
+                                ))
+                                .size(12.0)
+                                .color(palette.warning),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if ui.small_button("Discard").clicked() {
+                                    discard = true;
+                                }
+                                if ui.small_button("Resume").clicked() {
+                                    resume = true;
+                                }
+                            });
+                        });
+                    }
+                    None => {
+                        ui.add_space(5.0);
+                        ui.label(
+                            RichText::new("No timer running. Start one from a project.")
+                                .size(12.0)
+                                .color(palette.muted),
+                        );
+                    }
+                },
             }
         });
         if open_projects {
@@ -690,6 +739,12 @@ impl PccApp {
         }
         if let Some(session_id) = stop {
             self.stop_project_timer(session_id);
+        }
+        if resume {
+            self.resume_project_timer();
+        }
+        if discard {
+            self.discard_paused_project_timer();
         }
     }
 

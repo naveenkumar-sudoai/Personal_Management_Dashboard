@@ -54,10 +54,10 @@ Daily Markdown entry, editor/preview, autosave with errors, tags, search, links 
 
 Done: project records/status/dates/milestones, task links, Markdown notes, one active timer, session history, total tracked time, read-only local Git inspection and a Home timer widget.
 
+Done: pause/resume as session boundaries with a persisted singleton paused state, and a local-time session-correction modal.
+
 Remaining:
 
-- Pause/resume timer segments with one session history model that can represent gaps.
-- Manual time entry/correction UI (the service currently supports an explicit session-log call but no UI).
 - Better activity-history correlation between commits and sessions.
 - GitHub API integration (read-only) if later approved.
 - Project milestones and sessions are not projected into the calendar.
@@ -150,7 +150,7 @@ Remaining:
 
 1. AI application tools with permission tests.
 2. OS keyring support.
-3. Project timer pause/resume/manual corrections.
+3. Project activity feed and commit-to-session correlation.
 4. Recipe/ingredient photo attachments and recipe tags/categories.
 5. Inventory photo attachments and purchase history.
 6. Optional OS calendar notifications.

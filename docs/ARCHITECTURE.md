@@ -118,7 +118,7 @@ Service rules worth preserving:
 ### pcc-storage
 
 - `database.rs` — SQLite handle, pragmas, migration entry, integrity check, backup and validated restore with safety copy.
-- `migrations.rs` — append-only migrations 1–12.
+- `migrations.rs` — append-only migrations 1–13.
 - `sqlite_task_repository.rs`, `sqlite_goal_repository.rs`, `sqlite_calendar_repository.rs`, `sqlite_journal_repository.rs`, `sqlite_project_repository.rs`, `sqlite_wellness_repository.rs`, `sqlite_kitchen_repository.rs`, `sqlite_inventory_repository.rs`.
 - `time.rs` — UTC timestamp formatting/parsing.
 - `tests/` — end-to-end service/storage tests.
@@ -182,9 +182,10 @@ It refuses source builds, requires checksums, validates paths and never touches 
 - `main.rs` — CLI, path/config boot, eframe startup.
 - `app.rs` — `PccApp` construction, caches, module dispatch, fatal screen, exit hooks.
 - `state.rs` — workspace services and module cache states (planning, goals, calendar, journal, projects, wellness, kitchen, inventory, AI chat).
+- `session_editor.rs` — local-time correction modal for completed project sessions.
 - `actions.rs`, `goal_actions.rs`, `calendar_actions.rs` (including the periodic in-app reminder check), `journal_actions.rs`, `project_actions.rs`, `wellness_actions.rs`, `kitchen_actions.rs`, `inventory_actions.rs`, `saved_view_actions.rs`, `ai_actions.rs` — mutation/load/orchestration logic.
 - `background.rs` — backup, integrity and restore workers plus the blocked restore screen.
-- `dialogs.rs` — modal orchestration for tasks, goals, calendar, journal, projects, wellness, kitchen, inventory, saved views and confirmations.
+- `dialogs.rs` — modal orchestration for tasks, goals, calendar, journal, projects, session correction, wellness, kitchen, inventory, saved views and confirmations.
 - `task_editor.rs`, `goal_editor.rs`, `calendar_editor.rs`, `project_editor.rs`, `routine_editor.rs`, `kitchen_editors.rs`, `inventory_editors.rs`, `saved_view_editor.rs` — module editor UI.
 - `update.rs` — update phases, worker channels, install/rollback and restart helper.
 - `views/` — Home, Planning (Tasks/Goals), Calendar, Journal, Projects, Wellness, Kitchen, Inventory, AI Assistant, Settings, shell.

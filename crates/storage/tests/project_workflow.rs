@@ -159,3 +159,100 @@ fn timers_are_single_and_sessions_are_recorded() {
         .expect("complete");
     assert!(projects.start_session(project.id, "", now()).is_err());
 }
+
+#[test]
+fn pause_resume_segments_and_manual_correction_round_trip() {
+    let (projects, _tasks) = services();
+    let project = projects
+        .create_project(
+            ProjectDraft {
+                name: "Paused project".to_owned(),
+                ..ProjectDraft::new()
+            },
+            now(),
+        )
+        .expect("create project");
+    let first = projects
+        .start_session(project.id, "Focused", now())
+        .expect("start");
+    let paused = projects
+        .pause_session(first.id, now() + chrono::Duration::minutes(10))
+        .expect("pause");
+    assert_eq!(paused.duration(), Some(chrono::Duration::minutes(10)));
+    assert!(projects.active_session().expect("active").is_none());
+    assert_eq!(
+        projects
+            .paused_timer()
+            .expect("paused")
+            .expect("paused timer")
+            .project_id,
+        project.id
+    );
+    assert!(
+        projects
+            .update_session(
+                project.id,
+                paused.id,
+                now(),
+                now() + chrono::Duration::minutes(5),
+                "shortened",
+            )
+            .is_ok(),
+        "a completed session can be corrected"
+    );
+    let resumed = projects
+        .resume_paused_timer(now() + chrono::Duration::minutes(20))
+        .expect("resume");
+    assert_ne!(resumed.id, first.id);
+    assert!(resumed.is_active());
+    assert!(projects.paused_timer().expect("paused").is_none());
+    let stopped = projects
+        .stop_session(resumed.id, now() + chrono::Duration::minutes(35))
+        .expect("stop");
+    assert_eq!(stopped.duration(), Some(chrono::Duration::minutes(15)));
+
+    let corrected = projects
+        .update_session(
+            project.id,
+            stopped.id,
+            now() + chrono::Duration::minutes(20),
+            now() + chrono::Duration::minutes(40),
+            "Corrected duration",
+        )
+        .expect("correct session");
+    assert_eq!(corrected.duration(), Some(chrono::Duration::minutes(20)));
+    assert_eq!(corrected.note, "Corrected duration");
+    projects
+        .delete_session(corrected.id)
+        .expect("delete corrected session");
+
+    let active = projects
+        .start_session(project.id, "", now() + chrono::Duration::minutes(50))
+        .expect("start another");
+    assert!(
+        projects
+            .update_session(
+                project.id,
+                active.id,
+                now() + chrono::Duration::minutes(50),
+                now() + chrono::Duration::minutes(55),
+                "active",
+            )
+            .is_err(),
+        "the active timer must be stopped before correcting it"
+    );
+    projects
+        .pause_session(active.id, now() + chrono::Duration::minutes(55))
+        .expect("pause again");
+    projects
+        .start_session(
+            project.id,
+            "New timer",
+            now() + chrono::Duration::minutes(60),
+        )
+        .expect("starting a timer discards the paused state");
+    assert!(
+        projects.paused_timer().expect("paused").is_none(),
+        "starting a timer must clear the single paused state"
+    );
+}

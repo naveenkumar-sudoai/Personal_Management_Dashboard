@@ -36,7 +36,7 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | Calendar | Local events, recurrence, in-app reminders, task due dates and navigation | Available for the in-app scope; external sync missing |
 | Wellness | Custom daily/weekly routines and completion history | Available |
 | Kitchen | Ingredients with aliases/location/expiry, recipes/scaling, meal plans, supplements/history and shopping | Available for documented scope; no photos |
-| Projects | Projects, milestones, timer, sessions and read-only local Git | Available for local Git scope |
+| Projects | Projects, milestones, pause/resume timer segments, session correction and read-only local Git | Available for local Git scope; no GitHub remote API |
 | Journal | Markdown daily entries, prompts, search, links and export | Available; optional Obsidian linking missing |
 | Inventory | Personal tools/equipment, electronics components, part/purchase details and QR labels | Available for documented scope; no photo attachments |
 | AI Assistant | Optional explicit chat | Partial; chat with session keys, no tools/keyring |

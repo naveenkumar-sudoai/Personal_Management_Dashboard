@@ -3,8 +3,8 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use pcc_core::{PccError, Result};
 use pcc_life::{
-    Project, ProjectId, ProjectMilestone, ProjectMilestoneId, ProjectRepository, ProjectSession,
-    ProjectSessionId, ProjectStatus,
+    PausedProjectTimer, Project, ProjectId, ProjectMilestone, ProjectMilestoneId,
+    ProjectRepository, ProjectSession, ProjectSessionId, ProjectStatus,
 };
 use pcc_tasks::TaskId;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
@@ -273,6 +273,62 @@ impl ProjectRepository for SqliteProjectRepository {
             .optional()
             .map_err(|error| PccError::Database(format!("Read active session: {error}")))?;
         record.map(hydrate_session).transpose()
+    }
+
+    fn paused_timer(&self) -> Result<Option<PausedProjectTimer>> {
+        let connection = self.database.lock()?;
+        let record = connection
+            .query_row(
+                "SELECT project_id, paused_at, note FROM project_paused_timers WHERE id = 1",
+                [],
+                |row| {
+                    let project_id: String = row.get(0)?;
+                    Ok((
+                        project_id,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|error| PccError::Database(format!("Read paused project timer: {error}")))?;
+        record
+            .map(|(project_id, paused_at, note)| {
+                Ok(PausedProjectTimer {
+                    project_id: project_id.parse().map_err(|error| {
+                        PccError::Database(format!("Invalid paused project id: {error}"))
+                    })?,
+                    paused_at: parse_timestamp(&paused_at, "paused timer")?,
+                    note,
+                })
+            })
+            .transpose()
+    }
+
+    fn save_paused_timer(&self, paused: &PausedProjectTimer) -> Result<()> {
+        let connection = self.database.lock()?;
+        connection
+            .execute(
+                "INSERT INTO project_paused_timers (id, project_id, paused_at, note) \
+                 VALUES (1, ?1, ?2, ?3) \
+                 ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, \
+                    paused_at = excluded.paused_at, note = excluded.note",
+                params![
+                    paused.project_id.to_string(),
+                    format_timestamp(&paused.paused_at),
+                    paused.note,
+                ],
+            )
+            .map_err(|error| PccError::Database(format!("Save paused project timer: {error}")))?;
+        Ok(())
+    }
+
+    fn clear_paused_timer(&self) -> Result<()> {
+        let connection = self.database.lock()?;
+        connection
+            .execute("DELETE FROM project_paused_timers WHERE id = 1", [])
+            .map_err(|error| PccError::Database(format!("Clear paused project timer: {error}")))?;
+        Ok(())
     }
 
     fn save_session(&self, session: &ProjectSession) -> Result<()> {

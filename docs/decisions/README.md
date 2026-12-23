@@ -20,5 +20,6 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 | [0014](0014-configurable-global-shortcuts.md) | Configurable global shortcuts stored as validated text bindings |
 | [0015](0015-local-qr-inventory-labels.md) | Offline QR inventory labels derived from item data and exported as SVG |
 | [0016](0016-supplement-intake-history.md) | Supplement intake history with one mark per supplement/date |
+| [0017](0017-project-pause-segments-and-session-correction.md) | Pause/resume as persisted project-session segments and editable completed sessions |
 
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.

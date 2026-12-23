@@ -138,6 +138,18 @@ impl ProjectSession {
     }
 }
 
+/// A paused project timer. Starting/resuming creates a fresh session segment;
+/// pausing ends the current segment and remembers the project/note.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PausedProjectTimer {
+    /// Project that was being timed.
+    pub project_id: ProjectId,
+    /// When the timer was paused.
+    pub paused_at: DateTime<Utc>,
+    /// Note carried into the resumed session.
+    pub note: String,
+}
+
 /// A complete project aggregate.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
@@ -246,6 +258,12 @@ pub trait ProjectRepository: Send + Sync {
     fn sessions(&self, project_id: ProjectId) -> Result<Vec<ProjectSession>>;
     /// The single currently active timer, if any.
     fn active_session(&self) -> Result<Option<ProjectSession>>;
+    /// Paused timer, if one exists.
+    fn paused_timer(&self) -> Result<Option<PausedProjectTimer>>;
+    /// Insert or update the paused timer.
+    fn save_paused_timer(&self, paused: &PausedProjectTimer) -> Result<()>;
+    /// Remove the paused timer.
+    fn clear_paused_timer(&self) -> Result<()>;
     /// Insert or update a session.
     fn save_session(&self, session: &ProjectSession) -> Result<()>;
     /// Delete a session.
@@ -514,8 +532,44 @@ impl<R: ProjectRepository> ProjectService<R> {
             ended_at: None,
             note: normalize_session_note(note)?,
         };
+        self.repository.clear_paused_timer()?;
         self.repository.save_session(&session)?;
         Ok(session)
+    }
+
+    /// Current paused timer, if any.
+    pub fn paused_timer(&self) -> Result<Option<PausedProjectTimer>> {
+        self.repository.paused_timer()
+    }
+
+    /// Pause the running timer and remember the project/note.
+    pub fn pause_session(
+        &self,
+        session_id: ProjectSessionId,
+        now: DateTime<Utc>,
+    ) -> Result<ProjectSession> {
+        let stopped = self.stop_session(session_id, now)?;
+        let paused = PausedProjectTimer {
+            project_id: stopped.project_id,
+            paused_at: now,
+            note: stopped.note.clone(),
+        };
+        self.repository.save_paused_timer(&paused)?;
+        Ok(stopped)
+    }
+
+    /// Resume the paused timer as a new segment.
+    pub fn resume_paused_timer(&self, now: DateTime<Utc>) -> Result<ProjectSession> {
+        let paused = self
+            .repository
+            .paused_timer()?
+            .ok_or_else(|| PccError::not_found("There is no paused project timer."))?;
+        self.start_session(paused.project_id, &paused.note, now)
+    }
+
+    /// Discard the paused timer without starting a session.
+    pub fn discard_paused_timer(&self) -> Result<()> {
+        self.repository.clear_paused_timer()
     }
 
     /// Stop a running timer.
@@ -565,6 +619,41 @@ impl<R: ProjectRepository> ProjectService<R> {
         };
         self.repository.save_session(&session)?;
         Ok(session)
+    }
+
+    /// Correct a completed session's start/end/note.
+    pub fn update_session(
+        &self,
+        project_id: ProjectId,
+        session_id: ProjectSessionId,
+        started_at: DateTime<Utc>,
+        ended_at: DateTime<Utc>,
+        note: &str,
+    ) -> Result<ProjectSession> {
+        let existing = self
+            .sessions(project_id)?
+            .into_iter()
+            .find(|session| session.id == session_id)
+            .ok_or_else(|| PccError::not_found("That session no longer exists on this project."))?;
+        if existing.is_active() {
+            return Err(PccError::validation(
+                "Stop the running timer before editing its time.",
+            ));
+        }
+        if ended_at < started_at {
+            return Err(PccError::validation(
+                "A session cannot end before it starts.",
+            ));
+        }
+        let updated = ProjectSession {
+            id: session_id,
+            project_id,
+            started_at,
+            ended_at: Some(ended_at),
+            note: normalize_session_note(note)?,
+        };
+        self.repository.save_session(&updated)?;
+        Ok(updated)
     }
 
     /// Delete a session.

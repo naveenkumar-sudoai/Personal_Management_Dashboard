@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **12**.
+Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **13**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -17,7 +17,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Saved custom task views | Done |
 | Journal | Done, except optional Obsidian vault linking |
 | Calendar | Done for the implemented scope; in-app reminders, no external sync |
-| Projects, timer, sessions, read-only Git | Done for local Git; no GitHub remote API |
+| Projects, timer, sessions, read-only Git | Done for local Git; pause/resume and session correction; no GitHub remote API |
 | Wellness routines | Done |
 | Kitchen | Done for the implemented scope; aliases, location, expiry and supplement intake history; no photos/tags |
 | Inventory | Done for the implemented scope; part/purchase fields, datasheets and QR label export, no photo attachments |
@@ -76,14 +76,16 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 
 - Projects with description, dates, status, target date, repository path, Markdown notes and milestones.
 - Task-project links; task editor selects one primary project.
-- Timer with one active session globally, stop, session history and total tracked time. Starting another timer while one is running is refused.
+- Timer with one active session globally, Pause/Resume as session segments, Stop, session history and total tracked time. Starting another timer while one is running is refused.
+- A single paused timer persists across restart. Starting any new timer discards the paused state; pausing records the current segment and Resume starts a new segment.
+- Completed sessions can be corrected through a local-time modal (start/end/note); the active timer must be stopped before editing its time.
 - Timer start/stop validates project state; completed/archived projects cannot start timers.
 - Notes edited as Markdown and shown with the block-level previewer.
 - Read-only Git inspection in a background worker:
   - requires a repository root;
   - reports branch, HEAD, working-tree change count, ahead/behind, and up to five recent commits;
   - uses `GIT_OPTIONAL_LOCKS=0`, disables fsmonitor, disables redirects/network prompts and never runs mutating Git commands.
-- **Not implemented:** project pause/resume segments, manual time corrections, project-specific notes/history feed, GitHub API, commit-to-session correlations, and remote activity.
+- **Not implemented:** project-specific notes/history feed, GitHub API, commit-to-session correlations, and remote activity.
 
 ### Wellness
 
@@ -139,7 +141,7 @@ Registered but still unavailable: `wellness_ritual` (separate exercise/meditatio
 ### Storage and reliability
 
 - SQLite with bundled engine, WAL, `foreign_keys=ON`, 5-second busy timeout and transactions for multi-table writes.
-- Migrations 1–12 applied append-only.
+- Migrations 1–13 applied append-only.
 - Backup naming/creation, `.partial` staging, integrity verification, automatic startup backup and manual backup.
 - Integrity check in a background worker.
 - Confirmed restore from a backup list in Settings: the selected file is integrity-checked and schema-checked, a current-database safety backup is created first, the pages are copied into the live connection, pending migrations run, and a final integrity check runs. The app shows a blocking restore screen and returns to Home on success.
@@ -163,26 +165,26 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **113 tests**, 0 failed.
+Current suite: **115 tests**, 0 failed.
 
-- `pcc-app`: 12 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export plus app state)
+- `pcc-app`: 13 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing plus app state)
 - `pcc-core`: 13
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
-- `pcc-storage`: 31 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
+- `pcc-storage`: 32 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
 - `pcc-updates`: 13
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction and the inventory QR panel were not clicked through manually. Do not treat those UI paths as interactively exercised.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons and the session-correction modal were not clicked through manually. Do not treat those UI paths as interactively exercised.
 
 ## Known limitations and unfinished requirements
 
 1. Calendar reminders are in-app only and require PCC to be open; external calendar sync is still missing.
 2. AI application tools, OS keyring integration, streaming and provider-specific history are missing. Chat does not access local data.
 3. `recent_activity` and `wellness_ritual` Home widgets remain unavailable.
-4. Project pause/resume segments, manual corrections and GitHub remote activity are missing.
+4. GitHub remote activity, commit-to-session correlation and a project activity feed are missing.
 5. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
 6. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
 7. Optional Obsidian vault linking is missing.
@@ -199,7 +201,7 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 
 1. Implement the AI tool layer with enforced permission classes, explicit confirmation and data-minimisation tests.
 2. Add OS credential-manager support behind the existing credential-store trait.
-3. Refine project sessions (pause/resume/manual correction) and add focused project activity history.
+3. Add a project activity feed and commit-to-session correlation.
 4. Add recipe/ingredient photo attachments and recipe categories/tags.
 5. Add OS calendar notifications if the desktop integration is worth the platform surface.
 6. Add inventory photo attachments and purchase-history entries if they are worth the data footprint.

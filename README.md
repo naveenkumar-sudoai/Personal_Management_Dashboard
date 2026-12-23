@@ -6,7 +6,7 @@ Personal Command Center is **not** a generic dashboard, a Notion clone or a web 
 
 ## Current state — 0.2.1
 
-This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **12**; configuration schema version is **3**.
+This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **13**; configuration schema version is **3**.
 
 Implemented and tested:
 
@@ -15,7 +15,7 @@ Implemented and tested:
 - **Goals** — short/long-term goals, milestones, active/completed/archived states, target dates, task links and weighted progress.
 - **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, optional in-app reminder lead times, and open task due dates displayed automatically alongside events.
 - **Journal** — one Markdown entry per date, autosave with error reporting, editor and block-level preview, tags, search, task/goal/project links, previous/next/today navigation, configurable prompts, Markdown export and a Home shortcut.
-- **Projects** — records, active/paused/completed/archived states, dates, milestones, linked tasks, notes, timer, session history, and explicit read-only local Git inspection (branch, HEAD, working-tree count, ahead/behind, recent commits). Git inspection refuses non-root paths, disables fsmonitor and optional locks, and never fetches, commits, checks out or modifies files.
+- **Projects** — records, active/paused/completed/archived states, dates, milestones, linked tasks, notes, timer with pause/resume segment handling, session history, manual session-time correction, and explicit read-only local Git inspection (branch, HEAD, working-tree count, ahead/behind, recent commits). Git inspection refuses non-root paths, disables fsmonitor and optional locks, and never fetches, commits, checks out or modifies files.
 - **Wellness** — custom daily/weekly routines, weekday schedules, notes, daily completion marks and completion history.
 - **Kitchen** — pantry ingredients with stock units, low-stock thresholds, aliases, storage locations and expiry dates; unit-aware recipes, serving scaling, missing-ingredient calculation, confirmed stock deduction, custom meal slots and weekly planner, manual shopping list, missing-ingredient replenishment items and supplements with daily intake history. Unit conversion is explicit for common mass/volume/count units; incompatible units are reported rather than guessed.
 - **Inventory** — tools/equipment/components with quantities, units, locations, categories, low-stock filters, manufacturer/model/part/package fields, purchase date/price/source, datasheet URL, Markdown notes, maintenance records with next-due dates, and QR label preview/SVG export.
@@ -29,7 +29,7 @@ Known gaps, stated plainly:
 - Calendar reminders are in-app only while PCC is open; there are no operating-system notifications.
 - AI tools that read or write application records, and OS keyring integration, are not implemented. Chat is explicit and session-credential only.
 - Optional Obsidian vault linking is not implemented.
-- Bulk task actions, project pause/resume segments/manual time edits, ingredient photos, recipe photos/tags and inventory photo attachments are not implemented.
+- Bulk task actions, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
 - The repository has **no published GitHub release**. The update path is implemented and locally tested; the in-app check correctly reports that no release exists.
 - Gamification was deliberately deferred at the user's request.
 
@@ -158,7 +158,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **113 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **115 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

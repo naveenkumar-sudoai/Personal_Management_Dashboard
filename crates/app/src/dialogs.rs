@@ -17,6 +17,7 @@ use crate::project_editor::{
 use crate::routine_editor::{self, RoutineEditorAction};
 use crate::saved_view_editor::{self, SavedViewEditorAction};
 use crate::search::{self, SearchAction};
+use crate::session_editor::{self, SessionEditorAction};
 use crate::task_editor::{self, TaskEditorAction};
 
 impl PccApp {
@@ -127,6 +128,27 @@ impl PccApp {
                         }
                     }
                 }
+            }
+        }
+
+        if self.session_editor.is_some() {
+            let action = {
+                let editor = self
+                    .session_editor
+                    .as_mut()
+                    .expect("session editor presence was checked");
+                session_editor::show(ctx, editor, &palette)
+            };
+            match action {
+                SessionEditorAction::None => {}
+                SessionEditorAction::Cancel => self.session_editor = None,
+                SessionEditorAction::Save {
+                    project_id,
+                    session_id,
+                    started_at,
+                    ended_at,
+                    note,
+                } => self.save_project_session(project_id, session_id, started_at, ended_at, note),
             }
         }
 

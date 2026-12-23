@@ -596,6 +596,21 @@ CREATE INDEX idx_supplement_intakes_supplement_date
     ON supplement_intakes (supplement_id, taken_on DESC);
 "#,
     },
+    Migration {
+        version: 13,
+        name: "project_paused_timers",
+        sql: r#"
+CREATE TABLE project_paused_timers (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    project_id TEXT NOT NULL,
+    paused_at TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (project_id) REFERENCES projects (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **12**. Configuration schema **3**.
+SQLite schema **13**. Configuration schema **3**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -74,6 +74,7 @@ Canonical values:
 | 10 | `calendar_reminders` | Adds a bounded optional reminder lead time to calendar events. |
 | 11 | `inventory_part_details` | Adds manufacturer/model/part/package, purchase date/price/source and datasheet URL to inventory items. |
 | 12 | `kitchen_aliases_expiry_and_intakes` | Adds ingredient aliases, storage location and expiry, plus supplement intake history. |
+| 13 | `project_paused_timers` | Adds the single persisted paused project timer record. |
 
 Rules:
 
@@ -143,6 +144,7 @@ Saved-view filters map onto `TaskFilter` with status/due windows plus optional l
 `projects(id, name, description, status, start_date, target_date, repo_path, notes, created_at, updated_at, completed_at)`
 `project_milestones(id, project_id, title, notes, due_date, completed_at, created_at, updated_at)`
 `project_sessions(id, project_id, started_at, ended_at, note)`
+`project_paused_timers(id, project_id, paused_at, note)`
 `project_tasks(project_id, task_id, created_at)`
 
 - Status: active/paused/completed/archived. Date order is validated.

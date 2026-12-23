@@ -14,6 +14,7 @@ use pcc_life::{
 use crate::app::PccApp;
 use crate::confirm::ConfirmDialog;
 use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
+use crate::session_editor::SessionEditorState;
 use crate::state::{GitJob, ProjectGitState, ToastKind, now_utc};
 
 impl PccApp {
@@ -63,6 +64,7 @@ impl PccApp {
         let Some(selected) = self.projects.selected_id else {
             self.projects.sessions.clear();
             self.projects.active_session = None;
+            self.projects.paused_timer = None;
             self.projects.linked_tasks.clear();
             self.projects.detail_key = None;
             return;
@@ -74,6 +76,7 @@ impl PccApp {
             (|| -> pcc_core::Result<_> {
                 let sessions = workspace.projects.sessions(selected)?;
                 let active_session = workspace.projects.active_session()?;
+                let paused_timer = workspace.projects.paused_timer()?;
                 let task_ids = workspace.projects.linked_tasks(selected)?;
                 let mut linked_tasks = Vec::new();
                 for task_id in task_ids {
@@ -81,15 +84,16 @@ impl PccApp {
                         linked_tasks.push(task);
                     }
                 }
-                Ok((sessions, active_session, linked_tasks))
+                Ok((sessions, active_session, paused_timer, linked_tasks))
             })()
         } else {
             return;
         };
         match result {
-            Ok((sessions, active_session, linked_tasks)) => {
+            Ok((sessions, active_session, paused_timer, linked_tasks)) => {
                 self.projects.sessions = sessions;
                 self.projects.active_session = active_session;
+                self.projects.paused_timer = paused_timer;
                 self.projects.linked_tasks = linked_tasks;
                 self.projects.detail_key = Some((selected, self.data_version));
             }
@@ -314,6 +318,46 @@ impl PccApp {
         }
     }
 
+    pub(crate) fn open_session_editor(&mut self, session: &pcc_life::ProjectSession) {
+        self.close_other_modals();
+        self.session_editor = Some(SessionEditorState::from_session(session));
+    }
+
+    pub(crate) fn save_project_session(
+        &mut self,
+        project_id: ProjectId,
+        session_id: ProjectSessionId,
+        started_at: chrono::DateTime<chrono::Utc>,
+        ended_at: chrono::DateTime<chrono::Utc>,
+        note: String,
+    ) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                if let Some(editor) = self.session_editor.as_mut() {
+                    editor.error = Some("The database is unavailable.".to_owned());
+                }
+                return;
+            };
+            workspace
+                .projects
+                .update_session(project_id, session_id, started_at, ended_at, &note)
+        };
+        match result {
+            Ok(_) => {
+                self.session_editor = None;
+                self.invalidate_data();
+                self.toast(ToastKind::Success, "Work session corrected.");
+            }
+            Err(error) => {
+                if let Some(editor) = self.session_editor.as_mut() {
+                    editor.error = Some(error.to_string());
+                } else {
+                    self.toast(ToastKind::Error, error.to_string());
+                }
+            }
+        }
+    }
+
     pub(crate) fn start_project_timer(&mut self, project_id: ProjectId) {
         let result = {
             let Ok(workspace) = &self.workspace else {
@@ -345,6 +389,61 @@ impl PccApp {
                     .map(format_duration)
                     .unwrap_or_else(|| "0m".to_owned());
                 self.toast(ToastKind::Success, format!("Session recorded: {elapsed}."));
+            }
+            Err(error) => self.toast(ToastKind::Error, error.to_string()),
+        }
+    }
+
+    pub(crate) fn pause_project_timer(&mut self, session_id: ProjectSessionId) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.projects.pause_session(session_id, now_utc())
+        };
+        match result {
+            Ok(session) => {
+                self.invalidate_data();
+                let elapsed = session
+                    .duration()
+                    .map(format_duration)
+                    .unwrap_or_else(|| "0m".to_owned());
+                self.toast(
+                    ToastKind::Success,
+                    format!("Timer paused: {elapsed} recorded."),
+                );
+            }
+            Err(error) => self.toast(ToastKind::Error, error.to_string()),
+        }
+    }
+
+    pub(crate) fn resume_project_timer(&mut self) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.projects.resume_paused_timer(now_utc())
+        };
+        match result {
+            Ok(_) => {
+                self.invalidate_data();
+                self.toast(ToastKind::Success, "Timer resumed as a new segment.");
+            }
+            Err(error) => self.toast(ToastKind::Error, error.to_string()),
+        }
+    }
+
+    pub(crate) fn discard_paused_project_timer(&mut self) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.projects.discard_paused_timer()
+        };
+        match result {
+            Ok(()) => {
+                self.invalidate_data();
+                self.toast(ToastKind::Success, "Paused timer discarded.");
             }
             Err(error) => self.toast(ToastKind::Error, error.to_string()),
         }
@@ -446,6 +545,7 @@ impl PccApp {
         self.event_editor = None;
         self.project_editor = None;
         self.project_milestone_editor = None;
+        self.session_editor = None;
         self.ingredient_editor = None;
         self.recipe_editor = None;
         self.supplement_editor = None;

@@ -29,6 +29,10 @@ struct ProjectActions {
     open_task: Option<Task>,
     start_timer: bool,
     stop_timer: Option<pcc_life::ProjectSessionId>,
+    pause_timer: Option<pcc_life::ProjectSessionId>,
+    resume_timer: bool,
+    discard_paused_timer: bool,
+    edit_session: Option<ProjectSession>,
     inspect_git: bool,
 }
 
@@ -180,6 +184,7 @@ impl PccApp {
                 };
                 let sessions = self.projects.sessions.clone();
                 let active_session = self.projects.active_session.clone();
+                let paused_timer = self.projects.paused_timer.clone();
                 let linked_tasks = self.projects.linked_tasks.clone();
                 let git = self.projects.git.clone();
                 if active_session.is_some() {
@@ -234,6 +239,7 @@ impl PccApp {
                     &palette,
                     &project,
                     active_session.as_ref(),
+                    paused_timer.as_ref(),
                     &self.projects.projects,
                     &mut actions,
                 );
@@ -328,6 +334,18 @@ impl PccApp {
         if let Some(session_id) = actions.stop_timer {
             self.stop_project_timer(session_id);
         }
+        if let Some(session_id) = actions.pause_timer {
+            self.pause_project_timer(session_id);
+        }
+        if actions.resume_timer {
+            self.resume_project_timer();
+        }
+        if actions.discard_paused_timer {
+            self.discard_paused_project_timer();
+        }
+        if let Some(session) = actions.edit_session {
+            self.open_session_editor(&session);
+        }
         if actions.inspect_git
             && let Some(project) = selected.as_ref()
         {
@@ -399,6 +417,7 @@ fn timer_card(
     palette: &Palette,
     project: &Project,
     active_session: Option<&ProjectSession>,
+    paused_timer: Option<&pcc_life::PausedProjectTimer>,
     projects: &[Project],
     actions: &mut ProjectActions,
 ) {
@@ -417,6 +436,9 @@ fn timer_card(
                     Some(session) if session.project_id == project.id => {
                         if ui::secondary_button(ui, "Stop timer").clicked() {
                             actions.stop_timer = Some(session.id);
+                        }
+                        if ui.small_button("Pause").clicked() {
+                            actions.pause_timer = Some(session.id);
                         }
                         ui.label(
                             RichText::new(format!(
@@ -443,7 +465,40 @@ fn timer_card(
                         );
                     }
                     None => {
-                        if ui::primary_button(ui, palette, "Start timer").clicked() {
+                        if let Some(paused) = paused_timer
+                            && paused.project_id == project.id
+                        {
+                            if ui::secondary_button(ui, "Discard paused timer").clicked() {
+                                actions.discard_paused_timer = true;
+                            }
+                            if ui::primary_button(ui, palette, "Resume").clicked() {
+                                actions.resume_timer = true;
+                            }
+                            ui.label(
+                                RichText::new(format!(
+                                    "Paused · since {}",
+                                    paused
+                                        .paused_at
+                                        .with_timezone(&chrono::Local)
+                                        .format("%d %b, %H:%M")
+                                ))
+                                .size(11.0)
+                                .color(palette.warning),
+                            );
+                        } else if let Some(paused) = paused_timer {
+                            let other = projects
+                                .iter()
+                                .find(|project| project.id == paused.project_id)
+                                .map(|project| project.name.as_str())
+                                .unwrap_or("another project");
+                            ui.label(
+                                RichText::new(format!(
+                                    "Timer paused on {other}. Resume or discard it there."
+                                ))
+                                .size(11.0)
+                                .color(palette.muted),
+                            );
+                        } else if ui::primary_button(ui, palette, "Start timer").clicked() {
                             actions.start_timer = true;
                         }
                     }
@@ -756,6 +811,9 @@ fn session_card(
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(duration) = session.duration() {
+                        if ui.small_button("Edit").clicked() {
+                            actions.edit_session = Some(session.clone());
+                        }
                         ui.label(
                             RichText::new(format_duration_short(duration))
                                 .size(11.0)

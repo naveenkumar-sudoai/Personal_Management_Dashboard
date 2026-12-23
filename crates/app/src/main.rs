@@ -25,6 +25,7 @@ mod routine_editor;
 mod saved_view_actions;
 mod saved_view_editor;
 mod search;
+mod session_editor;
 mod shortcuts;
 mod state;
 mod task_editor;

@@ -44,8 +44,8 @@ pub use kitchen::{
     SupplementIntakeDraft, convert_unit,
 };
 pub use projects::{
-    Project, ProjectDraft, ProjectFilter, ProjectMilestone, ProjectMilestoneDraft,
-    ProjectRepository, ProjectService, ProjectSession, ProjectStatus,
+    PausedProjectTimer, Project, ProjectDraft, ProjectFilter, ProjectMilestone,
+    ProjectMilestoneDraft, ProjectRepository, ProjectService, ProjectSession, ProjectStatus,
 };
 pub use wellness::{
     Routine, RoutineDraft, RoutineSchedule, WellnessFilter, WellnessLog, WellnessRepository,
