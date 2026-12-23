@@ -44,7 +44,7 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 
 ## Current milestone scope
 
-Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.3.0 line adds goals, calendar events with in-app reminders, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with session-only credentials. AI application tools, OS notifications and several optional refinements remain. Native screens store no fake personal data.
+Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.3.1 line adds goals, calendar events with in-app reminders, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with session-only credentials. AI application tools, OS notifications and several optional refinements remain. Native screens store no fake personal data.
 
 V1 also has a user-level Linux package and desktop integration: a versioned
 `~/.local/opt/pcc` installation, stable launcher, application menu entry, icon

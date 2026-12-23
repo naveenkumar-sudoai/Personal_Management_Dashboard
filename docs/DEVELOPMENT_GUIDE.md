@@ -401,8 +401,8 @@ The distribution reference path is a versioned user-level tarball:
 ```bash
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.0/install.sh
+tar -xzf dist/pcc-0.3.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.1/install.sh
 ```
 
 The installer creates the versioned application tree, `current`/`previous` links,
@@ -418,7 +418,7 @@ XDG_DATA_HOME="$PWD/target/install-test/data" \
 XDG_CONFIG_HOME="$PWD/target/install-test/config" \
 PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
 PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
-./dist/pcc-0.3.0/install.sh
+./dist/pcc-0.3.1/install.sh
 ```
 
 The in-app flow is `Settings → Updates`:
