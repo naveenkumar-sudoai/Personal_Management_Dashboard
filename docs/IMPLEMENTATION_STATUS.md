@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.3.1**. Configuration schema: **4**. SQLite schema: **13**.
+Target version: **0.3.2**. Configuration schema: **4**. SQLite schema: **13**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -156,7 +156,7 @@ All registered home widgets are now available.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.3.1-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.3.2-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
 - No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
@@ -232,15 +232,15 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.3.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.1/install.sh
+tar -xzf dist/pcc-0.3.2-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.2/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main` at the end of the 0.3.1 implementation pass and is not pushed or tagged.
+- The repository is on `main` at the end of the 0.3.2 implementation pass and is not pushed or tagged.
 - All post-V1 implementation commits, including calendar reminders and safe restore, are local.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
-- A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.3.1 package is produced separately.
+- A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.3.2 package is produced separately.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.
