@@ -1,7 +1,7 @@
-//! The optional right-side assistant panel.
+//! The optional right-side assistant panel with explicit chat requests.
 
-use eframe::egui::{self, Align, Layout, RichText, ScrollArea, Ui};
-use pcc_integrations::AiProviderKind;
+use eframe::egui::{self, Align, Layout, RichText, ScrollArea, TextEdit, Ui};
+use pcc_integrations::{AiProviderKind, AiRole, CredentialRequirement, endpoint_is_http};
 
 use crate::app::PccApp;
 use crate::ui;
@@ -9,21 +9,37 @@ use crate::ui;
 impl PccApp {
     pub(crate) fn show_ai_panel(&mut self, ui: &mut Ui) {
         let palette = self.palette();
+        let ctx = ui.ctx().clone();
         let context_name = self
             .current_module_definition()
             .map(|definition| definition.name)
             .unwrap_or("Personal Command Center");
-        let provider_id = self.config.ai.provider.clone();
-        let provider = AiProviderKind::from_id(&provider_id);
+        let provider = AiProviderKind::from_id(&self.config.ai.provider);
         let model = self.config.ai.model.clone();
+        let key_loaded = self.ai_key_loaded();
+        let endpoint_is_url = endpoint_is_http(&self.config.ai.endpoint);
+        let endpoint_has_secret = !self.config.ai.endpoint.trim().is_empty() && !endpoint_is_url;
+        let busy = self.ai_chat.busy;
+        let error = self.ai_chat.error.clone();
+        let messages = self.ai_chat.messages.clone();
+        let provider_name = provider
+            .map(|kind| kind.descriptor().display_name)
+            .unwrap_or("Unknown provider");
+        let requires_key = provider.is_some_and(|kind| {
+            kind.descriptor().credential_requirement == CredentialRequirement::Required
+        });
         let mut close = false;
         let mut open_settings = false;
+        let mut send = false;
+        let mut use_key = false;
+        let mut forget_key = false;
+        let mut move_secret = false;
 
         egui::Panel::right("pcc_ai_panel")
             .resizable(true)
-            .default_size(360.0)
-            .min_size(300.0)
-            .max_size(480.0)
+            .default_size(380.0)
+            .min_size(320.0)
+            .max_size(520.0)
             .frame(
                 egui::Frame::new()
                     .fill(palette.card)
@@ -59,112 +75,171 @@ impl PccApp {
                         }
                     });
                 });
-
-                ui.add_space(10.0);
+                ui.add_space(8.0);
                 ui.separator();
-                ui.add_space(10.0);
+                ui.add_space(8.0);
 
-                let footer_height = 92.0;
-                let scroll_height = (ui.available_height() - footer_height).max(140.0);
+                let scroll_height = (ui.available_height() - 132.0).max(150.0);
                 ScrollArea::vertical()
                     .id_salt("ai_panel_scroll")
                     .auto_shrink([false, false])
                     .max_height(scroll_height)
+                    .stick_to_bottom(true)
                     .show(ui, |ui| {
-                        egui::Frame::new()
-                            .fill(palette.elevated)
-                            .corner_radius(egui::CornerRadius::same(10))
-                            .inner_margin(egui::Margin::symmetric(12, 10))
-                            .show(ui, |ui| {
+                        if messages.is_empty() {
+                            ui::card(&palette).show(ui, |ui| {
                                 ui.label(
-                                    RichText::new("Not connected")
-                                        .size(13.0)
+                                    RichText::new("Explicit chat")
+                                        .size(12.0)
                                         .color(palette.text)
                                         .strong(),
                                 );
-                                ui.add_space(2.0);
+                                ui.add_space(3.0);
                                 ui.label(
                                     RichText::new(
-                                        "Provider networking is scheduled for Phase 6. This build \
-                                         makes no AI network requests, including in the background.",
+                                        "Only this conversation is sent when you press Send. No local records or tools are available in this build, and no request runs in the background.",
                                     )
-                                    .size(11.5)
+                                    .size(11.0)
                                     .color(palette.muted),
                                 );
                             });
-
+                        }
+                        for message in &messages {
+                            ui.add_space(6.0);
+                            let (label, color) = match message.role {
+                                AiRole::User => ("You", palette.accent),
+                                AiRole::Assistant => ("Assistant", palette.text),
+                                AiRole::System => ("System", palette.muted),
+                            };
+                            ui.label(
+                                RichText::new(label)
+                                    .size(10.5)
+                                    .color(color)
+                                    .strong(),
+                            );
+                            ui.label(
+                                RichText::new(&message.content)
+                                    .size(11.8)
+                                    .color(if message.role == AiRole::User {
+                                        palette.text
+                                    } else {
+                                        palette.muted
+                                    }),
+                            );
+                        }
+                        if busy {
+                            ui.add_space(10.0);
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(
+                                    RichText::new("Waiting for the provider…")
+                                        .size(11.0)
+                                        .color(palette.muted),
+                                );
+                            });
+                        }
+                        if let Some(error) = &error {
+                            ui.add_space(10.0);
+                            ui.label(
+                                RichText::new(error)
+                                    .size(11.0)
+                                    .color(palette.danger),
+                            );
+                        }
                         ui.add_space(12.0);
-                        ui::section_label(ui, &palette, "Configured provider");
-                        ui.add_space(4.0);
-                        let (provider_name, provider_detail) = match provider {
-                            Some(kind) => (
-                                kind.descriptor().display_name,
-                                kind.descriptor().description,
-                            ),
-                            None => (
-                                "Unknown provider",
-                                "The configured provider id is not recognised by this build.",
-                            ),
-                        };
+                        ui::section_label(ui, &palette, "Provider");
                         ui.label(
                             RichText::new(provider_name)
-                                .size(13.0)
+                                .size(12.0)
                                 .color(palette.text),
                         );
-                        ui.label(
-                            RichText::new(provider_detail)
-                                .size(11.5)
-                                .color(palette.muted),
-                        );
                         if !model.trim().is_empty() {
-                            ui.add_space(2.0);
                             ui.label(
                                 RichText::new(format!("Model: {model}"))
-                                    .size(11.0)
+                                    .size(10.5)
                                     .color(palette.muted),
                             );
                         }
 
-                        ui.add_space(14.0);
-                        ui::section_label(ui, &palette, "Planned capabilities");
-                        ui.add_space(3.0);
-                        for capability in [
-                            "Search tasks and read goals",
-                            "Summarise project activity",
-                            "Find recipes and ingredients",
-                            "Draft journal entries",
-                            "Read inventory",
-                        ] {
+                        if endpoint_has_secret {
+                            ui.add_space(8.0);
                             ui.label(
-                                RichText::new(format!("·  {capability}"))
-                                    .size(11.5)
-                                    .color(palette.muted),
+                                RichText::new(
+                                    "The endpoint field does not look like an http(s) URL. If it contains an API key, do not send it as a URL. Move it to session credentials in AI settings.",
+                                )
+                                .size(11.0)
+                                .color(palette.warning),
                             );
+                            if ui::secondary_button(ui, "Move endpoint value to session key").clicked() {
+                                move_secret = true;
+                            }
                         }
-                        ui.add_space(10.0);
+
+                        if provider != Some(AiProviderKind::Local) {
+                            ui.add_space(8.0);
+                            if key_loaded {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new("Session key loaded")
+                                            .size(11.0)
+                                            .color(palette.success),
+                                    );
+                                    if ui.small_button("Forget").clicked() {
+                                        forget_key = true;
+                                    }
+                                });
+                            } else {
+                                ui::field_label(ui, &palette, "API key for this session");
+                                ui.add(
+                                    TextEdit::singleline(&mut self.ai_chat.key_input)
+                                        .hint_text("Paste key — never saved to disk")
+                                        .password(true)
+                                        .desired_width(f32::INFINITY),
+                                );
+                                if ui::secondary_button(ui, "Use key for this session").clicked() {
+                                    use_key = true;
+                                }
+                            }
+                        }
+                        ui.add_space(8.0);
                         ui.label(
                             RichText::new(
-                                "Every write will require confirmation, and deletion will require \
-                                 explicit confirmation. The assistant will use application \
-                                 services, never direct database access.",
+                                "Session-only credentials disappear when the app closes. The endpoint is a provider URL, not your API key.",
                             )
-                            .size(11.0)
+                            .size(10.5)
                             .color(palette.muted),
                         );
                     });
 
-                ui.add_space(8.0);
-                ui.separator();
-                ui.add_space(8.0);
-                if ui::secondary_button(ui, "AI settings").clicked() {
-                    open_settings = true;
-                }
                 ui.add_space(4.0);
-                ui.label(
-                    RichText::new("No API key is stored in configuration files.")
-                        .size(10.5)
-                        .color(palette.muted),
+                ui.separator();
+                ui.add_space(6.0);
+                ui.add(
+                    TextEdit::multiline(&mut self.ai_chat.input)
+                        .hint_text("Ask the assistant…")
+                        .desired_rows(2)
+                        .desired_width(f32::INFINITY),
                 );
+                ui.horizontal(|ui| {
+                    let can_send = !busy
+                        && !self.ai_chat.input.trim().is_empty()
+                        && provider.is_some()
+                        && provider != Some(AiProviderKind::Local)
+                        && endpoint_is_url
+                        && (!requires_key || key_loaded);
+                    if ui
+                        .add_enabled(can_send, egui::Button::new("Send"))
+                        .clicked()
+                    {
+                        send = true;
+                    }
+                    if ui::secondary_button(ui, "AI settings").clicked() {
+                        open_settings = true;
+                    }
+                    if busy {
+                        ui.spinner();
+                    }
+                });
             });
 
         if close {
@@ -172,6 +247,18 @@ impl PccApp {
         }
         if open_settings {
             self.navigate_to(pcc_core::SETTINGS_MODULE);
+        }
+        if use_key {
+            self.store_ai_key();
+        }
+        if forget_key {
+            self.forget_ai_key();
+        }
+        if move_secret {
+            self.move_endpoint_secret_to_session();
+        }
+        if send {
+            self.send_ai_message(&ctx);
         }
     }
 }

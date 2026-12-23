@@ -2442,6 +2442,9 @@ version = "0.1.0"
 dependencies = [
  "directories",
  "pcc-core",
+ "serde",
+ "serde_json",
+ "ureq",
  "uuid",
 ]
 

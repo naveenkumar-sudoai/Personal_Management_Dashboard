@@ -1,5 +1,6 @@
 //! Desktop application state, shell orchestration and task mutations.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
@@ -8,7 +9,7 @@ use pcc_core::{
     AppConfig, AppPaths, ConfigStore, HOME_MODULE, ModuleDefinition, PLANNING_MODULE,
     SETTINGS_MODULE, module,
 };
-use pcc_integrations::{AutostartService, AutostartStatus};
+use pcc_integrations::{AutostartService, AutostartStatus, SessionCredentialStore};
 use pcc_storage::IntegrityReport;
 use pcc_tasks::{TaskFilter, TaskStatusFilter};
 use pcc_updates::InstallLayout;
@@ -27,9 +28,9 @@ use crate::routine_editor::RoutineEditorState;
 use crate::saved_view_editor::SavedViewEditorState;
 use crate::search::SearchState;
 use crate::state::{
-    BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, InventoryState,
-    JournalState, KitchenState, PlanningState, ProjectState, TaskSummary, Toast, ToastKind,
-    WellnessState, Workspace, error_text, today_local,
+    AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob,
+    InventoryState, JournalState, KitchenState, PlanningState, ProjectState, TaskSummary, Toast,
+    ToastKind, WellnessState, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -84,6 +85,9 @@ pub(crate) struct PccApp {
     pub(crate) routine_editor: Option<RoutineEditorState>,
     pub(crate) kitchen: KitchenState,
     pub(crate) saved_view_editor: Option<SavedViewEditorState>,
+    pub(crate) ai_credentials: Arc<SessionCredentialStore>,
+    pub(crate) ai_chat: AiChatState,
+    pub(crate) ai_job: Option<AiJob>,
     pub(crate) ingredient_editor: Option<IngredientEditorState>,
     pub(crate) recipe_editor: Option<RecipeEditorState>,
     pub(crate) supplement_editor: Option<SupplementEditorState>,
@@ -168,6 +172,9 @@ impl PccApp {
             routine_editor: None,
             kitchen: KitchenState::new(current_date),
             saved_view_editor: None,
+            ai_credentials: Arc::new(SessionCredentialStore::new()),
+            ai_chat: AiChatState::default(),
+            ai_job: None,
             ingredient_editor: None,
             recipe_editor: None,
             supplement_editor: None,
@@ -621,6 +628,7 @@ impl eframe::App for PccApp {
         self.poll_background_jobs(&ctx);
         self.poll_update_job(&ctx);
         self.poll_git_job(&ctx);
+        self.poll_ai_job(&ctx);
         if matches!(
             self.update_state.phase,
             UpdatePhase::Installing | UpdatePhase::RollingBack
@@ -673,11 +681,10 @@ impl eframe::App for PccApp {
         {
             let _ = handle.join();
         }
-        if let Some(job) = self.projects.git_job.take()
-            && let Some(handle) = job.handle
-        {
-            let _ = handle.join();
-        }
+        // Git inspection and AI requests are read-only and may be waiting on an
+        // external command or network. Do not delay exit; the process ends them.
+        self.projects.git_job = None;
+        self.ai_job = None;
     }
 }
 

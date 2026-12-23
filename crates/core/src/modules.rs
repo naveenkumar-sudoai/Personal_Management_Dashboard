@@ -194,7 +194,7 @@ pub const MODULES: &[ModuleDefinition] = &[
         essential: false,
         status: ModuleStatus::Partial,
         phase: "Phase 6",
-        status_detail: "The panel shell and provider settings exist; no network requests are made yet.",
+        status_detail: "Explicit chat networking for DeepSeek and OpenAI-compatible endpoints is available with session-only credentials. Application tools and write actions are not implemented.",
     },
     ModuleDefinition {
         id: SETTINGS_MODULE,

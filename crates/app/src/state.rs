@@ -7,7 +7,7 @@ use std::time::{Instant, SystemTime};
 
 use chrono::{Datelike, Duration, NaiveDate, Utc};
 use pcc_core::{AppPaths, PccError, Result};
-use pcc_integrations::GitInspection;
+use pcc_integrations::{AiCompletionResponse, AiMessage, GitInspection};
 use pcc_life::{
     CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
     GoalService, GoalStatusFilter, Ingredient, InventoryItem, InventoryItemId, InventoryKind,
@@ -710,6 +710,22 @@ impl InventoryState {
             detail_key: None,
         }
     }
+}
+
+/// AI chat messages and session input. Nothing here is persisted.
+#[derive(Default)]
+pub(crate) struct AiChatState {
+    pub(crate) messages: Vec<AiMessage>,
+    pub(crate) input: String,
+    pub(crate) key_input: String,
+    pub(crate) busy: bool,
+    pub(crate) error: Option<String>,
+}
+
+/// Background explicit AI completion request.
+pub(crate) struct AiJob {
+    pub(crate) receiver: Receiver<std::result::Result<AiCompletionResponse, String>>,
+    pub(crate) handle: Option<JoinHandle<()>>,
 }
 
 /// A completed backup reported by a background thread.

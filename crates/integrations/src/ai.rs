@@ -236,9 +236,11 @@ pub fn descriptors() -> Vec<AiProviderDescriptor> {
         .collect()
 }
 
-/// Return an explicit error rather than pretending that a provider exists.
+/// Networked AI providers are implemented for explicit, user-triggered requests.
+///
+/// Application tools remain disabled; the current provider surface is chat-only.
 pub fn network_providers_enabled() -> bool {
-    false
+    true
 }
 
 /// Construct a not-enabled error for callers that accidentally attempt a request
@@ -278,9 +280,9 @@ mod tests {
     }
 
     #[test]
-    fn completions_are_not_network_enabled_in_phase_one() {
-        assert!(!network_providers_enabled());
-        let error = provider_not_implemented(AiProviderKind::DeepSeek);
+    fn network_providers_are_available_for_explicit_requests() {
+        assert!(network_providers_enabled());
+        let error = provider_not_implemented(AiProviderKind::Local);
         assert!(error.to_string().contains("no network request was made"));
     }
 }

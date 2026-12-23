@@ -1,6 +1,7 @@
 //! Personal Command Center desktop entry point.
 
 mod actions;
+mod ai_actions;
 mod app;
 mod background;
 mod backup;

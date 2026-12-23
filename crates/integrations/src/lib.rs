@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod ai;
+pub mod ai_http;
 pub mod autostart;
 pub mod git;
 
@@ -14,6 +15,9 @@ pub use ai::{
     AiProviderDescriptor, AiProviderKind, AiRole, AiTool, AiToolAccess, AiToolCall,
     AiToolDescriptor, AiToolResult, CredentialRequirement, descriptors, network_providers_enabled,
     provider_not_implemented,
+};
+pub use ai_http::{
+    HttpAiProvider, SessionCredentialStore, chat_completions_url, endpoint_is_http, provider,
 };
 pub use autostart::{AUTOSTART_FILE_NAME, AutostartService, AutostartStatus};
 pub use git::{GitCommit, GitInspection, inspect};

@@ -1,6 +1,6 @@
 //! The AI Assistant module page.
 
-use eframe::egui::{self, Checkbox, RichText, ScrollArea, Ui};
+use eframe::egui::{self, RichText, ScrollArea, Ui};
 use pcc_core::SETTINGS_MODULE;
 use pcc_integrations::AiProviderKind;
 
@@ -28,8 +28,7 @@ impl PccApp {
                 );
                 ui.label(
                     RichText::new(
-                        "An optional assistant that will use explicit application services, not \
-                         your database directly.",
+                        "An optional, explicit chat assistant. Application tools are not enabled in this build, so it cannot read or change local records.",
                     )
                     .size(12.5)
                     .color(palette.muted),
@@ -58,9 +57,7 @@ impl PccApp {
                     });
                     ui.label(
                         RichText::new(
-                            "The panel can be opened from any module. It shows the current \
-                             module context and provider settings; it does not send a prompt in \
-                             this milestone.",
+                            "The right-side panel is the chat surface. Messages are sent only when you press Send. No AI request runs automatically.",
                         )
                         .size(12.0)
                         .color(palette.muted),
@@ -128,16 +125,16 @@ impl PccApp {
                         }
                     }
                     ui.add_space(8.0);
-                    let mut unavailable = false;
-                    ui.add_enabled(
-                        false,
-                        Checkbox::new(&mut unavailable, "Provider connection (Phase 6)"),
+                    ui.label(
+                        RichText::new(
+                            "Explicit chat networking is available for DeepSeek and OpenAI-compatible endpoints. Credentials are session-only; the endpoint field must be an http(s) URL, not an API key.",
+                        )
+                        .size(11.0)
+                        .color(palette.muted),
                     );
                     ui.label(
                         RichText::new(
-                            "No AI network client is included in Phase 1. No AI request is made, \
-                             automatically or otherwise. API credentials are not stored in \
-                             config.toml.",
+                            "Application tools and write actions are not enabled. This build sends only the visible conversation, never local records.",
                         )
                         .size(11.0)
                         .color(palette.muted),
@@ -200,8 +197,7 @@ impl PccApp {
                 ui.add_space(12.0);
                 ui.label(
                     RichText::new(
-                        "The current milestone implements the panel UI, settings and contracts. \
-                         No AI provider networking is active.",
+                        "Provider networking is explicit and chat-only. Tool execution, write actions and operating-system credential-manager integration remain future work.",
                     )
                     .size(10.5)
                     .color(palette.muted),

@@ -15,18 +15,24 @@ impl PccApp {
     pub(super) fn settings_ai(&mut self, ui: &mut Ui, palette: &Palette) {
         let previous_provider = self.config.ai.provider.clone();
         let mut changed = false;
+        let mut use_key = false;
+        let mut forget_key = false;
+        let mut move_secret = false;
+        let endpoint_suspicious = !self.config.ai.endpoint.trim().is_empty()
+            && !pcc_integrations::endpoint_is_http(&self.config.ai.endpoint);
+        let key_loaded = self.ai_key_loaded();
+        let provider_is_local = self.config.ai.provider == AiProviderKind::Local.id();
 
         settings_card(
             ui,
             palette,
             "✦",
             "AI Assistant",
-            "Optional and provider-independent. AI networking is not implemented in this milestone; no AI request is made and no API key is stored.",
+            "Optional and explicit. Chat requests run only after you press Send; application tools are not enabled in this build.",
             |ui| {
                 ui.label(
                     RichText::new(
-                        "Provider and model preferences are saved for Phase 6. They are not used \
-                         to contact any service in this build.",
+                        "Provider and model preferences are saved in config.toml. API keys are session-only and are never written to disk.",
                     )
                     .size(11.5)
                     .color(palette.muted),
@@ -66,10 +72,11 @@ impl PccApp {
                 ui.add_space(8.0);
                 ui.columns(2, |columns| {
                     columns[0].vertical(|ui| {
-                        ui::field_label(ui, palette, "Endpoint");
+                        ui::field_label(ui, palette, "Endpoint URL");
                         let response = ui.add(
                             TextEdit::singleline(&mut self.config.ai.endpoint)
-                                .hint_text("https://…")
+                                .hint_text("https://api.deepseek.com")
+                                .password(endpoint_suspicious)
                                 .desired_width(f32::INFINITY),
                         );
                         changed |= response.changed();
@@ -84,30 +91,70 @@ impl PccApp {
                         changed |= response.changed();
                     });
                 });
+                if endpoint_suspicious {
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(
+                            "The endpoint field is not an http(s) URL and is being masked. If it contains an API key, move it to session credentials and reset the endpoint. Keys do not belong in config.toml.",
+                        )
+                        .size(11.0)
+                        .color(palette.warning),
+                    );
+                    if ui::secondary_button(ui, "Move to session key and reset endpoint").clicked()
+                    {
+                        move_secret = true;
+                    }
+                } else {
+                    ui.label(
+                        RichText::new(
+                            "Use the provider's base URL. Real AI chat requests must be explicitly sent from the assistant panel.",
+                        )
+                        .size(10.5)
+                        .color(palette.muted),
+                    );
+                }
 
-                ui.add_space(8.0);
-                let mut unavailable = false;
-                ui.add_enabled(
-                    false,
-                    Checkbox::new(
-                        &mut unavailable,
-                        "Allow external requests (not available in Phase 1)",
-                    ),
-                );
-                ui.label(
-                    RichText::new(
-                        "External requests will always be explicit. There is no automatic or \
-                         background AI request.",
-                    )
-                    .size(10.5)
-                    .color(palette.muted),
-                );
+                if !provider_is_local {
+                    ui.add_space(10.0);
+                    ui::field_label(ui, palette, "Session API key");
+                    if key_loaded {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new("A key is loaded for this session")
+                                    .size(11.5)
+                                    .color(palette.success),
+                            );
+                            if ui.small_button("Forget").clicked() {
+                                forget_key = true;
+                            }
+                        });
+                    } else {
+                        ui.add(
+                            TextEdit::singleline(&mut self.ai_chat.key_input)
+                                .hint_text("Paste the key — not saved to disk")
+                                .password(true)
+                                .desired_width(360.0),
+                        );
+                        if ui::secondary_button(ui, "Use key for this session").clicked() {
+                            use_key = true;
+                        }
+                    }
+                    ui.label(
+                        RichText::new(
+                            "Session credentials disappear when the app closes. If the key belongs in the operating-system credential manager, that adapter is still a future enhancement.",
+                        )
+                        .size(10.5)
+                        .color(palette.muted),
+                    );
+                }
+                if let Some(error) = &self.ai_chat.error {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(error).size(11.0).color(palette.danger));
+                }
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(
-                        "API credentials will use the operating-system credential manager. \
-                         If it is unavailable, the future UI must offer a session-only credential \
-                         instead of writing a plaintext key.",
+                        "No request runs automatically or in the background. The current assistant has no application tools and cannot read local records.",
                     )
                     .size(10.5)
                     .color(palette.muted),
@@ -139,6 +186,15 @@ impl PccApp {
             changed = true;
         }
 
+        if use_key {
+            self.store_ai_key();
+        }
+        if forget_key {
+            self.forget_ai_key();
+        }
+        if move_secret {
+            self.move_endpoint_secret_to_session();
+        }
         if changed {
             self.mark_config_dirty();
         }
