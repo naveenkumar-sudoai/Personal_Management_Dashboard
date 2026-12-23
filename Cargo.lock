@@ -2423,6 +2423,7 @@ dependencies = [
  "pcc-updates",
  "qrcode",
  "semver",
+ "serde_json",
  "uuid",
 ]
 

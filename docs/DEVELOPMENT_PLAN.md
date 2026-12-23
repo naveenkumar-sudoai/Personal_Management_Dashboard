@@ -95,8 +95,7 @@ Done: explicit DeepSeek/OpenAI-compatible chat networking, session-only credenti
 
 Remaining:
 
-- AI application tool layer with enforced read-only/confirmation/destructive permissions.
-- Data-minimisation rules/tests for tool results.
+- AI write/delete tool layer with enforced confirmation/destructive permissions.
 - OS credential-manager integration behind `AiCredentialStore`.
 - Optional provider streaming/history.
 - Optional read-only GitHub API integration.
@@ -147,7 +146,7 @@ Remaining:
 
 ## Immediate next tasks
 
-1. AI application tools with permission tests.
+1. AI write/delete tools with confirmation and audit tests.
 2. OS keyring support.
 3. Project activity feed and commit-to-session correlation.
 4. Recipe/ingredient photo attachments and recipe tags/categories.

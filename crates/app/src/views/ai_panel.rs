@@ -20,6 +20,7 @@ impl PccApp {
         let endpoint_is_url = endpoint_is_http(&self.config.ai.endpoint);
         let endpoint_has_secret = !self.config.ai.endpoint.trim().is_empty() && !endpoint_is_url;
         let busy = self.ai_chat.busy;
+        let tool_rounds = self.ai_chat.tool_rounds;
         let error = self.ai_chat.error.clone();
         let messages = self.ai_chat.messages.clone();
         let provider_name = provider
@@ -97,7 +98,7 @@ impl PccApp {
                                 ui.add_space(3.0);
                                 ui.label(
                                     RichText::new(
-                                        "Only this conversation is sent when you press Send. No local records or tools are available in this build, and no request runs in the background.",
+                                        "Only this conversation is sent when you press Send. The assistant may call read-only local tools for tasks, goals, calendar, projects, journal titles/tags and low-stock inventory. It cannot edit or delete records. No request runs in the background.",
                                     )
                                     .size(11.0)
                                     .color(palette.muted),
@@ -110,6 +111,7 @@ impl PccApp {
                                 AiRole::User => ("You", palette.accent),
                                 AiRole::Assistant => ("Assistant", palette.text),
                                 AiRole::System => ("System", palette.muted),
+                                AiRole::Tool => ("Local tool", palette.muted),
                             };
                             ui.label(
                                 RichText::new(label)
@@ -132,9 +134,13 @@ impl PccApp {
                             ui.horizontal(|ui| {
                                 ui.spinner();
                                 ui.label(
-                                    RichText::new("Waiting for the provider…")
-                                        .size(11.0)
-                                        .color(palette.muted),
+                                    RichText::new(if tool_rounds > 0 {
+                                        "Reading local data…"
+                                    } else {
+                                        "Waiting for the provider…"
+                                    })
+                                    .size(11.0)
+                                    .color(palette.muted),
                                 );
                             });
                         }

@@ -28,7 +28,7 @@ impl PccApp {
                 );
                 ui.label(
                     RichText::new(
-                        "An optional, explicit chat assistant. Application tools are not enabled in this build, so it cannot read or change local records.",
+                        "An optional, explicit chat assistant with read-only local tools for tasks, goals, calendar, projects, journal metadata and low-stock inventory. It cannot create, edit or delete records.",
                     )
                     .size(12.5)
                     .color(palette.muted),
@@ -134,7 +134,7 @@ impl PccApp {
                     );
                     ui.label(
                         RichText::new(
-                            "Application tools and write actions are not enabled. This build sends only the visible conversation, never local records.",
+                            "The assistant can read limited local records only through the provided read-only tools when you press Send. It cannot create, edit or delete records. Tool results are sent to the configured provider as part of that explicit chat.",
                         )
                         .size(11.0)
                         .color(palette.muted),
@@ -152,11 +152,10 @@ impl PccApp {
                     );
                     ui.add_space(4.0);
                     for rule in [
-                        "AI will use documented application services and tools, never SQLite directly.",
-                        "Read-only tool calls run only with the user's permission.",
-                        "Creating or editing a record requires confirmation.",
-                        "Deleting a record requires explicit confirmation.",
-                        "Only the minimum necessary context will be sent to an external provider.",
+                        "AI tools call documented application services, never SQLite directly.",
+                        "Read-only tools run only after the user presses Send.",
+                        "Write and delete tools are not enabled in this build.",
+                        "Only the minimum local records needed for the request are returned to the model.",
                         "There are no automatic background AI requests.",
                     ] {
                         ui.label(
@@ -171,7 +170,7 @@ impl PccApp {
                 ui::card(&palette).show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
                     ui.label(
-                        RichText::new("Planned tool surface")
+                        RichText::new("Available read-only tools")
                             .size(15.0)
                             .color(palette.text)
                             .strong(),
@@ -179,7 +178,7 @@ impl PccApp {
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(
-                            "Search and create tasks · read goals · read projects and summarise activity · search ingredients and recipes · draft journal entries · read inventory · help organise schedules.",
+                            "tasks.search · goals.list · calendar.upcoming · projects.list · journal.recent · inventory.low_stock",
                         )
                         .size(11.5)
                         .color(palette.muted),

@@ -752,9 +752,11 @@ impl InventoryState {
 #[derive(Default)]
 pub(crate) struct AiChatState {
     pub(crate) messages: Vec<AiMessage>,
+    pub(crate) protocol: Vec<AiMessage>,
     pub(crate) input: String,
     pub(crate) key_input: String,
     pub(crate) busy: bool,
+    pub(crate) tool_rounds: u8,
     pub(crate) error: Option<String>,
 }
 

@@ -12,7 +12,7 @@ Each module has a README covering purpose, current status, data, code, tests and
 | Projects | Available for local read-only Git scope | [projects](projects/README.md) |
 | Journal | Available; optional vault linking missing | [journal](journal/README.md) |
 | Inventory | Available for documented scope | [inventory](inventory/README.md) |
-| AI Assistant | Partial (chat only, no tools/keyring) | [ai-assistant](ai-assistant/README.md) |
+| AI Assistant | Partial (explicit chat + read-only tools; no write tools/keyring) | [ai-assistant](ai-assistant/README.md) |
 | Settings | Available; OS keyring/refinements missing | [settings](settings/README.md) |
 
 Project-wide rules live in [AGENTS.md](../../AGENTS.md), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATA_MODEL.md](../DATA_MODEL.md), [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) and [MODULE_REGISTRY.md](../MODULE_REGISTRY.md).

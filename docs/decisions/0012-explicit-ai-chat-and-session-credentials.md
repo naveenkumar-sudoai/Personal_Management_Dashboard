@@ -1,6 +1,6 @@
 # ADR 0012 — Explicit AI chat with session-only credentials and no tools
 
-- Status: Accepted
+- Status: Accepted; the "no tools" restriction was superseded for read-only tools by ADR 0020.
 - Date: 2026-12-23
 
 ## Context

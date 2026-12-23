@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **120 tests**.
+The current verification passes formatting, check, clippy and **124 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -172,7 +172,8 @@ crates/app
   src/search.rs          global search
   src/confirm.rs         destructive confirmation
   src/backup.rs          backup naming/discovery
-  src/ai_actions.rs      explicit AI chat/job/credential actions
+  src/ai_actions.rs      explicit AI chat/job/credential actions and tool loop
+  src/ai_tools.rs        allow-listed read-only local AI tools
   src/calendar_actions.rs, journal_actions.rs, goal_actions.rs, project_actions.rs,
   wellness_actions.rs, kitchen_actions.rs, inventory_actions.rs, saved_view_actions.rs
   src/views/             module views (home, planning, calendar, journal, projects,

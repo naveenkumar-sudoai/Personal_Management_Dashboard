@@ -1,8 +1,8 @@
 //! Provider-independent AI interfaces.
 //!
-//! **Status:** Phase 1 defines the contracts and provider metadata only. There is
-//! no HTTP client, no API-key input and no background request in this build.
-//! Phase 6 will implement providers against this interface.
+//! **Status:** contracts, explicit provider networking and read-only application
+//! tool calls are implemented. Write/destructive tools and OS keyring support
+//! remain future work.
 //!
 //! Future AI implementations must:
 //! - read and write only through application services, never the database;
@@ -115,6 +115,8 @@ pub enum AiRole {
     User,
     /// Assistant output.
     Assistant,
+    /// A local read-only tool result.
+    Tool,
 }
 
 /// One message passed to a provider.
@@ -122,8 +124,75 @@ pub enum AiRole {
 pub struct AiMessage {
     /// Speaker role.
     pub role: AiRole,
-    /// Message text.
+    /// Message text or tool-result JSON.
     pub content: String,
+    /// Tool call id for a `Tool` message.
+    pub tool_call_id: Option<String>,
+    /// Tool name for a `Tool` message (used for display).
+    pub name: Option<String>,
+    /// Tool calls requested by an assistant message.
+    pub tool_calls: Vec<AiToolCall>,
+}
+
+impl AiMessage {
+    /// Build a system instruction message.
+    pub fn system(content: impl Into<String>) -> Self {
+        Self {
+            role: AiRole::System,
+            content: content.into(),
+            tool_call_id: None,
+            name: None,
+            tool_calls: Vec::new(),
+        }
+    }
+
+    /// Build a user message.
+    pub fn user(content: impl Into<String>) -> Self {
+        Self {
+            role: AiRole::User,
+            content: content.into(),
+            tool_call_id: None,
+            name: None,
+            tool_calls: Vec::new(),
+        }
+    }
+
+    /// Build an assistant text message.
+    pub fn assistant(content: impl Into<String>) -> Self {
+        Self {
+            role: AiRole::Assistant,
+            content: content.into(),
+            tool_call_id: None,
+            name: None,
+            tool_calls: Vec::new(),
+        }
+    }
+
+    /// Build an assistant message containing requested tool calls.
+    pub fn assistant_tool_calls(content: impl Into<String>, tool_calls: Vec<AiToolCall>) -> Self {
+        Self {
+            role: AiRole::Assistant,
+            content: content.into(),
+            tool_call_id: None,
+            name: None,
+            tool_calls,
+        }
+    }
+
+    /// Build a read-only tool result message.
+    pub fn tool(
+        name: impl Into<String>,
+        tool_call_id: impl Into<String>,
+        content: impl Into<String>,
+    ) -> Self {
+        Self {
+            role: AiRole::Tool,
+            content: content.into(),
+            tool_call_id: Some(tool_call_id.into()),
+            name: Some(name.into()),
+            tool_calls: Vec::new(),
+        }
+    }
 }
 
 /// A provider-independent completion request.
@@ -142,6 +211,8 @@ pub struct AiCompletionRequest {
 /// A tool call requested by a model.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AiToolCall {
+    /// Provider-assigned call id used when returning the result.
+    pub id: String,
     /// Tool name.
     pub name: String,
     /// JSON-encoded arguments. The application validates this against the tool's
@@ -204,6 +275,8 @@ pub struct AiToolDescriptor {
     pub name: &'static str,
     /// Description shown to the model.
     pub description: &'static str,
+    /// JSON Schema object describing accepted arguments.
+    pub parameters_json: &'static str,
     /// Safety classification.
     pub access: AiToolAccess,
 }
@@ -238,7 +311,7 @@ pub fn descriptors() -> Vec<AiProviderDescriptor> {
 
 /// Networked AI providers are implemented for explicit, user-triggered requests.
 ///
-/// Application tools remain disabled; the current provider surface is chat-only.
+/// Application tools are read-only and explicitly invoked from a user Send.
 pub fn network_providers_enabled() -> bool {
     true
 }

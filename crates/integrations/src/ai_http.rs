@@ -164,7 +164,11 @@ impl AiProvider for HttpAiProvider {
                 let Some(name) = function.get("name").and_then(Value::as_str) else {
                     continue;
                 };
+                let Some(id) = call.get("id").and_then(Value::as_str) else {
+                    continue;
+                };
                 tool_calls.push(AiToolCall {
+                    id: id.to_owned(),
                     name: name.to_owned(),
                     arguments_json: function
                         .get("arguments")
@@ -191,10 +195,37 @@ fn request_body(request: &AiCompletionRequest) -> Result<Value> {
         .messages
         .iter()
         .map(|message| {
-            json!({
+            let content = if message.content.is_empty() && !message.tool_calls.is_empty() {
+                Value::Null
+            } else {
+                json!(message.content)
+            };
+            let mut value = json!({
                 "role": role_name(message.role),
-                "content": message.content,
-            })
+                "content": content,
+            });
+            if let Some(tool_call_id) = &message.tool_call_id {
+                value["tool_call_id"] = json!(tool_call_id);
+            }
+            if !message.tool_calls.is_empty() {
+                value["tool_calls"] = Value::Array(
+                    message
+                        .tool_calls
+                        .iter()
+                        .map(|call| {
+                            json!({
+                                "id": call.id,
+                                "type": "function",
+                                "function": {
+                                    "name": call.name,
+                                    "arguments": call.arguments_json,
+                                },
+                            })
+                        })
+                        .collect(),
+                );
+            }
+            value
         })
         .collect();
     let mut body = json!({
@@ -215,7 +246,8 @@ fn request_body(request: &AiCompletionRequest) -> Result<Value> {
                     "function": {
                         "name": tool.name,
                         "description": tool.description,
-                        "parameters": {"type": "object", "properties": {}},
+                        "parameters": serde_json::from_str::<Value>(tool.parameters_json)
+                            .unwrap_or_else(|_| json!({"type": "object", "properties": {}})),
                     }
                 })
             })
@@ -230,6 +262,7 @@ fn role_name(role: AiRole) -> &'static str {
         AiRole::System => "system",
         AiRole::User => "user",
         AiRole::Assistant => "assistant",
+        AiRole::Tool => "tool",
     }
 }
 
@@ -265,7 +298,7 @@ mod tests {
     use std::thread;
 
     use super::*;
-    use crate::ai::{AiCompletionRequest, AiMessage, AiRole};
+    use crate::ai::{AiCompletionRequest, AiMessage, AiToolAccess, AiToolCall, AiToolDescriptor};
 
     #[test]
     fn chat_url_is_joined_once() {
@@ -353,10 +386,7 @@ mod tests {
         let result = provider
             .complete(&AiCompletionRequest {
                 model: "deepseek-chat".to_owned(),
-                messages: vec![AiMessage {
-                    role: AiRole::User,
-                    content: "Hello".to_owned(),
-                }],
+                messages: vec![AiMessage::user("Hello")],
                 tools: vec![],
                 max_output_tokens: Some(64),
             })
@@ -371,6 +401,46 @@ mod tests {
         );
         assert!(body.contains("\"model\":\"deepseek-chat\""));
         assert!(body.contains("\"role\":\"user\""));
+    }
+
+    #[test]
+    fn tool_messages_and_schemas_use_openai_wire_shape() {
+        let body = request_body(&AiCompletionRequest {
+            model: "test-model".to_owned(),
+            messages: vec![
+                AiMessage::user("Read my tasks"),
+                AiMessage::assistant_tool_calls(
+                    "",
+                    vec![AiToolCall {
+                        id: "call-1".to_owned(),
+                        name: "tasks.search".to_owned(),
+                        arguments_json: r#"{"query":"home"}"#.to_owned(),
+                    }],
+                ),
+                AiMessage::tool("tasks.search", "call-1", r#"{"tasks":[]}"#),
+            ],
+            tools: vec![AiToolDescriptor {
+                name: "tasks.search",
+                description: "Search task titles.",
+                parameters_json: r#"{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"#,
+                access: AiToolAccess::ReadOnly,
+            }],
+            max_output_tokens: None,
+        })
+        .expect("request body");
+        assert_eq!(body["messages"][1]["role"], "assistant");
+        assert_eq!(body["messages"][1]["content"], Value::Null);
+        assert_eq!(body["messages"][1]["tool_calls"][0]["id"], "call-1");
+        assert_eq!(
+            body["messages"][1]["tool_calls"][0]["function"]["name"],
+            "tasks.search"
+        );
+        assert_eq!(body["messages"][2]["role"], "tool");
+        assert_eq!(body["messages"][2]["tool_call_id"], "call-1");
+        assert_eq!(
+            body["tools"][0]["function"]["parameters"]["required"][0],
+            "query"
+        );
     }
 
     #[test]

@@ -23,7 +23,7 @@ The system is intentionally integrated but modular: tasks can connect to goals, 
 
 A persistent left navigation sidebar exposes the declared modules. A top bar provides global search, a new-task action and the optional AI panel toggle. The central area changes by module. A page can be added or hidden, but Home and Settings remain available.
 
-The AI assistant is a collapsible panel that can be opened over any module. It is optional and makes no request unless the user presses Send. The current build supports explicit DeepSeek/OpenAI-compatible chat with session-only credentials and no application tools.
+The AI assistant is a collapsible panel that can be opened over any module. It is optional and makes no request unless the user presses Send. The current build supports explicit DeepSeek/OpenAI-compatible chat with session-only credentials and read-only local tools.
 
 The default visual language is dark and calm: deep neutral surfaces, a single accent colour, clear typography, compact metadata and restrained cards. Light mode, accent choices and density are user-configurable. The application should feel professional rather than decorative.
 
@@ -39,12 +39,12 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | Projects | Projects, milestones, pause/resume timer segments, session correction and read-only local Git | Available for local Git scope; no GitHub remote API |
 | Journal | Markdown daily entries, prompts, search, links, export and optional Obsidian write/open | Available |
 | Inventory | Personal tools/equipment, electronics components, part/purchase details and QR labels | Available for documented scope; no photo attachments |
-| AI Assistant | Optional explicit chat | Partial; chat with session keys, no tools/keyring |
+| AI Assistant | Optional explicit chat | Partial; explicit chat with session keys and read-only tools; no write tools/keyring |
 | Settings | Appearance, navigation, dashboard, startup, data/backup restore, AI, updates, shortcut editing and about | Available; OS keyring and several refinements remain gaps |
 
 ## Current milestone scope
 
-Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.3.1 line adds goals, calendar events with in-app reminders, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with session-only credentials. AI application tools, OS notifications and several optional refinements remain. Native screens store no fake personal data.
+Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.3.1 line adds goals, calendar events with in-app reminders, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with session-only credentials. AI write tools, OS notifications and several optional refinements remain. Native screens store no fake personal data.
 
 V1 also has a user-level Linux package and desktop integration: a versioned
 `~/.local/opt/pcc` installation, stable launcher, application menu entry, icon

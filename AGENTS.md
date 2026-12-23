@@ -21,7 +21,7 @@ Favor working, tested features over broad but empty interfaces. Never describe a
 4. Do not enable the application's own autostart feature during development or testing with production configuration. Tests use a temp/injected autostart directory. Remember the setting is off by default.
 5. Do not push to GitHub. Do not create or push release tags. Do not implement cloud synchronization or make GitHub the database. Release publication is a maintainer action.
 6. Git integration is read-only. Never automatically commit, push, pull, reset or check out a user's repositories. Repository inspection must require a repository root and must not use network credentials.
-7. AI is explicit-request only. Never send the user's data or prompt without an explicit user action. Never make background AI requests. Never put API keys in TOML, logs, source or error messages; the current app uses session-only memory credentials and no application tools.
+7. AI is explicit-request only. Never send the user's data or prompt without an explicit user action. Never make background AI requests. Never put API keys in TOML, logs, source or error messages; the current app uses session-only memory credentials and read-only application tools only. Write/delete AI tools are not enabled.
 8. Do not silently overwrite user data. Configuration writes are atomic; database writes use transactions; destructive UI actions require confirmation.
 9. Preserve unrelated existing files. Read a file before replacing it.
 

@@ -6,7 +6,7 @@ Optional explicit AI chat. Ordinary app functionality never depends on a provide
 
 ## Status
 
-Partial. DeepSeek/OpenAI-compatible chat is available; application tools and OS keyring integration are not.
+Partial. DeepSeek/OpenAI-compatible chat and read-only local tools are available; write/delete tools and OS keyring integration are not.
 
 ## Implemented
 
@@ -28,14 +28,15 @@ Partial. DeepSeek/OpenAI-compatible chat is available; application tools and OS 
 
 ## Remaining / known gaps
 
-- Application tools with permission classes, data minimisation and confirmations.
+- Write/delete tools with permission classes, data minimisation and confirmations.
 - OS credential-manager adapter.
 - Streaming, persisted chat history and local model serving.
-- Tool-call responses are parsed but not executed.
+- Tool calls are executed only for the read-only allow-list; provider calls still require explicit Send.
 
 ## Tests
 
-- Provider metadata, endpoint validation, session credential store and chat URL tests.
+- Provider metadata, endpoint validation, session credential store, chat URL and tool wire-format tests.
+- App tests verify read-only tool descriptors and data minimisation (for example task notes are not returned).
 - A localhost HTTP test verifies bearer auth, request shape and response parsing.
 - The UI is not end-to-end tested against a real provider/key.
 
