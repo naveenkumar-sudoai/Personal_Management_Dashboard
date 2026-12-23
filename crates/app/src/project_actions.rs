@@ -15,6 +15,7 @@ use crate::app::PccApp;
 use crate::confirm::ConfirmDialog;
 use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
 use crate::session_editor::SessionEditorState;
+use crate::sound::SoundEffect;
 use crate::state::{GitJob, ProjectGitState, ToastKind, now_utc};
 
 impl PccApp {
@@ -158,6 +159,7 @@ impl PccApp {
             Ok(message) => {
                 self.project_editor = None;
                 self.invalidate_data();
+                self.play_sound(SoundEffect::Success);
                 self.toast(ToastKind::Success, message);
             }
             Err(error) => {
@@ -211,6 +213,11 @@ impl PccApp {
         match result {
             Ok(_) => {
                 self.invalidate_data();
+                if status == ProjectStatus::Completed {
+                    self.play_sound(SoundEffect::TaskComplete);
+                } else {
+                    self.play_sound(SoundEffect::Success);
+                }
                 self.toast(
                     ToastKind::Success,
                     format!("Project marked {}.", status.label().to_lowercase()),
@@ -261,6 +268,7 @@ impl PccApp {
             Ok(message) => {
                 self.project_milestone_editor = None;
                 self.invalidate_data();
+                self.play_sound(SoundEffect::Success);
                 self.toast(ToastKind::Success, message);
             }
             Err(error) => {
@@ -287,7 +295,12 @@ impl PccApp {
                 .set_milestone_completed(id, completed, now_utc())
         };
         match result {
-            Ok(_) => self.invalidate_data(),
+            Ok(_) => {
+                self.invalidate_data();
+                if completed {
+                    self.play_sound(SoundEffect::TaskComplete);
+                }
+            }
             Err(error) => self.toast(ToastKind::Error, error.to_string()),
         }
     }
@@ -346,6 +359,7 @@ impl PccApp {
             Ok(_) => {
                 self.session_editor = None;
                 self.invalidate_data();
+                self.play_sound(SoundEffect::Success);
                 self.toast(ToastKind::Success, "Work session corrected.");
             }
             Err(error) => {
@@ -368,6 +382,7 @@ impl PccApp {
         match result {
             Ok(_) => {
                 self.invalidate_data();
+                self.play_sound(SoundEffect::TimerStart);
                 self.toast(ToastKind::Success, "Timer started.");
             }
             Err(error) => self.toast(ToastKind::Error, error.to_string()),
@@ -384,6 +399,7 @@ impl PccApp {
         match result {
             Ok(session) => {
                 self.invalidate_data();
+                self.play_sound(SoundEffect::TimerStop);
                 let elapsed = session
                     .duration()
                     .map(format_duration)
@@ -404,6 +420,7 @@ impl PccApp {
         match result {
             Ok(session) => {
                 self.invalidate_data();
+                self.play_sound(SoundEffect::TimerPause);
                 let elapsed = session
                     .duration()
                     .map(format_duration)
@@ -427,6 +444,7 @@ impl PccApp {
         match result {
             Ok(_) => {
                 self.invalidate_data();
+                self.play_sound(SoundEffect::TimerStart);
                 self.toast(ToastKind::Success, "Timer resumed as a new segment.");
             }
             Err(error) => self.toast(ToastKind::Error, error.to_string()),

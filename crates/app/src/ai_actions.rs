@@ -11,10 +11,11 @@ use pcc_integrations::{
     HttpAiProvider, endpoint_is_http,
 };
 
-const MAX_TOOL_ROUNDS: u8 = 12;
+const MAX_TOOL_ROUNDS: u8 = 32;
 
 use crate::ai_tools::WritePlan;
 use crate::app::PccApp;
+use crate::sound::SoundEffect;
 use crate::state::{AiJob, ToastKind};
 
 impl PccApp {
@@ -233,6 +234,7 @@ impl PccApp {
         }
         if changed {
             self.invalidate_data();
+            self.play_sound(SoundEffect::Success);
             ctx.request_repaint();
         }
         self.ai_chat.error = None;
@@ -448,6 +450,14 @@ fn repair_tool_protocol(messages: &mut Vec<AiMessage>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tool_loop_allows_large_confirmed_work_before_stopping() {
+        assert!(
+            std::hint::black_box(MAX_TOOL_ROUNDS) >= 32,
+            "multi-step app batches need room for reads, writes and verification"
+        );
+    }
 
     #[test]
     fn repair_tool_protocol_fills_every_missing_tool_result_before_the_next_turn() {

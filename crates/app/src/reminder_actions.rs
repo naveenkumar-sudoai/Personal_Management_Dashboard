@@ -10,6 +10,7 @@ use pcc_life::{Reminder, ReminderDraft, ReminderId, ReminderLogDraft};
 use crate::app::PccApp;
 use crate::confirm::ConfirmDialog;
 use crate::reminder_editor::ReminderEditorState;
+use crate::sound::SoundEffect;
 use crate::state::{ToastKind, now_utc};
 
 impl PccApp {
@@ -72,6 +73,7 @@ impl PccApp {
             Ok(reminder) => {
                 self.reminder_editor = None;
                 self.invalidate_data();
+                self.play_sound(SoundEffect::Success);
                 self.toast(
                     ToastKind::Success,
                     format!("Reminder '{}' saved.", reminder.title),
@@ -134,7 +136,10 @@ impl PccApp {
             )
         };
         match result {
-            Ok(_) => self.invalidate_data(),
+            Ok(_) => {
+                self.invalidate_data();
+                self.play_sound(SoundEffect::Success);
+            }
             Err(error) => self.toast(ToastKind::Error, error.to_string()),
         }
     }
@@ -205,6 +210,7 @@ impl PccApp {
             }
             desktop_notification("Personal Command Center", &reminder.title);
         }
+        self.play_sound(SoundEffect::Reminder);
         let titles = due
             .iter()
             .take(2)

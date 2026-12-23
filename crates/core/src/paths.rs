@@ -108,6 +108,11 @@ impl AppPaths {
         self.data_dir.join("exports").join("full")
     }
 
+    /// Synthesized sound-effect cache. Safe to delete and regenerate.
+    pub fn sounds_dir(&self) -> PathBuf {
+        self.data_dir.join("sounds")
+    }
+
     /// Create the directories the application owns. Safe to call repeatedly.
     pub fn ensure_directories(&self) -> Result<()> {
         for directory in [

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Align2, Context, FontId, Frame, RichText};
 
 use crate::app::PccApp;
+use crate::sound::SoundEffect;
 use crate::state::{Toast, ToastKind};
 
 impl PccApp {
@@ -29,6 +30,9 @@ impl PccApp {
             ToastKind::Error => 9,
             ToastKind::Info => 5,
         };
+        if matches!(kind, ToastKind::Error) {
+            self.play_sound(SoundEffect::Error);
+        }
         let now = Instant::now();
         self.toast = Some(Toast {
             kind,

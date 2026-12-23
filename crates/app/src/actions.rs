@@ -7,6 +7,7 @@ use pcc_tasks::{CompleteTaskOutcome, Task, TaskDraft, TaskId, TaskListId};
 use crate::app::PccApp;
 use crate::confirm::ConfirmDialog;
 use crate::organizer::OrganizerAction;
+use crate::sound::SoundEffect;
 use crate::state::{PlanningView, ToastKind, error_text, now_utc};
 use crate::task_editor::TaskEditorState;
 
@@ -99,6 +100,7 @@ impl PccApp {
         project_id: Option<ProjectId>,
     ) {
         let task_id = self.task_editor.as_ref().and_then(|editor| editor.task_id);
+        let created = task_id.is_none();
         let result = if let Ok(workspace) = &self.workspace {
             (|| -> pcc_core::Result<(TaskId, &'static str, Vec<String>)> {
                 let now = now_utc();
@@ -133,6 +135,11 @@ impl PccApp {
             Ok((_saved_id, message, link_errors)) if link_errors.is_empty() => {
                 self.task_editor = None;
                 self.invalidate_tasks();
+                self.play_sound(if created {
+                    SoundEffect::TaskCreated
+                } else {
+                    SoundEffect::Success
+                });
                 self.toast(ToastKind::Success, message);
             }
             Ok((saved_id, _, link_errors)) => {
@@ -181,6 +188,9 @@ impl PccApp {
         match result {
             Ok(CompleteTaskOutcome { next_task, .. }) => {
                 self.invalidate_tasks();
+                if completed {
+                    self.play_sound(SoundEffect::TaskComplete);
+                }
                 if !completed {
                     self.toast(ToastKind::Info, "Task reopened.");
                 } else if next_task.is_some() {
@@ -220,6 +230,9 @@ impl PccApp {
         if succeeded > 0 {
             self.planning.bulk_selected.clear();
             self.invalidate_tasks();
+            if completed {
+                self.play_sound(SoundEffect::TaskComplete);
+            }
         }
         if errors.is_empty() {
             self.toast(

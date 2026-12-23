@@ -14,6 +14,6 @@ Each module has a README covering purpose, current status, data, code, tests and
 | Journal | Available; optional vault linking missing | [journal](journal/README.md) |
 | Inventory | Available for documented scope | [inventory](inventory/README.md) |
 | AI Assistant | Partial (explicit chat, OS-keyring credentials, full-app data read/write tools with confirmation-gated writes and deletes, DeepSeek ASR voice; system operations remain manual) | [ai-assistant](ai-assistant/README.md) |
-| Settings | Available; refinements missing | [settings](settings/README.md) |
+| Settings | Available; sound effects, refinements missing | [settings](settings/README.md) |
 
 Project-wide rules live in [AGENTS.md](../../AGENTS.md), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATA_MODEL.md](../DATA_MODEL.md), [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) and [MODULE_REGISTRY.md](../MODULE_REGISTRY.md).

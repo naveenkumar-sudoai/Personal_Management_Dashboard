@@ -11,6 +11,7 @@ use pcc_tasks::{DueFilter, TaskFilter, TaskStatusFilter};
 use crate::app::PccApp;
 use crate::calendar_editor::EventEditorState;
 use crate::confirm::ConfirmDialog;
+use crate::sound::SoundEffect;
 use crate::state::{CalendarViewMode, ToastKind, now_utc};
 
 impl PccApp {
@@ -233,6 +234,7 @@ impl PccApp {
                 };
                 labels.push(format!("{date} {time} {}", occurrence.event.title));
             }
+            self.play_sound(SoundEffect::Reminder);
             let message = format!("Calendar reminder: {}", labels.join("; "));
             crate::reminder_actions::desktop_notification("Personal Command Center", &message);
             self.toast(ToastKind::Info, message);

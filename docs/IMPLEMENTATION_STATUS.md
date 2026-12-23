@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.4.0**. Configuration schema: **5**. SQLite schema: **14**.
+Target version: **0.5.0**. Configuration schema: **6**. SQLite schema: **14**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -36,7 +36,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Bento Home presentation over the same widget IDs: a 56px Command Focus Strip, Active Projects hero with a 6px milestone track, timer/journal stack, goal/events row, four life tiles and a quick-capture/recent-activity strip. Empty states are compact. Native vector icons in tinted 24px badges, semantic multi-accent colors, 24px dot grid, top-left aurora, 7-dot wellness rhythm and a recent-activity timeline rail. The AI drawer uses a provider/key badge, gear popover, quick prompts and inline composer; all chat, voice, tool and credential handlers remain wired.
 - Dark default, light theme, five accent choices and comfortable/compact density.
 - Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
-- Config schema 5 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; schema-4 configs gain Obsidian defaults; unknown ids remain preserved.
+- Config schema 6 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; schema-4 configs gain Obsidian defaults; schema-5 configs gain sound defaults; unknown ids remain preserved.
 - Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
 - Global search, configurable global keyboard shortcuts, toasts and inline validation errors.
 - Background workers for backup, integrity, restore, read-only Git inspection, full data export and explicit AI requests.
@@ -145,6 +145,14 @@ Available and implemented:
 
 All registered home widgets are now available.
 
+### Sound effects
+
+- Eight short synthesized chimes: task complete, task/item added, reminder, success, timer start, timer pause, timer stop and error.
+- Sounds are rendered as mono 16-bit WAV in memory, cached under `<data>/sounds`, and played by the first available local player (`pw-play`, `paplay`, `aplay`, `ffplay`, `play`, `mpv`) on a dedicated worker thread. No audio crate, network download or background AI call is involved.
+- Settings → Sound effects has an enable switch, 0–100 volume and a preview button for each effect. Configuration schema 6 adds `[sounds]`; older configs gain the defaults on load.
+- Hooks cover task completion/creation/update, wellness routine completion, goals/milestones, project timers/milestones, reminders and calendar reminders, meal-plan adds, backups, exports, AI-approved changes and error toasts.
+- **Not implemented:** custom sound packs, per-event selection, notification sounds while the app is closed, or sound mixing/ducking against the voice recorder. If no system player/audio server is available, effects are silent.
+
 ### Full data export
 
 - Settings → Data → Export all data writes `exports/full/pcc-full-export-<timestamp>.json`.
@@ -164,7 +172,7 @@ All registered home widgets are now available.
 - The request sends the visible conversation, current module name, system prompt and selected tool results. Tool results are bounded and data-minimised.
 - Full-app AI tools: `app_catalog` lists all resources and operations with field descriptions; `app_read` returns current data and ids from every data module (including journal bodies and task notes); `app_apply` plans creates, updates, logs, completions, links and deletes. Writes and deletes are previewed and require **Apply changes**; destructive operations are flagged. A separate confirmation-gated `data_export` tool starts the full local JSON export in the background and reports the export directory. Legacy read tools and task shortcuts remain.
 - Updates merge supplied fields over the current record where possible. All operations call public domain services with validation and never execute SQL. System appearance/navigation settings, backups/restores, app updates and API-key management remain manual.
-- The explicit sent-message path runs a bounded tool loop (maximum thirty-two tool rounds), sends tool results back to the provider, and remains user-triggered. No background/ambient AI calls exist. Approved writes invalidate cached data so Home counts refresh.
+- The explicit sent-message path runs a bounded tool loop (maximum thirty-two tool rounds; 0.5.0 restores the 32-round ceiling after it had reverted to 12 in 0.4.0), sends tool results back to the provider, and remains user-triggered. No background/ambient AI calls exist. Approved writes invalidate cached data so Home counts refresh.
 - **Voice:** the microphone button records 16 kHz mono PCM locally with `arecord` (alsa-utils), up to 120 seconds. Stopping uploads the WAV to DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key; the transcript is inserted into the chat input and automatically sent as the next user message. Voice currently requires the DeepSeek provider. Temporary raw audio is deleted after transcription.
 - **Not implemented:** AI control of system settings/backups/updates/API keys, streaming, per-provider chat persistence, local model serving, and voice for providers other than DeepSeek.
 
@@ -181,10 +189,10 @@ All registered home widgets are now available.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
-- GitHub release **v0.4.0** is published with the Linux package and `SHA256SUMS`. The tag and release are maintainer-authorized; a live in-app update/restart against the published release has not been exercised in this session.
+- GitHub releases **v0.4.0** and **v0.5.0** are published with the Linux package and `SHA256SUMS`. The tags/releases are maintainer-authorized; a live in-app update/restart against a published release has not been exercised in this session.
 
 ## Automated verification
 
@@ -196,10 +204,10 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **150 tests**, 0 failed.
+Current suite: **154 tests**, 0 failed.
 
-- `pcc-app`: 32 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, full-app AI catalog/read/write tests including reminders and multi-recipe meals, full-export bundle tests, voice WAV tests, UI color/easing tests plus app state)
-- `pcc-core`: 15
+- `pcc-app`: 35 (local sound-engine WAV/volume tests, AI tool-loop cap, backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, full-app AI catalog/read/write tests including reminders and multi-recipe meals, full-export bundle tests, voice WAV tests, UI color/easing tests plus app state)
+- `pcc-core`: 16 (including sound config upgrade)
 - `pcc-integrations`: 23 (AI/config/Git/autostart, AI tool wire protocol, provider-safe tool-name validation, DeepSeek ASR client, keyring credential persistence and Git inspection integration)
 - `pcc-life`: 22 (including reminder timing/validation)
 - `pcc-storage`: 35 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
@@ -260,16 +268,16 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.4.0/install.sh
+tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.5.0/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main`. The 0.4.0 multi-recipe meal, reminders, export and related AI work is committed and pushed; GitHub release **v0.4.0** is published with the Linux package and `SHA256SUMS` (tag `v0.4.0`, commit `0019a00`). The local package was rebuilt after the final AI-export addition; the release asset was built by the tag workflow.
+- The repository is on `main`. The 0.5.0 sound-effects release is committed and pushed; GitHub release **v0.5.0** is the current release with the Linux package and `SHA256SUMS`.
 - All post-V1 implementation commits, including calendar reminders, safe restore, AI tools and voice input, are pushed.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
-- The current user's installation was updated to 0.4.0; the previous 0.3.11 package is retained. User config, database, backups and attachments were preserved. A copy of the real schema-13 database migrated to 14 with the existing meal-plan row intact and `integrity_check` returned `ok`. Development builds and installers must still use disposable homes.
+- The current user's installation is updated to 0.5.0; the previous 0.4.0 package is retained. User config, database, backups and attachments are preserved. Old configs normalize to schema 6 in memory and gain the sound defaults on load; the new `[sounds]` section is written when settings are next changed. Development builds and installers must still use disposable homes.
 - OS-keyring persistence is covered by in-memory-vault tests and a manual `secret-tool` store/lookup/clear smoke check; a full app restart with a real user key was not exercised in this session.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

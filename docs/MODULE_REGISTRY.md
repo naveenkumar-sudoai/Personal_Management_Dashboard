@@ -37,7 +37,7 @@ Current registry (default order):
 | `journal` | Journal | ✎ | yes | no | Available | Phase 2 | Daily Markdown entries, links, prompts and export. |
 | `inventory` | Inventory | ▣ | yes | no | Available | Phase 5 | Items, low-stock filters and maintenance history. |
 | `ai` | AI Assistant | ✦ | yes | no | Partial | Phase 6 | Explicit chat with OS-keyring credentials, full-app read/write data tools with confirmation-gated writes and deletes, and DeepSeek ASR voice; system operations remain manual. |
-| `settings` | Settings | ⚙ | yes | yes | Available | Phase 1 | Appearance, navigation, dashboard, data, journal prompts, startup, AI, configurable shortcuts and about. |
+| `settings` | Settings | ⚙ | yes | yes | Available | Phase 1 | Appearance, sound effects, navigation, dashboard, data, journal prompts, startup, AI, configurable shortcuts and about. |
 
 Icons are typographic glyphs; system font fallback may vary rendering.
 

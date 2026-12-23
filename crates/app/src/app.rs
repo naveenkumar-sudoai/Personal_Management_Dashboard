@@ -32,6 +32,7 @@ use crate::routine_editor::RoutineEditorState;
 use crate::saved_view_editor::SavedViewEditorState;
 use crate::search::SearchState;
 use crate::session_editor::SessionEditorState;
+use crate::sound::SoundPlayer;
 use crate::state::{
     AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, DataExportJob, GoalState,
     IntegrityJob, InventoryState, JournalState, KitchenState, PlanningState, ProjectState,
@@ -105,6 +106,7 @@ pub(crate) struct PccApp {
     pub(crate) inventory_editor: Option<InventoryItemEditorState>,
     pub(crate) reminders: RemindersState,
     pub(crate) reminder_editor: Option<ReminderEditorState>,
+    pub(crate) sounds: SoundPlayer,
     pub(crate) maintenance_editor: Option<InventoryMaintenanceEditorState>,
     pub(crate) home: HomeState,
     pub(crate) search: SearchState,
@@ -153,6 +155,7 @@ impl PccApp {
         let force_initial_maximize =
             config.window.start_maximized && !paths.window_state_file().exists();
 
+        let sounds = SoundPlayer::new(paths.sounds_dir());
         let mut app = Self {
             paths,
             config,
@@ -200,6 +203,7 @@ impl PccApp {
             inventory_editor: None,
             reminders: RemindersState::default(),
             reminder_editor: None,
+            sounds,
             maintenance_editor: None,
             home: HomeState::default(),
             search: SearchState::default(),

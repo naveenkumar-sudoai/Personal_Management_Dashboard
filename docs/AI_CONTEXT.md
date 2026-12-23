@@ -12,16 +12,17 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.4.0**. SQLite schema **14**. Configuration schema **5**. Current automated tests: **150 passing**.
+Target version **0.5.0**. SQLite schema **14**. Configuration schema **6**. Current automated tests: **154 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
 - Navigation is registry-driven. Module visibility/order, Home widgets and global keyboard shortcuts are configurable.
-- Older configs normalize forward to schema 5 with defaults for shortcuts, Home widgets, AI/backup fields and Obsidian journal settings; unknown module/widget ids are preserved.
+- Older configs normalize forward to schema 6 with defaults for shortcuts, Home widgets, AI/backup fields, Obsidian journal settings and sound effects; unknown module/widget ids are preserved.
 - Schema migrations are append-only and run in transactions.
 - Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
 - UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
+- Sound effects are locally synthesized WAV chimes (no audio crate or network) played through the first available system player on a dedicated worker. Settings exposes on/off, volume and previews. Config schema 6 adds `[sounds]`; old configs gain the defaults.
 - Kitchen meal-plan slots can hold multiple recipes; the planner lists each entry with Add recipe and per-entry removal, and Home shows the combined day.
 - Reminders are an independent module (one-time/daily/weekly/monthly, target module, one completion per local date, history). The top-bar bell and sidebar dot show the due count; in-app toasts and best-effort `notify-send` notifications fire while PCC is running.
 - Settings → Data → Export all data writes a complete local JSON bundle of all records, reminders, sanitized settings and an attachments manifest. API keys are not exported. The export runs in a background worker with its own SQLite connection.
@@ -160,8 +161,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.4.0/install.sh
+tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.5.0/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center
@@ -173,7 +174,7 @@ tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **150 tests passed, 0 failed**. GitHub release **v0.4.0** exists (tag `v0.4.0`, commit `0019a00`). Do not claim a live in-app update/restart against the published release was exercised; the update workflow is covered by tests and the release assets are published.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **154 tests passed, 0 failed**. GitHub releases **v0.4.0** and **v0.5.0** are published; v0.5.0 is the current release. Do not claim a live in-app update/restart against a published release was exercised; the update workflow is covered by tests and the release assets are published.
 
 ## 10. Working agreements
 

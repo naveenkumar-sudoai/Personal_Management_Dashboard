@@ -4,7 +4,16 @@ A native, local-first desktop environment for daily life and engineering work. I
 
 Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
-**Latest release:** [v0.4.0](https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard/releases/tag/v0.4.0) — Linux x86_64 package and `SHA256SUMS` asset.
+**Latest release:** [v0.5.0](https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard/releases/tag/v0.5.0) — Linux x86_64 package and `SHA256SUMS` asset.
+
+## Patch notes — 0.5.0
+
+- Added **local sound effects**: eight short synthesized chimes for task completion, task/item creation, reminders, success, timer start/pause/stop and errors. No audio crate, download or network is involved.
+- Added Settings → **Sound effects**: on/off, volume (0–100) and a preview button for every effect. Settings use configuration schema 6; existing configs normalize to it and gain the sound defaults on load.
+- Sounds play through the first available local player (`pw-play`, `paplay`, `aplay`, `ffplay`, `play`, `mpv`) on a dedicated audio worker, so the UI never waits on playback. Missing players or an unavailable audio server fail silently.
+- Added sound hooks for task completion/creation/update, routines, goals, projects/milestones, timers, reminders, AI-applied changes, backups, exports and error toasts.
+- Fixed the explicit AI tool-loop ceiling back to **32 rounds** (the 0.4.0 source had reverted to 12) and added a regression test so large confirmed batches have room to finish.
+- Added WAV synthesis, volume, config-upgrade and AI-round-cap tests.
 
 ## Patch notes — 0.4.0
 
@@ -39,9 +48,9 @@ Personal Command Center is **not** a generic dashboard, a Notion clone or a web 
 - Added the 7-dot wellness rhythm, amber timer pulse, recent-activity timeline rail and monospaced numbers.
 - Collapsed the AI drawer by default, added `Plan today`, `Summarize journal` and `Pantry check` quick prompts, and retained the gear/chat/voice/credential controls.
 
-## Current state — 0.4.0
+## Current state — 0.5.0
 
-This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **14**; configuration schema version is **5**.
+This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **14**; configuration schema version is **6**.
 
 Implemented and tested:
 
@@ -59,6 +68,7 @@ Implemented and tested:
 - **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are stored in your OS keyring and never written to configuration. The assistant has full read/write control over local data modules through `app_catalog`, `app_read` and `app_apply`: tasks, lists/categories/tags/saved views, goals/milestones, calendar, journal entries (including bodies), projects/milestones/timer/sessions, wellness routines/logs, kitchen ingredients/recipes/meal plan/supplements/shopping, and inventory/maintenance. Reminder CRUD/completion and multi-recipe meal-plan add are included. A separate confirmation-gated `data_export` tool starts the same background full-data export. Every write or delete is previewed and requires **Apply changes**; deletes are clearly marked destructive. System settings, backups/restores, app updates and API-key management remain manual. Voice input records locally with `arecord`, transcribes through DeepSeek ASR on Stop, and automatically sends the transcript.
 - **Storage and operations** — versioned append-only migrations (schema 14), foreign keys, transactions, local SQLite backups with integrity verification, confirmed safe restore with an automatic pre-restore safety copy, background backup/integrity/restore/export workers, config corruption protection and explicit update checks.
 - **Data export** — Settings → Data writes a complete local JSON bundle of all records, module data, reminders, sanitized settings and an attachments manifest. API keys stay in the OS keyring and are not included.
+- **Sound effects** — locally synthesized WAV chimes for task completion/creation, reminders, success, timer start/pause/stop and errors, plus Settings on/off, volume and per-effect previews. Uses the system audio player on a background worker; no audio download or network.
 - **Linux distribution** — versioned user-level tarball plus `SHA256SUMS`, no-sudo installer, stable launcher, managed desktop entry/icon, opt-in autostart, data-preserving uninstall, explicit update/rollback flow and tag-driven release workflow.
 
 Known gaps, stated plainly:
@@ -66,7 +76,7 @@ Known gaps, stated plainly:
 - Reminder and calendar desktop notifications use `notify-send` and require PCC to be running; offline/background delivery is not implemented.
 - AI manages all data modules, but system settings, backups/restores, app updates and API-key management remain explicit manual operations. AI requests are available only through explicit chat. Reminder desktop notifications fire only while PCC is running; offline/background delivery is not implemented.
 - Task drag ordering, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
-- The first public release, **v0.4.0**, is published with the Linux package and `SHA256SUMS`. The update path is implemented and locally tested; a live in-app update/restart against the published release has not been exercised in this session.
+- Releases **v0.4.0** and **v0.5.0** are published with the Linux package and `SHA256SUMS`. The update path is implemented and locally tested; a live in-app update/restart against a published release has not been exercised in this session.
 - Gamification was deliberately deferred at the user's request.
 
 The complete checklist is [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
@@ -109,8 +119,8 @@ Release build and Linux package:
 ./scripts/local-cargo build --release -p pcc-app
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.4.0/install.sh
+tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.5.0/install.sh
 ```
 
 The installer uses `~/.local/opt/pcc` and the stable launcher does not require `sudo`. It is a user-level installation and preserves application data. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for verification, updates, rollback, custom paths and uninstall.
@@ -178,7 +188,7 @@ These are the defaults. Global bindings are configurable under Settings → Keyb
 - **Update:** Settings → Updates, explicit check, review notes, download, SHA-256 verification, confirm, atomic switch, retain previous version and rollback support.
 - **Rollback:** when a previous version is retained, use the confirmation-gated restore action in Settings → Updates.
 - **Uninstall:** run `~/.local/opt/pcc/current/uninstall.sh`. Managed launcher/menu/icon/autostart integration is removed; database, config, backups and attachments remain.
-- **Published release:** `v0.4.0` is the current GitHub release. The Updates card checks the real repository and offers a newer stable release when one exists; it never invents an update.
+- **Published release:** `v0.5.0` is the current GitHub release. The Updates card checks the real repository and offers a newer stable release when one exists; it never invents an update.
 
 ## Documentation
 
@@ -197,7 +207,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **150 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **154 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

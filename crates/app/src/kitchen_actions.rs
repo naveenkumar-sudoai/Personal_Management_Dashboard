@@ -12,6 +12,7 @@ use crate::confirm::ConfirmDialog;
 use crate::kitchen_editors::{
     IngredientEditorState, MealSlotEditorState, RecipeEditorState, SupplementEditorState,
 };
+use crate::sound::SoundEffect;
 use crate::state::{KitchenTab, ToastKind, now_utc};
 
 impl PccApp {
@@ -653,7 +654,10 @@ impl PccApp {
                 .add_meal_plan_entry(date, slot_id, recipe_id, 0, "", now_utc())
         };
         match result {
-            Ok(_) => self.invalidate_data(),
+            Ok(_) => {
+                self.invalidate_data();
+                self.play_sound(SoundEffect::TaskCreated);
+            }
             Err(error) => self.toast(ToastKind::Error, error.to_string()),
         }
     }

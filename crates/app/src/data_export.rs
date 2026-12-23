@@ -15,6 +15,7 @@ use pcc_tasks::{TaskFilter, TaskStatusFilter};
 use serde_json::{Value, json};
 
 use crate::app::PccApp;
+use crate::sound::SoundEffect;
 use crate::state::{DataExportJob, ToastKind, Workspace};
 
 impl PccApp {
@@ -74,6 +75,7 @@ impl PccApp {
             match result {
                 Ok(path) => {
                     self.last_data_export = Some(path.clone());
+                    self.play_sound(SoundEffect::Success);
                     self.toast(
                         ToastKind::Success,
                         format!("All data exported to {}", path.display()),

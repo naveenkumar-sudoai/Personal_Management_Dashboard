@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **14**. Configuration schema **5**.
+SQLite schema **14**. Configuration schema **6**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -20,6 +20,7 @@ Default Linux paths:
 ~/.local/share/personal-command-center/exports/full/
 ~/.local/share/personal-command-center/window-state.ron
 ~/.local/share/personal-command-center/updates/
+~/.local/share/personal-command-center/sounds/
 ```
 
 `PCC_CONFIG_DIR` and `PCC_DATA_DIR` override the two roots and must be absolute. The backup, attachment, export, update-cache and eframe-state paths derive from those roots.
@@ -230,7 +231,7 @@ Default path: `~/.config/personal-command-center/config.toml`.
 Abridged current shape:
 
 ```toml
-schema_version = 2
+schema_version = 6
 
 [appearance]
 theme = "dark"
@@ -280,6 +281,10 @@ new_task = "Ctrl+Shift+N"
 ai_panel = "Ctrl+J"
 settings = "Ctrl+Comma"
 modules = ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", "Ctrl+7", "Ctrl+8", "Ctrl+9"]
+
+[sounds]
+enabled = true
+volume = 55
 ```
 
 Properties:
@@ -291,6 +296,7 @@ Properties:
 - Schema 3 adds `[shortcuts]` with global binding defaults; a schema-2 config receives the defaults on normalization. Missing/empty module bindings are filled to nine entries. Invalid or duplicate bindings are reported in Settings and fall back/first-match at runtime.
 - Schema 4 enables the Wellness rhythm and Recent activity Home widgets once for configs older than schema 4. Later user choices are respected. Both widgets are derived from existing local records; no recent-activity table is stored.
 - Schema 5 adds optional Obsidian vault/folder settings to the journal config. An empty vault disables writes; a relative vault path or folder traversal is rejected. The subfolder defaults to `PCC Journal`.
+- Schema 6 adds `[sounds]` with `enabled` (default true) and `volume` 0–100 (default 55). Older configs gain the defaults on load. Sound WAVs are generated on demand under `sounds/`; deleting that directory is safe.
 - A schema newer than this build is refused.
 - Malformed files are not overwritten; the app uses in-memory defaults, disables saving and shows a warning.
 - Saves are atomic (temp → sync → rename), mode 0600 on Unix, debounced and flushed on exit.
@@ -308,6 +314,13 @@ Properties:
 - Settings lists backups and offers a confirmed restore. Restore validates the source with an integrity check and a schema-version check, creates a safety backup of the current database, copies the source into the live connection, runs pending migrations, and verifies integrity. A failed final check attempts to restore the safety copy.
 - Restore refuses in-memory databases, non-PCC SQLite files, newer-schema backups, the live database path, and while a backup or integrity worker is active. The app shows a blocked restore screen until it finishes.
 - Manual restore while the app is closed remains possible by replacing the database with a verified backup.
+
+### Sound effects
+
+- Eight short mono 16-bit WAV effects are synthesized in memory at 44.1 kHz from additive sine partials and envelopes; no audio crate, network or asset file is downloaded.
+- `[sounds]` in config controls enabled/volume. Cached WAVs are named by effect and volume under `sounds/`.
+- Playback runs on a dedicated `pcc-sounds` worker that tries `pw-play`, `paplay`, `aplay`, `ffplay`, `play` and `mpv` in order. Missing players or an unavailable audio server are silent; the UI never blocks or shows a failure toast.
+- Hooks are explicit at meaningful actions (task/reminder/routine/timer/save/AI/export/backup milestones) plus error toasts. The engine is app-layer because audio playback and worker orchestration are desktop concerns; `pcc-life`, `pcc-tasks` and `pcc-storage` stay audio-free.
 
 ### Full local data export
 

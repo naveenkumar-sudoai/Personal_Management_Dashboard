@@ -17,7 +17,7 @@ use crate::modules::{
 };
 
 /// Highest configuration schema understood by this build.
-pub const CONFIG_SCHEMA_VERSION: u32 = 5;
+pub const CONFIG_SCHEMA_VERSION: u32 = 6;
 
 /// Widgets that became available after schema 1. Enabling them once on upgrade
 /// gives existing users the new capabilities without touching their order or size.
@@ -518,6 +518,31 @@ impl ShortcutConfig {
     }
 }
 
+/// Sound-effect preferences.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SoundConfig {
+    /// Play short synthesized effects on milestones and failures.
+    pub enabled: bool,
+    /// Playback volume, 0–100. The WAV is synthesized at this gain.
+    pub volume: u8,
+}
+
+impl Default for SoundConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            volume: 55,
+        }
+    }
+}
+
+impl SoundConfig {
+    fn normalize(&mut self) {
+        self.volume = self.volume.min(100);
+    }
+}
+
 /// Complete user configuration.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -542,6 +567,8 @@ pub struct AppConfig {
     pub journal: JournalConfig,
     /// Global keyboard shortcut bindings.
     pub shortcuts: ShortcutConfig,
+    /// Optional synthesized sound effects.
+    pub sounds: SoundConfig,
 }
 
 impl Default for AppConfig {
@@ -557,6 +584,7 @@ impl Default for AppConfig {
             startup: StartupConfig::default(),
             journal: JournalConfig::default(),
             shortcuts: ShortcutConfig::default(),
+            sounds: SoundConfig::default(),
         }
     }
 }
@@ -593,6 +621,7 @@ impl AppConfig {
         self.backup.normalize();
         self.shortcuts.normalize();
         self.journal.normalize();
+        self.sounds.normalize();
     }
 
     /// Determine whether a module is currently visible.
@@ -892,6 +921,18 @@ mod tests {
                 "expected {id} to be enabled after the schema-three upgrade"
             );
         }
+    }
+
+    #[test]
+    fn schema_five_upgrade_adds_sound_effect_defaults() {
+        let directory = test_directory("config-schema-five");
+        let store = ConfigStore::new(directory.join("config.toml"));
+        fs::write(store.path(), "schema_version = 5\n").expect("write schema-5 config");
+        let config = store.load().expect("load").expect("config");
+        assert_eq!(config.schema_version, CONFIG_SCHEMA_VERSION);
+        assert!(config.sounds.enabled);
+        assert_eq!(config.sounds.volume, 55);
+        let _ = fs::remove_dir_all(directory);
     }
 
     #[test]

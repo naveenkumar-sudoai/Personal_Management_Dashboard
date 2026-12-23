@@ -32,6 +32,7 @@ mod saved_view_editor;
 mod search;
 mod session_editor;
 mod shortcuts;
+mod sound;
 mod state;
 mod task_editor;
 mod theme;

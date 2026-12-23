@@ -5,6 +5,7 @@ use pcc_life::{Routine, RoutineDraft, RoutineId, WellnessFilter};
 use crate::app::PccApp;
 use crate::confirm::ConfirmDialog;
 use crate::routine_editor::RoutineEditorState;
+use crate::sound::SoundEffect;
 use crate::state::{ToastKind, now_utc};
 
 impl PccApp {
@@ -235,6 +236,7 @@ impl PccApp {
             Ok(()) => {
                 self.invalidate_data();
                 if completed {
+                    self.play_sound(SoundEffect::Success);
                     self.toast(ToastKind::Success, "Routine marked complete.");
                 }
             }

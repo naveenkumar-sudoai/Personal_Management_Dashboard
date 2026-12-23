@@ -6,6 +6,7 @@ use pcc_life::{Goal, GoalDraft, GoalId, GoalStatus, Milestone, MilestoneDraft, M
 use crate::app::PccApp;
 use crate::confirm::ConfirmDialog;
 use crate::goal_editor::{GoalEditorState, MilestoneEditorState};
+use crate::sound::SoundEffect;
 use crate::state::{PlanningMode, ToastKind, now_utc};
 
 impl PccApp {
@@ -58,6 +59,7 @@ impl PccApp {
             Ok(message) => {
                 self.goal_editor = None;
                 self.invalidate_data();
+                self.play_sound(SoundEffect::Success);
                 self.toast(ToastKind::Success, message);
             }
             Err(error) => {
@@ -80,6 +82,11 @@ impl PccApp {
         match result {
             Ok(_) => {
                 self.invalidate_data();
+                if status == GoalStatus::Completed {
+                    self.play_sound(SoundEffect::TaskComplete);
+                } else {
+                    self.play_sound(SoundEffect::Success);
+                }
                 self.toast(
                     ToastKind::Success,
                     match status {
@@ -175,6 +182,7 @@ impl PccApp {
             Ok(message) => {
                 self.milestone_editor = None;
                 self.invalidate_data();
+                self.play_sound(SoundEffect::Success);
                 self.toast(ToastKind::Success, message);
             }
             Err(error) => {

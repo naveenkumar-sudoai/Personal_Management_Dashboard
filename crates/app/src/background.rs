@@ -9,6 +9,7 @@ use pcc_core::HOME_MODULE;
 
 use crate::app::PccApp;
 use crate::backup;
+use crate::sound::SoundEffect;
 use crate::state::{
     BackupJob, IntegrityJob, RestoreJob, RestoreOutcome, ToastKind, error_text, now_utc,
 };
@@ -199,6 +200,7 @@ impl PccApp {
             match result {
                 Ok(outcome) => {
                     self.last_backup = backup::latest_backup(&self.paths.backup_dir());
+                    self.play_sound(SoundEffect::Success);
                     self.toast(
                         ToastKind::Success,
                         format!(

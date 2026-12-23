@@ -8,6 +8,7 @@ use eframe::egui::{self, Align, Checkbox, Layout, RichText, ScrollArea, TextEdit
 use pcc_core::{Accent, Density, ModuleStatus, ThemeMode, WidgetSize, dashboard_widget, module};
 
 use crate::app::PccApp;
+use crate::sound::SoundEffect;
 use crate::theme::Palette;
 use crate::ui;
 
@@ -41,6 +42,7 @@ impl PccApp {
 
                         self.settings_warnings(ui, &palette);
                         self.settings_appearance(ui, &palette);
+                        self.settings_sound(ui, &palette);
                         self.settings_navigation(ui, &palette);
                         self.settings_dashboard(ui, &palette);
                         self.settings_ai(ui, &palette);
@@ -233,6 +235,60 @@ impl PccApp {
                     .size(10.5)
                     .color(palette.muted),
                 );
+            },
+        );
+        if changed {
+            self.mark_config_dirty();
+        }
+    }
+
+    fn settings_sound(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut changed = false;
+        settings_card(
+            ui,
+            palette,
+            "♪",
+            "Sound effects",
+            "Short synthesized chimes for completed tasks, reminders, timers, saves, exports and errors. Generated locally and played through your system audio; nothing is downloaded or sent.",
+            |ui| {
+                let enabled_response = ui.add(Checkbox::new(
+                    &mut self.config.sounds.enabled,
+                    "Play sound effects",
+                ));
+                changed |= enabled_response.changed();
+                ui.add_space(4.0);
+                let slider = egui::Slider::new(&mut self.config.sounds.volume, 0..=100)
+                    .text("Volume")
+                    .suffix("%")
+                    .clamping(egui::SliderClamping::Always);
+                changed |= ui.add_enabled(self.config.sounds.enabled, slider).changed();
+                ui.label(
+                    RichText::new(
+                        "Volume changes apply to the next sound; cached WAVs are rendered per volume. If no local player (pw-play, paplay, aplay, ffplay, play, mpv) or audio server is available, PCC stays silent.",
+                    )
+                    .size(10.5)
+                    .color(palette.muted),
+                );
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new("Preview")
+                        .size(11.5)
+                        .color(palette.text)
+                        .strong(),
+                );
+                ui.horizontal_wrapped(|ui| {
+                    for effect in SoundEffect::ALL {
+                        if ui
+                            .add_enabled(
+                                self.config.sounds.enabled,
+                                egui::Button::new(format!("♪ {}", effect.label())),
+                            )
+                            .clicked()
+                        {
+                            self.play_sound(effect);
+                        }
+                    }
+                });
             },
         );
         if changed {

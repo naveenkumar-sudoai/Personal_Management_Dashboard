@@ -2411,7 +2411,7 @@ checksum = "73072a9470554c8e794778acece2312661218aaabb635600957d952cf01c716e"
 
 [[package]]
 name = "pcc-app"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "eframe",
@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "pcc-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "directories",
  "serde",
@@ -2441,7 +2441,7 @@ dependencies = [
 
 [[package]]
 name = "pcc-integrations"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "directories",
  "pcc-core",
@@ -2453,7 +2453,7 @@ dependencies = [
 
 [[package]]
 name = "pcc-life"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "pcc-core",
@@ -2464,7 +2464,7 @@ dependencies = [
 
 [[package]]
 name = "pcc-storage"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "pcc-core",
@@ -2476,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "pcc-tasks"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "pcc-core",
@@ -2486,7 +2486,7 @@ dependencies = [
 
 [[package]]
 name = "pcc-updates"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "flate2",
  "hex",
