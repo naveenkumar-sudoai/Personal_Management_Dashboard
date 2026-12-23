@@ -4,10 +4,11 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use chrono::Utc;
 use eframe::egui::Context;
 use pcc_integrations::{
-    AiCompletionRequest, AiCredentialStore, AiMessage, AiProvider, AiProviderKind, HttpAiProvider,
-    endpoint_is_http,
+    AiCompletionRequest, AiCredentialStore, AiMessage, AiProvider, AiProviderKind, AiToolAccess,
+    HttpAiProvider, endpoint_is_http,
 };
 
 const MAX_TOOL_ROUNDS: u8 = 4;
@@ -82,10 +83,11 @@ impl PccApp {
             .map(|definition| definition.name)
             .unwrap_or("Personal Command Center");
         let mut messages = vec![AiMessage::system(format!(
-            "You are the optional assistant inside Personal Command Center, a local-first desktop application. The current screen is {context}. \
-             You may call the provided read-only tools only when needed to answer the user's explicit request. Tools never edit or delete data. \
+            "You are the optional assistant inside Personal Command Center, a local-first desktop application. The current screen is {context}. Today's local date is {}. \
+             You may call read-only tools and the task write tools (tasks.create, tasks.update, tasks.complete). Write tools only propose changes; the user must approve them in the UI before anything is written. Never claim a change happened until the tool result confirms it. Delete tools are not available. \
              Request only the minimum local records needed, do not ask for unrelated data, and never claim an action you cannot perform. \
-             Local tool results are sent to the configured provider as part of this explicit chat. Do not reveal API keys or secrets. Answer concisely and honestly."
+             Local tool results are sent to the configured provider as part of this explicit chat. Do not reveal API keys or secrets. Answer concisely and honestly.",
+            self.current_date
         ))];
         messages.extend(self.ai_chat.protocol.iter().cloned());
         messages
@@ -152,7 +154,7 @@ impl PccApp {
     }
 
     pub(crate) fn send_ai_message(&mut self, ctx: &Context) {
-        if self.ai_chat.busy {
+        if self.ai_chat.busy || !self.ai_chat.pending_writes.is_empty() {
             return;
         }
         let input = self.ai_chat.input.trim().to_owned();
@@ -165,6 +167,56 @@ impl PccApp {
         self.ai_chat.input.clear();
         self.ai_chat.error = None;
         self.ai_chat.tool_rounds = 0;
+        let messages = self.ai_request_messages();
+        self.spawn_ai_request(ctx, messages);
+    }
+
+    pub(crate) fn approve_ai_writes(&mut self, ctx: &Context) {
+        if self.ai_chat.pending_writes.is_empty() {
+            return;
+        }
+        let pending = std::mem::take(&mut self.ai_chat.pending_writes);
+        let results = {
+            let Ok(workspace) = &self.workspace else {
+                self.ai_chat.error =
+                    Some("The local database is unavailable for AI tools.".to_owned());
+                return;
+            };
+            pending
+                .into_iter()
+                .map(|write| {
+                    let content = match write.plan.execute(workspace, Utc::now(), self.current_date)
+                    {
+                        Ok(result) => result.content_json,
+                        Err(error) => serde_json::json!({"error": error}).to_string(),
+                    };
+                    (write.call, content)
+                })
+                .collect::<Vec<_>>()
+        };
+        for (call, content) in results {
+            self.ai_chat
+                .protocol
+                .push(AiMessage::tool(call.name, call.id, content));
+        }
+        self.ai_chat.error = None;
+        let messages = self.ai_request_messages();
+        self.spawn_ai_request(ctx, messages);
+    }
+
+    pub(crate) fn deny_ai_writes(&mut self, ctx: &Context) {
+        if self.ai_chat.pending_writes.is_empty() {
+            return;
+        }
+        let pending = std::mem::take(&mut self.ai_chat.pending_writes);
+        for write in pending {
+            self.ai_chat.protocol.push(AiMessage::tool(
+                write.call.name,
+                write.call.id,
+                r#"{"status":"denied","message":"The user declined this proposed change."}"#,
+            ));
+        }
+        self.ai_chat.error = None;
         let messages = self.ai_request_messages();
         self.spawn_ai_request(ctx, messages);
     }
@@ -214,31 +266,64 @@ impl PccApp {
                             );
                             return;
                         }
-                        let tool_results = {
+                        let (tool_results, pending_writes) = {
                             let Ok(workspace) = &self.workspace else {
                                 self.ai_chat.busy = false;
                                 self.ai_chat.error = Some(
                                     "The local database is unavailable for AI tools.".to_owned(),
                                 );
+                                self.ai_chat.tool_rounds = 0;
                                 return;
                             };
-                            tool_calls
-                                .iter()
-                                .map(|call| {
-                                    let content = match crate::ai_tools::execute(
-                                        &call.name,
-                                        &call.arguments_json,
-                                        workspace,
-                                        self.current_date,
-                                    ) {
-                                        Ok(result) => result.content_json,
-                                        Err(error) => {
-                                            serde_json::json!({"error": error}).to_string()
+                            let mut tool_results = Vec::new();
+                            let mut pending_writes = Vec::new();
+                            for call in &tool_calls {
+                                match crate::ai_tools::access_for(&call.name) {
+                                    Some(AiToolAccess::ReadOnly) => {
+                                        let content = match crate::ai_tools::execute(
+                                            &call.name,
+                                            &call.arguments_json,
+                                            workspace,
+                                            self.current_date,
+                                        ) {
+                                            Ok(result) => result.content_json,
+                                            Err(error) => {
+                                                serde_json::json!({"error": error}).to_string()
+                                            }
+                                        };
+                                        tool_results.push((call.clone(), content));
+                                    }
+                                    Some(AiToolAccess::RequiresConfirmation) => {
+                                        match crate::ai_tools::plan_write(
+                                            &call.name,
+                                            &call.arguments_json,
+                                            workspace,
+                                            self.current_date,
+                                        ) {
+                                            Ok(mut write) => {
+                                                write.call.id = call.id.clone();
+                                                pending_writes.push(write);
+                                            }
+                                            Err(error) => tool_results.push((
+                                                call.clone(),
+                                                serde_json::json!({"error": error}).to_string(),
+                                            )),
                                         }
-                                    };
-                                    (call.clone(), content)
-                                })
-                                .collect::<Vec<_>>()
+                                    }
+                                    Some(AiToolAccess::Destructive) => tool_results.push((
+                                        call.clone(),
+                                        serde_json::json!({
+                                            "error": "Destructive AI tools are not enabled."
+                                        })
+                                        .to_string(),
+                                    )),
+                                    None => tool_results.push((
+                                        call.clone(),
+                                        serde_json::json!({"error": "Unknown tool."}).to_string(),
+                                    )),
+                                }
+                            }
+                            (tool_results, pending_writes)
                         };
                         for (call, content) in tool_results {
                             self.ai_chat
@@ -246,8 +331,15 @@ impl PccApp {
                                 .push(AiMessage::tool(call.name, call.id, content));
                         }
                         self.ai_chat.tool_rounds += 1;
-                        let messages = self.ai_request_messages();
-                        self.spawn_ai_request(ctx, messages);
+                        if !pending_writes.is_empty() {
+                            self.ai_chat.pending_writes = pending_writes;
+                            self.ai_chat.busy = false;
+                            self.ai_chat.error = None;
+                            ctx.request_repaint();
+                        } else {
+                            let messages = self.ai_request_messages();
+                            self.spawn_ai_request(ctx, messages);
+                        }
                     }
                 }
                 Err(error) => {

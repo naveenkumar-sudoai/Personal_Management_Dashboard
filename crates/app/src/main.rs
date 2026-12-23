@@ -35,6 +35,7 @@ mod toast;
 mod ui;
 mod update;
 mod views;
+mod voice_actions;
 mod wellness_actions;
 
 use pcc_core::{AppConfig, AppPaths, ConfigStore};

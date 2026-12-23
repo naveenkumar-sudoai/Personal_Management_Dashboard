@@ -12,7 +12,7 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.3.2**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **124 passing**.
+Target version **0.3.3**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **129 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
@@ -74,8 +74,10 @@ pcc-updates → external crates only
 - DeepSeek and OpenAI-compatible chat-completions requests are implemented for **explicit Send** actions only.
 - Endpoint is a provider URL (`https://…`), not an API key. A key-like endpoint is masked, warned about and rejected as a URL.
 - API keys are session-only: `SessionCredentialStore` holds them in memory. They must not be written to TOML, logs, errors or source. OS keyring integration is future work.
-- Read-only AI tools exist: tasks.search, goals.list, calendar.upcoming, projects.list, journal.recent and inventory.low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit Send path, with at most four rounds.
-- Task notes, journal bodies, prompts, API keys and unrelated records are not exposed by tools. Write/delete tools do not exist.
+- Read-only AI tools: tasks.search, goals.list, calendar.upcoming, projects.list, journal.recent and inventory.low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit Send path, with at most four rounds.
+- Confirmed task write tools: tasks.create, tasks.update and tasks.complete. Plans are previewed in the AI panel and executed only after **Apply changes**. Delete/destructive tools do not exist.
+- Voice uses `arecord` locally and DeepSeek ASR (`/v1/tools/asr`) with the DeepSeek session key. Stopping sends the WAV; the transcript is inserted into the input box, not auto-sent. Voice currently requires the DeepSeek provider.
+- Task notes, journal bodies, prompts, API keys and unrelated records are not exposed by read tools.
 - No streaming and no background/ambient requests. The current assistant sends only the visible conversation plus the current module name as system context.
 - Requests are spawned on a worker thread. If the user exits while a read-only AI or Git job is in flight, the process terminates it rather than delaying shutdown.
 - The GitHub release updater is separate from AI and uses its own explicit network path.
@@ -108,7 +110,7 @@ Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released mi
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the full truthful list. Highest-priority next tasks:
 
-1. AI write/delete tools with enforced confirmation classes and audit tests.
+1. AI delete/destructive tools with enforced confirmation classes and audit tests.
 2. OS credential-manager support behind `AiCredentialStore`.
 3. Project activity feed and commit-to-session correlation.
 4. Ingredient/recipe photo attachments, recipe categories/tags and multiple recipes per slot.
@@ -149,8 +151,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.2-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.2/install.sh
+tar -xzf dist/pcc-0.3.3-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.3/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center
@@ -162,7 +164,7 @@ tar -xzf dist/pcc-0.3.2-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **124 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **129 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
 
@@ -173,7 +175,7 @@ Current result expected from `./scripts/verify.sh`: format/check/clippy clean an
 - Backup restore requires confirmation, a safety backup, integrity/schema validation and a blocked DB view during the copy.
 - Global shortcuts are stored as text in config and validated in the app; invalid bindings fall back to defaults and editor-local save/Esc remain fixed.
 - Inventory QR labels are generated locally with the pure-Rust `qrcode` crate and exported as SVG under the data directory; no network is involved.
-- AI tools are read-only and allow-listed in `crates/app/src/ai_tools.rs`; do not add write/delete tools without confirmation classes, tests and docs.
+- AI read tools and task write plans are allow-listed in `crates/app/src/ai_tools.rs`; task write plans require approval. Do not add delete/destructive tools without confirmation classes, tests and docs.
 - Never silently overwrite user data. Destructive UI actions require confirmation.
 - Never write API keys to TOML, logs, source or errors. Never make background AI requests.
 - Git integration stays read-only.

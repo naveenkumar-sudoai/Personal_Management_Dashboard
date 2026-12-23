@@ -30,7 +30,7 @@ impl PccApp {
             palette,
             "✦",
             "AI Assistant",
-            "Optional and explicit. Chat requests run only after you press Send; application tools are not enabled in this build.",
+            "Optional and explicit. Chat and read-only AI tools run only after you press Send. Task write tools require an approval preview. Voice uses DeepSeek ASR when you stop a recording.",
             |ui| {
                 ui.label(
                     RichText::new(
@@ -156,7 +156,7 @@ impl PccApp {
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(
-                        "No request runs automatically or in the background. The current assistant has no application tools and cannot read local records.",
+                        "No request runs automatically or in the background. The assistant can use read-only tools and propose task changes that you must approve; delete tools are not available.",
                     )
                     .size(10.5)
                     .color(palette.muted),

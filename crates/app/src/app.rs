@@ -31,7 +31,7 @@ use crate::session_editor::SessionEditorState;
 use crate::state::{
     AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob,
     InventoryState, JournalState, KitchenState, PlanningState, ProjectState, RestoreJob,
-    TaskSummary, Toast, ToastKind, WellnessState, Workspace, error_text, today_local,
+    TaskSummary, Toast, ToastKind, VoiceState, WellnessState, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -90,6 +90,7 @@ pub(crate) struct PccApp {
     pub(crate) ai_credentials: Arc<SessionCredentialStore>,
     pub(crate) ai_chat: AiChatState,
     pub(crate) ai_job: Option<AiJob>,
+    pub(crate) voice: VoiceState,
     pub(crate) ingredient_editor: Option<IngredientEditorState>,
     pub(crate) recipe_editor: Option<RecipeEditorState>,
     pub(crate) supplement_editor: Option<SupplementEditorState>,
@@ -179,6 +180,7 @@ impl PccApp {
             ai_credentials: Arc::new(SessionCredentialStore::new()),
             ai_chat: AiChatState::default(),
             ai_job: None,
+            voice: VoiceState::default(),
             ingredient_editor: None,
             recipe_editor: None,
             supplement_editor: None,
@@ -636,6 +638,7 @@ impl eframe::App for PccApp {
         self.poll_update_job(&ctx);
         self.poll_git_job(&ctx);
         self.poll_ai_job(&ctx);
+        self.poll_voice_job(&ctx);
         if matches!(
             self.update_state.phase,
             UpdatePhase::Installing | UpdatePhase::RollingBack
@@ -690,6 +693,13 @@ impl eframe::App for PccApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(recorder) = self.voice.recorder.take() {
+            let mut child = recorder.child;
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = std::fs::remove_file(&recorder.raw_path);
+        }
+        self.voice.job = None;
         let restore_running = self.restore_job.is_some();
         if let Some(job) = self.restore_job.take()
             && let Some(handle) = job.handle

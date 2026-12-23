@@ -6,7 +6,7 @@ Optional explicit AI chat. Ordinary app functionality never depends on a provide
 
 ## Status
 
-Partial. DeepSeek/OpenAI-compatible chat and read-only local tools are available; write/delete tools and OS keyring integration are not.
+Partial. DeepSeek/OpenAI-compatible chat, read-only local tools, confirmation-gated task writes and DeepSeek ASR voice are available; delete tools and OS keyring integration are not.
 
 ## Implemented
 
@@ -28,10 +28,10 @@ Partial. DeepSeek/OpenAI-compatible chat and read-only local tools are available
 
 ## Remaining / known gaps
 
-- Write/delete tools with permission classes, data minimisation and confirmations.
+- Delete/destructive tools with permission classes and confirmations. Voice currently requires the DeepSeek provider.
 - OS credential-manager adapter.
 - Streaming, persisted chat history and local model serving.
-- Tool calls are executed only for the read-only allow-list; provider calls still require explicit Send.
+- Read tools execute within explicit Send; task writes require explicit approval. Provider calls and voice transcription are not automatic.
 
 ## Tests
 

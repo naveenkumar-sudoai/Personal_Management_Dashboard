@@ -1,6 +1,8 @@
 //! Application state shared by the shell and feature views.
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::process::Child;
 use std::sync::mpsc::Receiver;
 use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime};
@@ -26,6 +28,8 @@ use pcc_tasks::{
     DueFilter, SavedTaskView, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskId,
     TaskList, TaskListId, TaskPriority, TaskService, TaskStatusFilter,
 };
+
+use crate::ai_tools::PendingAiWrite;
 
 /// Runtime services available once the database has opened successfully.
 #[derive(Clone)]
@@ -757,6 +761,7 @@ pub(crate) struct AiChatState {
     pub(crate) key_input: String,
     pub(crate) busy: bool,
     pub(crate) tool_rounds: u8,
+    pub(crate) pending_writes: Vec<PendingAiWrite>,
     pub(crate) error: Option<String>,
 }
 
@@ -764,6 +769,27 @@ pub(crate) struct AiChatState {
 pub(crate) struct AiJob {
     pub(crate) receiver: Receiver<std::result::Result<AiCompletionResponse, String>>,
     pub(crate) handle: Option<JoinHandle<()>>,
+}
+
+/// Active microphone recording. The child is `arecord` writing raw PCM.
+pub(crate) struct VoiceRecorder {
+    pub(crate) child: Child,
+    pub(crate) raw_path: PathBuf,
+    pub(crate) started: Instant,
+}
+
+/// Background DeepSeek speech-to-text request.
+pub(crate) struct VoiceJob {
+    pub(crate) receiver: Receiver<std::result::Result<String, String>>,
+    pub(crate) handle: Option<JoinHandle<()>>,
+}
+
+/// Voice recording and transcription state.
+#[derive(Default)]
+pub(crate) struct VoiceState {
+    pub(crate) recorder: Option<VoiceRecorder>,
+    pub(crate) job: Option<VoiceJob>,
+    pub(crate) error: Option<String>,
 }
 
 /// A completed backup reported by a background thread.

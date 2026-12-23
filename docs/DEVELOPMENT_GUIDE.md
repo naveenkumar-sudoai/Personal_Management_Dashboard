@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **124 tests**.
+The current verification passes formatting, check, clippy and **129 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -173,7 +173,8 @@ crates/app
   src/confirm.rs         destructive confirmation
   src/backup.rs          backup naming/discovery
   src/ai_actions.rs      explicit AI chat/job/credential actions and tool loop
-  src/ai_tools.rs        allow-listed read-only local AI tools
+  src/ai_tools.rs        allow-listed read-only tools and confirmation-gated task write plans
+  src/voice_actions.rs   local microphone capture and ASR job
   src/calendar_actions.rs, journal_actions.rs, goal_actions.rs, project_actions.rs,
   wellness_actions.rs, kitchen_actions.rs, inventory_actions.rs, saved_view_actions.rs
   src/views/             module views (home, planning, calendar, journal, projects,
@@ -402,8 +403,8 @@ The distribution reference path is a versioned user-level tarball:
 ```bash
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.2-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.2/install.sh
+tar -xzf dist/pcc-0.3.3-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.3/install.sh
 ```
 
 The installer creates the versioned application tree, `current`/`previous` links,
@@ -419,7 +420,7 @@ XDG_DATA_HOME="$PWD/target/install-test/data" \
 XDG_CONFIG_HOME="$PWD/target/install-test/config" \
 PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
 PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
-./dist/pcc-0.3.2/install.sh
+./dist/pcc-0.3.3/install.sh
 ```
 
 The in-app flow is `Settings → Updates`:

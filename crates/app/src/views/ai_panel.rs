@@ -23,6 +23,11 @@ impl PccApp {
         let tool_rounds = self.ai_chat.tool_rounds;
         let error = self.ai_chat.error.clone();
         let messages = self.ai_chat.messages.clone();
+        let pending_writes = self.ai_chat.pending_writes.clone();
+        let voice_recording = self.voice.recorder.is_some();
+        let voice_job = self.voice.job.is_some();
+        let voice_error = self.voice.error.clone();
+        let recording_elapsed = self.recording_elapsed();
         let provider_name = provider
             .map(|kind| kind.descriptor().display_name)
             .unwrap_or("Unknown provider");
@@ -35,6 +40,10 @@ impl PccApp {
         let mut use_key = false;
         let mut forget_key = false;
         let mut move_secret = false;
+        let mut approve_writes = false;
+        let mut deny_writes = false;
+        let mut start_voice = false;
+        let mut stop_voice = false;
 
         egui::Panel::right("pcc_ai_panel")
             .resizable(true)
@@ -98,7 +107,7 @@ impl PccApp {
                                 ui.add_space(3.0);
                                 ui.label(
                                     RichText::new(
-                                        "Only this conversation is sent when you press Send. The assistant may call read-only local tools for tasks, goals, calendar, projects, journal titles/tags and low-stock inventory. It cannot edit or delete records. No request runs in the background.",
+                                        "Only this conversation is sent when you press Send. The assistant may call read-only local tools and may propose task changes. Proposed changes are written only after you approve them in this panel. No request runs in the background.",
                                     )
                                     .size(11.0)
                                     .color(palette.muted),
@@ -151,6 +160,49 @@ impl PccApp {
                                     .size(11.0)
                                     .color(palette.danger),
                             );
+                        }
+                        if let Some(error) = &voice_error {
+                            ui.add_space(10.0);
+                            ui.label(
+                                RichText::new(error)
+                                    .size(11.0)
+                                    .color(palette.danger),
+                            );
+                        }
+                        if !pending_writes.is_empty() {
+                            ui.add_space(10.0);
+                            ui::card(&palette).show(ui, |ui| {
+                                ui.label(
+                                    RichText::new("Confirmation required")
+                                        .size(12.5)
+                                        .color(palette.warning)
+                                        .strong(),
+                                );
+                                ui.label(
+                                    RichText::new(
+                                        "The assistant proposed these changes. Nothing has been written yet.",
+                                    )
+                                    .size(11.0)
+                                    .color(palette.muted),
+                                );
+                                ui.add_space(4.0);
+                                for write in &pending_writes {
+                                    ui.label(
+                                        RichText::new(format!("• {}", write.preview))
+                                            .size(12.0)
+                                            .color(palette.text),
+                                    );
+                                }
+                                ui.add_space(6.0);
+                                ui.horizontal(|ui| {
+                                    if ui::primary_button(ui, &palette, "Apply changes").clicked() {
+                                        approve_writes = true;
+                                    }
+                                    if ui::secondary_button(ui, "Cancel").clicked() {
+                                        deny_writes = true;
+                                    }
+                                });
+                            });
                         }
                         ui.add_space(12.0);
                         ui::section_label(ui, &palette, "Provider");
@@ -228,6 +280,9 @@ impl PccApp {
                 );
                 ui.horizontal(|ui| {
                     let can_send = !busy
+                        && pending_writes.is_empty()
+                        && !voice_recording
+                        && !voice_job
                         && !self.ai_chat.input.trim().is_empty()
                         && provider.is_some()
                         && provider != Some(AiProviderKind::Local)
@@ -242,12 +297,41 @@ impl PccApp {
                     if ui::secondary_button(ui, "AI settings").clicked() {
                         open_settings = true;
                     }
+                    if voice_recording {
+                        if ui::secondary_button(ui, "Stop & transcribe").clicked() {
+                            stop_voice = true;
+                        }
+                        if let Some(elapsed) = recording_elapsed {
+                            ui.label(
+                                RichText::new(format!(
+                                    "Recording {}s / 120s",
+                                    elapsed.as_secs()
+                                ))
+                                .size(10.5)
+                                .color(palette.warning),
+                            );
+                        }
+                    } else if voice_job {
+                        ui.spinner();
+                        ui.label(
+                            RichText::new("Transcribing…")
+                                .size(10.5)
+                                .color(palette.muted),
+                        );
+                    } else if ui::secondary_button(ui, "Voice").on_hover_text(
+                        "Record with the microphone and transcribe with DeepSeek ASR; audio is sent only when you stop",
+                    ).clicked() {
+                        start_voice = true;
+                    }
                     if busy {
                         ui.spinner();
                     }
                 });
             });
 
+        if voice_recording || voice_job {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
         if close {
             self.toggle_ai_panel();
         }
@@ -262,6 +346,18 @@ impl PccApp {
         }
         if move_secret {
             self.move_endpoint_secret_to_session();
+        }
+        if approve_writes {
+            self.approve_ai_writes(&ctx);
+        }
+        if deny_writes {
+            self.deny_ai_writes(&ctx);
+        }
+        if start_voice {
+            self.start_voice_recording();
+        }
+        if stop_voice {
+            self.stop_voice_recording(&ctx);
         }
         if send {
             self.send_ai_message(&ctx);

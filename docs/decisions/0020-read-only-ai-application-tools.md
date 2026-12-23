@@ -1,6 +1,6 @@
 # ADR 0020 — Explicit read-only AI application tools with data minimisation
 
-- Status: Accepted
+- Status: Accepted; the absence of task write tools was amended by ADR 0021.
 - Date: 2026-12-23
 
 ## Context

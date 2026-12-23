@@ -1,6 +1,6 @@
 # ADR 0006 — Optional AI with explicit tools and no stored secrets
 
-- Status: Accepted; networking and credential-store mechanics amended by ADR 0012, and read-only tool execution added by ADR 0020. Secret-handling and confirmation policies remain in force.
+- Status: Accepted; networking and credential-store mechanics amended by ADR 0012, read-only tools by ADR 0020, confirmed task writes by ADR 0021 and voice ASR by ADR 0022. Secret-handling and confirmation policies remain in force.
 - Date: 2026-12-23
 
 ## Context

@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.3.2**. Configuration schema: **4**. SQLite schema: **13**.
+Target version: **0.3.3**. Configuration schema: **4**. SQLite schema: **13**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -21,7 +21,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Wellness routines | Done |
 | Kitchen | Done for the implemented scope; aliases, location, expiry and supplement intake history; no photos/tags |
 | Inventory | Done for the implemented scope; part/purchase fields, datasheets and QR label export, no photo attachments |
-| AI networking | Partial — explicit chat with session keys and read-only local tools; no write tools or OS keyring |
+| AI networking | Partial — explicit chat with read-only tools, confirmation-gated task writes and DeepSeek ASR voice; no delete tools or OS keyring |
 | Gamification | Intentionally deferred |
 | Cloud/mobile sync | Not implemented; intentionally out of scope |
 
@@ -141,8 +141,10 @@ All registered home widgets are now available.
 - Endpoint validation. A non-http(s) endpoint is masked, warned about and rejected; the Settings screen can explicitly move a key-like endpoint value to the session key store and reset the endpoint.
 - The request sends only the visible conversation and current module name. No local records are included.
 - Read-only application tools: `tasks.search`, `goals.list`, `calendar.upcoming`, `projects.list`, `journal.recent` and `inventory.low_stock`. They call public services, return bounded JSON with selected fields, and never touch SQLite. Task notes and journal bodies are not exposed.
+- Confirmation-gated task write tools: `tasks.create`, `tasks.update` and `tasks.complete`. They validate and produce a preview; the user must press **Apply changes** in the AI panel before any local write. No delete/destructive tools exist.
 - The explicit Send path runs a bounded tool loop (maximum four tool rounds), sends tool results back to the provider, and remains user-triggered. No background/ambient AI calls exist.
-- **Not implemented:** write/delete application tools, OS credential-manager (`keyring`) integration, streaming, per-provider chat persistence, and local model serving.
+- **Voice:** the microphone button records 16 kHz mono PCM locally with `arecord` (alsa-utils), up to 120 seconds. Stopping uploads the WAV to DeepSeek ASR (`/v1/tools/asr`) with the session key; the transcript is inserted into the chat input and is not auto-sent. Voice currently requires the DeepSeek provider. Temporary raw audio is deleted after transcription.
+- **Not implemented:** delete/destructive application tools, OS credential-manager (`keyring`) integration, streaming, per-provider chat persistence, local model serving, and voice for providers other than DeepSeek.
 
 ### Storage and reliability
 
@@ -156,7 +158,7 @@ All registered home widgets are now available.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.3.2-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.3.3-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
 - No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
@@ -171,11 +173,11 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **124 tests**, 0 failed.
+Current suite: **129 tests**, 0 failed.
 
-- `pcc-app`: 18 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, AI tool execution/data-minimisation tests plus app state)
+- `pcc-app`: 21 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, AI read-only/write plan tests, voice WAV tests plus app state)
 - `pcc-core`: 15
-- `pcc-integrations`: 17 (AI/config/Git/autostart, AI tool wire protocol and Git inspection integration)
+- `pcc-integrations`: 19 (AI/config/Git/autostart, AI tool wire protocol, DeepSeek ASR client and Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
 - `pcc-storage`: 33 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
@@ -183,12 +185,12 @@ Current suite: **124 tests**, 0 failed.
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons, the session-correction modal, the bulk-selection bar, the tag-management rows and the Obsidian journal button were not clicked through manually. Do not treat those UI paths as interactively exercised. Read-only AI tool execution is covered by app tests and the provider wire protocol by integration tests; the full model/tool loop was not run against a live provider key in this environment.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons, the session-correction modal, the bulk-selection bar, the tag-management rows and the Obsidian journal button were not clicked through manually. Do not treat those UI paths as interactively exercised. Read-only AI tool execution and write-plan validation are covered by app tests, and provider/ASR wire protocols by integration tests; the full live model/tool loop and microphone-to-DeepSeek transcription were not exercised against a real provider key in this environment. Voice requires `arecord`/alsa-utils and the DeepSeek provider.
 
 ## Known limitations and unfinished requirements
 
 1. Calendar reminders are in-app only and require PCC to be open; external calendar sync is still missing.
-2. AI write/delete tools, OS keyring integration, streaming and provider-specific history are missing. Read-only tools can access selected local fields only during explicit chat.
+2. AI delete/destructive tools, OS keyring integration, streaming and provider-specific history are missing. Read-only tools and task write proposals run only during explicit chat; task writes need approval.
 3. GitHub remote activity, commit-to-session correlation and a project activity feed are missing.
 4. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
 5. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
@@ -203,7 +205,7 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 
 ## Next recommended tasks
 
-1. Implement AI write/delete tools with enforced confirmation classes and audit tests.
+1. Implement AI delete/destructive tools with enforced confirmation classes and audit tests.
 2. Add OS credential-manager support behind the existing credential-store trait.
 3. Add a project activity feed and commit-to-session correlation.
 4. Add recipe/ingredient photo attachments and recipe categories/tags.
@@ -232,15 +234,15 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.3.2-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.2/install.sh
+tar -xzf dist/pcc-0.3.3-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.3/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main` at the end of the 0.3.2 implementation pass and is not pushed or tagged.
+- The repository is on `main` at the end of the 0.3.3 implementation pass and is not pushed or tagged.
 - All post-V1 implementation commits, including calendar reminders and safe restore, are local.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
-- A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.3.2 package is produced separately.
+- A real 0.1.0 installation may still exist in the user's profile. No installer was run against the real profile from this work; the 0.3.3 package is produced separately.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

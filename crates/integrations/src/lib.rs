@@ -6,7 +6,8 @@
 #![forbid(unsafe_code)]
 
 pub mod ai;
-pub mod ai_http;
+pub mod ai_audio;
+mod ai_http;
 pub mod autostart;
 pub mod git;
 
@@ -16,6 +17,7 @@ pub use ai::{
     AiToolDescriptor, AiToolResult, CredentialRequirement, descriptors, network_providers_enabled,
     provider_not_implemented,
 };
+pub use ai_audio::{deepseek_asr_url, transcribe_deepseek_audio};
 pub use ai_http::{
     HttpAiProvider, SessionCredentialStore, chat_completions_url, endpoint_is_http, provider,
 };

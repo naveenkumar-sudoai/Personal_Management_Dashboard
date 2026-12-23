@@ -28,7 +28,7 @@ impl PccApp {
                 );
                 ui.label(
                     RichText::new(
-                        "An optional, explicit chat assistant with read-only local tools for tasks, goals, calendar, projects, journal metadata and low-stock inventory. It cannot create, edit or delete records.",
+                        "An optional, explicit chat assistant with read-only local tools and confirmation-gated task create/update/complete actions. It cannot delete records. Voice input transcribes with DeepSeek ASR.",
                     )
                     .size(12.5)
                     .color(palette.muted),
@@ -134,7 +134,7 @@ impl PccApp {
                     );
                     ui.label(
                         RichText::new(
-                            "The assistant can read limited local records only through the provided read-only tools when you press Send. It cannot create, edit or delete records. Tool results are sent to the configured provider as part of that explicit chat.",
+                            "The assistant can read limited local records through read-only tools and propose task changes. Task changes are written only after you approve the preview in the assistant panel. Delete actions are not available. Tool results and proposed changes are sent to the configured provider as part of that explicit chat.",
                         )
                         .size(11.0)
                         .color(palette.muted),
@@ -154,7 +154,8 @@ impl PccApp {
                     for rule in [
                         "AI tools call documented application services, never SQLite directly.",
                         "Read-only tools run only after the user presses Send.",
-                        "Write and delete tools are not enabled in this build.",
+                        "Task write tools only propose changes; the user must approve each preview before execution.",
+                        "Delete and destructive tools are not enabled.",
                         "Only the minimum local records needed for the request are returned to the model.",
                         "There are no automatic background AI requests.",
                     ] {
@@ -170,7 +171,7 @@ impl PccApp {
                 ui::card(&palette).show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
                     ui.label(
-                        RichText::new("Available read-only tools")
+                        RichText::new("Available tools")
                             .size(15.0)
                             .color(palette.text)
                             .strong(),
@@ -178,9 +179,18 @@ impl PccApp {
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(
-                            "tasks.search · goals.list · calendar.upcoming · projects.list · journal.recent · inventory.low_stock",
+                            "Read: tasks.search · goals.list · calendar.upcoming · projects.list · journal.recent · inventory.low_stock
+Propose (approval required): tasks.create · tasks.update · tasks.complete",
                         )
                         .size(11.5)
+                        .color(palette.muted),
+                    );
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(
+                            "Voice: the microphone button records locally with arecord. Stopping sends the clip to DeepSeek ASR and inserts the transcript into the chat box; nothing is sent automatically.",
+                        )
+                        .size(11.0)
                         .color(palette.muted),
                     );
                     ui.add_space(8.0);
@@ -196,7 +206,7 @@ impl PccApp {
                 ui.add_space(12.0);
                 ui.label(
                     RichText::new(
-                        "Provider networking is explicit and chat-only. Tool execution, write actions and operating-system credential-manager integration remain future work.",
+                        "Provider networking is explicit. Read-only and confirmation-gated task tools are implemented; delete tools, OS credential-manager integration and local model serving remain future work.",
                     )
                     .size(10.5)
                     .color(palette.muted),
