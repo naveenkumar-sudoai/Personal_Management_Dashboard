@@ -121,6 +121,8 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the full truthful l
 
 Do not describe these as implemented.
 
+- **Parked, not approved:** Google sign-in and opt-in friend competition/leaderboards. This is a future idea only; do not implement it without explicit user approval, an ADR and a privacy/account/backend design. The app must remain usable offline without an account.
+
 ## 9. Build, verify and run
 
 Use project-local Cargo storage and tools:

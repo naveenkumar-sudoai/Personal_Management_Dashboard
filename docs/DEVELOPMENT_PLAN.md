@@ -150,3 +150,7 @@ Remaining:
 3. Recipe/ingredient photo attachments and recipe tags/categories.
 4. Inventory photo attachments and purchase history.
 5. Optional OS calendar notifications.
+
+## Parked ideas (not scheduled)
+
+- **Google sign-in and opt-in friend competition/leaderboards.** Parked at the user's request on 2026-12-23; not approved for implementation. A future design needs an ADR covering authentication and account recovery, an optional backend or relay, friend relationships, opt-in data sharing, privacy/export/deletion, anti-cheat/integrity rules and a fully offline fallback. The core application must remain usable without an account.

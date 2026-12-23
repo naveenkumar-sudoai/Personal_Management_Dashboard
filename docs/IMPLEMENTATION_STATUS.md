@@ -205,6 +205,10 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 12. If the OS keyring (`secret-tool`) is unavailable or locked, AI keys are session-only and must be re-entered on the next run.
 13. Debug builds are large; use release builds for daily use.
 
+## Parked ideas (not implemented)
+
+- Google sign-in and opt-in friend competition/leaderboards are a parked idea only. No account system, social graph, cloud sync or leaderboard exists; do not implement without explicit approval and a privacy/architecture design.
+
 ## Next recommended tasks
 
 1. Implement AI delete/destructive tools with enforced confirmation classes and audit tests.
