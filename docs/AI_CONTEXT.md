@@ -12,7 +12,7 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.2.1**. SQLite schema **13**. Configuration schema **4**. Current automated tests: **117 passing**.
+Target version **0.3.0**. SQLite schema **13**. Configuration schema **4**. Current automated tests: **117 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
@@ -148,8 +148,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.2.1/install.sh
+tar -xzf dist/pcc-0.3.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.0/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center
