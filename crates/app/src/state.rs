@@ -10,15 +10,16 @@ use pcc_core::{AppPaths, PccError, Result};
 use pcc_integrations::GitInspection;
 use pcc_life::{
     CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
-    GoalService, GoalStatusFilter, Ingredient, JournalEntry, JournalEntryId, JournalLinkTarget,
+    GoalService, GoalStatusFilter, Ingredient, InventoryItem, InventoryItemId, InventoryKind,
+    InventoryMaintenance, InventoryService, JournalEntry, JournalEntryId, JournalLinkTarget,
     JournalService, KitchenService, MealPlanEntry, MealSlot, Project, ProjectId, ProjectService,
     ProjectSession, ProjectStatus, Recipe, RecipeId, RecipePlan, Routine, RoutineId, ShoppingItem,
     Supplement, WellnessLog, WellnessService,
 };
 use pcc_storage::{
-    Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteJournalRepository,
-    SqliteKitchenRepository, SqliteProjectRepository, SqliteTaskRepository,
-    SqliteWellnessRepository,
+    Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteInventoryRepository,
+    SqliteJournalRepository, SqliteKitchenRepository, SqliteProjectRepository,
+    SqliteTaskRepository, SqliteWellnessRepository,
 };
 use pcc_tasks::{
     DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
@@ -36,6 +37,7 @@ pub(crate) struct Workspace {
     pub(crate) projects: ProjectService<SqliteProjectRepository>,
     pub(crate) wellness: WellnessService<SqliteWellnessRepository>,
     pub(crate) kitchen: KitchenService<SqliteKitchenRepository>,
+    pub(crate) inventory: InventoryService<SqliteInventoryRepository>,
 }
 
 impl Workspace {
@@ -50,6 +52,7 @@ impl Workspace {
         let project_repository = SqliteProjectRepository::new(database.clone());
         let wellness_repository = SqliteWellnessRepository::new(database.clone());
         let kitchen_repository = SqliteKitchenRepository::new(database.clone());
+        let inventory_repository = SqliteInventoryRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
@@ -59,6 +62,7 @@ impl Workspace {
             projects: ProjectService::new(project_repository),
             wellness: WellnessService::new(wellness_repository),
             kitchen: KitchenService::new(kitchen_repository),
+            inventory: InventoryService::new(inventory_repository),
         })
     }
 }
@@ -673,6 +677,33 @@ impl KitchenState {
             new_shopping_name: String::new(),
             new_shopping_quantity: String::new(),
             new_shopping_unit: String::new(),
+        }
+    }
+}
+
+/// Inventory list, selected item and maintenance history cache.
+pub(crate) struct InventoryState {
+    pub(crate) items: Vec<InventoryItem>,
+    pub(crate) loaded_version: Option<u64>,
+    pub(crate) selected_id: Option<InventoryItemId>,
+    pub(crate) search: String,
+    pub(crate) kind_filter: Option<InventoryKind>,
+    pub(crate) low_stock_only: bool,
+    pub(crate) maintenance: Vec<InventoryMaintenance>,
+    pub(crate) detail_key: Option<(InventoryItemId, u64)>,
+}
+
+impl InventoryState {
+    pub(crate) fn new() -> Self {
+        Self {
+            items: Vec::new(),
+            loaded_version: None,
+            selected_id: None,
+            search: String::new(),
+            kind_filter: None,
+            low_stock_only: false,
+            maintenance: Vec::new(),
+            detail_key: None,
         }
     }
 }

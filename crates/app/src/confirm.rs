@@ -2,10 +2,11 @@
 
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
 use pcc_life::{
-    CalendarEvent, CalendarEventId, Goal, GoalId, Ingredient, IngredientId, JournalEntry,
-    JournalEntryId, MealSlot, MealSlotId, Milestone, MilestoneId, Project, ProjectId,
-    ProjectMilestone, ProjectMilestoneId, Recipe, RecipeId, RecipePlan, Routine, RoutineId,
-    ShoppingItem, ShoppingItemId, Supplement, SupplementId,
+    CalendarEvent, CalendarEventId, Goal, GoalId, Ingredient, IngredientId, InventoryItem,
+    InventoryItemId, InventoryMaintenance, JournalEntry, JournalEntryId, MaintenanceRecordId,
+    MealSlot, MealSlotId, Milestone, MilestoneId, Project, ProjectId, ProjectMilestone,
+    ProjectMilestoneId, Recipe, RecipeId, RecipePlan, Routine, RoutineId, ShoppingItem,
+    ShoppingItemId, Supplement, SupplementId,
 };
 use pcc_tasks::TaskId;
 
@@ -43,6 +44,10 @@ pub(crate) enum ConfirmAction {
     DeleteMealSlot(MealSlotId),
     /// Delete a shopping-list item.
     DeleteShoppingItem(ShoppingItemId),
+    /// Delete an inventory item and its maintenance history.
+    DeleteInventoryItem(InventoryItemId),
+    /// Delete one inventory maintenance record.
+    DeleteInventoryMaintenance(MaintenanceRecordId),
     /// Deduct stock by cooking a scaled recipe.
     CookRecipe {
         /// Recipe to cook.
@@ -181,6 +186,36 @@ impl ConfirmDialog {
             ),
             confirm_label: "Delete routine".to_owned(),
             action: ConfirmAction::DeleteRoutine(routine.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build an inventory-item deletion confirmation.
+    pub(crate) fn delete_inventory_item(item: &InventoryItem) -> Self {
+        Self {
+            title: "Delete inventory item?".to_owned(),
+            message: format!(
+                "“{}” and its maintenance history. This cannot be undone.",
+                item.name
+            ),
+            confirm_label: "Delete item".to_owned(),
+            action: ConfirmAction::DeleteInventoryItem(item.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build an inventory-maintenance deletion confirmation.
+    pub(crate) fn delete_inventory_maintenance(record: &InventoryMaintenance) -> Self {
+        Self {
+            title: "Delete maintenance record?".to_owned(),
+            message: format!(
+                "“{}” from {}. This cannot be undone.",
+                record.description, record.performed_on
+            ),
+            confirm_label: "Delete record".to_owned(),
+            action: ConfirmAction::DeleteInventoryMaintenance(record.id),
             error: None,
             destructive: true,
         }

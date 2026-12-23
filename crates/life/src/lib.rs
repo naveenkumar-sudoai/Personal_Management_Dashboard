@@ -9,6 +9,7 @@
 pub mod calendar;
 pub mod goals;
 pub mod ids;
+pub mod inventory;
 pub mod journal;
 pub mod kitchen;
 pub mod projects;
@@ -24,9 +25,13 @@ pub use goals::{
 };
 pub use ids::{
     CalendarEventId, GoalId, IngredientId, InventoryItemId, JournalEntryId, LabelId,
-    MealPlanEntryId, MealSlotId, MilestoneId, ProjectId, ProjectMilestoneId, ProjectSessionId,
-    RecipeId, RecipeIngredientId, RoutineId, ShoppingItemId, StockMovementId, SupplementId,
-    WellnessLogId,
+    MaintenanceRecordId, MealPlanEntryId, MealSlotId, MilestoneId, ProjectId, ProjectMilestoneId,
+    ProjectSessionId, RecipeId, RecipeIngredientId, RoutineId, ShoppingItemId, StockMovementId,
+    SupplementId, WellnessLogId,
+};
+pub use inventory::{
+    InventoryFilter, InventoryItem, InventoryItemDraft, InventoryKind, InventoryMaintenance,
+    InventoryMaintenanceDraft, InventoryRepository, InventoryService,
 };
 pub use journal::{
     JournalEntry, JournalEntryDraft, JournalFilter, JournalLinkTarget, JournalRepository,

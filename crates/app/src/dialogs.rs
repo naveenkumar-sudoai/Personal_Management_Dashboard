@@ -6,6 +6,7 @@ use crate::app::PccApp;
 use crate::calendar_editor::{self, EventEditorAction};
 use crate::confirm::{self, ConfirmResult};
 use crate::goal_editor::{self, GoalEditorAction, MilestoneEditorAction};
+use crate::inventory_editors::{self, InventoryItemEditorAction, InventoryMaintenanceEditorAction};
 use crate::kitchen_editors::{
     self, IngredientEditorAction, MealSlotEditorAction, RecipeEditorAction, SupplementEditorAction,
 };
@@ -234,6 +235,38 @@ impl PccApp {
             }
         }
 
+        if self.inventory_editor.is_some() {
+            let action = {
+                let editor = self
+                    .inventory_editor
+                    .as_mut()
+                    .expect("inventory editor presence was checked");
+                inventory_editors::show_item(ctx, editor, &palette)
+            };
+            match action {
+                InventoryItemEditorAction::None => {}
+                InventoryItemEditorAction::Cancel => self.inventory_editor = None,
+                InventoryItemEditorAction::Save(draft) => self.save_inventory_item(draft),
+            }
+        }
+
+        if self.maintenance_editor.is_some() {
+            let action = {
+                let editor = self
+                    .maintenance_editor
+                    .as_mut()
+                    .expect("maintenance editor presence was checked");
+                inventory_editors::show_maintenance(ctx, editor, &palette)
+            };
+            match action {
+                InventoryMaintenanceEditorAction::None => {}
+                InventoryMaintenanceEditorAction::Cancel => self.maintenance_editor = None,
+                InventoryMaintenanceEditorAction::Save(draft) => {
+                    self.save_inventory_maintenance(draft)
+                }
+            }
+        }
+
         if self.confirm.is_some() {
             let result = {
                 let confirm = self
@@ -296,6 +329,12 @@ impl PccApp {
                             servings,
                         } => {
                             self.cook_recipe(recipe_id, servings);
+                        }
+                        confirm::ConfirmAction::DeleteInventoryItem(item_id) => {
+                            self.delete_inventory_item(item_id);
+                        }
+                        confirm::ConfirmAction::DeleteInventoryMaintenance(record_id) => {
+                            self.delete_maintenance(record_id);
                         }
                     }
                 }

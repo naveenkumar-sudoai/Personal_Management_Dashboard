@@ -76,6 +76,7 @@ define_id!(MealSlotId);
 define_id!(RecipeIngredientId);
 define_id!(SupplementId);
 define_id!(InventoryItemId);
+define_id!(MaintenanceRecordId);
 define_id!(StockMovementId);
 define_id!(ShoppingItemId);
 define_id!(LabelId);

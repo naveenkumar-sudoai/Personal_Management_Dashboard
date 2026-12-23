@@ -181,9 +181,9 @@ pub const MODULES: &[ModuleDefinition] = &[
         icon: "▣",
         default_visible: true,
         essential: false,
-        status: ModuleStatus::Planned,
+        status: ModuleStatus::Available,
         phase: "Phase 5",
-        status_detail: "Planned for Phase 5. No inventory data is stored yet.",
+        status_detail: "Tools, equipment and components with quantities, locations, low-stock filters and maintenance history are available.",
     },
     ModuleDefinition {
         id: AI_MODULE,

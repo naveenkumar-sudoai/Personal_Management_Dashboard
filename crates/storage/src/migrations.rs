@@ -474,6 +474,49 @@ VALUES
     ('00000000-0000-4000-8000-000000000204', 'Snack', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 "#,
     },
+    Migration {
+        version: 8,
+        name: "inventory",
+        sql: r#"
+CREATE TABLE inventory_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    kind TEXT NOT NULL DEFAULT 'tool'
+        CHECK (kind IN ('tool', 'equipment', 'component', 'consumable', 'other')),
+    category TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    quantity REAL NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+    unit TEXT NOT NULL DEFAULT 'pcs',
+    location TEXT NOT NULL DEFAULT '',
+    min_quantity REAL NOT NULL DEFAULT 0 CHECK (min_quantity >= 0),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_inventory_items_kind ON inventory_items (kind);
+CREATE INDEX idx_inventory_items_name ON inventory_items (name COLLATE NOCASE);
+
+CREATE TABLE inventory_maintenance (
+    id TEXT PRIMARY KEY NOT NULL,
+    item_id TEXT NOT NULL,
+    performed_on TEXT NOT NULL,
+    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+    cost REAL,
+    next_due_on TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (item_id) REFERENCES inventory_items (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CHECK (performed_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK (next_due_on IS NULL OR next_due_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK (cost IS NULL OR cost >= 0),
+    CHECK (next_due_on IS NULL OR next_due_on >= performed_on)
+);
+
+CREATE INDEX idx_inventory_maintenance_item ON inventory_maintenance (item_id);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

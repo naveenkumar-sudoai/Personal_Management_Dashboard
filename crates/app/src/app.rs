@@ -17,6 +17,7 @@ use crate::backup;
 use crate::calendar_editor::EventEditorState;
 use crate::confirm::ConfirmDialog;
 use crate::goal_editor::{GoalEditorState, MilestoneEditorState};
+use crate::inventory_editors::{InventoryItemEditorState, InventoryMaintenanceEditorState};
 use crate::kitchen_editors::{
     IngredientEditorState, MealSlotEditorState, RecipeEditorState, SupplementEditorState,
 };
@@ -25,9 +26,9 @@ use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
 use crate::routine_editor::RoutineEditorState;
 use crate::search::SearchState;
 use crate::state::{
-    BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, JournalState, KitchenState,
-    PlanningState, ProjectState, TaskSummary, Toast, ToastKind, WellnessState, Workspace,
-    error_text, today_local,
+    BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob, InventoryState,
+    JournalState, KitchenState, PlanningState, ProjectState, TaskSummary, Toast, ToastKind,
+    WellnessState, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -85,6 +86,9 @@ pub(crate) struct PccApp {
     pub(crate) recipe_editor: Option<RecipeEditorState>,
     pub(crate) supplement_editor: Option<SupplementEditorState>,
     pub(crate) meal_slot_editor: Option<MealSlotEditorState>,
+    pub(crate) inventory: InventoryState,
+    pub(crate) inventory_editor: Option<InventoryItemEditorState>,
+    pub(crate) maintenance_editor: Option<InventoryMaintenanceEditorState>,
     pub(crate) home: HomeState,
     pub(crate) search: SearchState,
     pub(crate) task_editor: Option<TaskEditorState>,
@@ -165,6 +169,9 @@ impl PccApp {
             recipe_editor: None,
             supplement_editor: None,
             meal_slot_editor: None,
+            inventory: InventoryState::new(),
+            inventory_editor: None,
+            maintenance_editor: None,
             home: HomeState::default(),
             search: SearchState::default(),
             task_editor: None,
@@ -280,6 +287,8 @@ impl PccApp {
             || self.recipe_editor.is_some()
             || self.supplement_editor.is_some()
             || self.meal_slot_editor.is_some()
+            || self.inventory_editor.is_some()
+            || self.maintenance_editor.is_some()
             || self.confirm.is_some()
             || self.search.open
     }
@@ -372,6 +381,7 @@ impl PccApp {
         self.ensure_projects();
         self.ensure_wellness();
         self.ensure_kitchen();
+        self.ensure_inventory();
 
         self.refresh_search_results();
     }
@@ -517,6 +527,7 @@ impl PccApp {
                 pcc_core::PROJECTS_MODULE => self.projects_view(ui),
                 pcc_core::WELLNESS_MODULE => self.wellness_view(ui),
                 pcc_core::KITCHEN_MODULE => self.kitchen_view(ui),
+                pcc_core::INVENTORY_MODULE => self.inventory_view(ui),
                 pcc_core::AI_MODULE => self.assistant_view(ui),
                 SETTINGS_MODULE => self.settings_view(ui),
                 other => self.planned_view(ui, other),
@@ -535,6 +546,7 @@ impl PccApp {
                 self.projects = ProjectState::new();
                 self.wellness = WellnessState::new();
                 self.kitchen = KitchenState::new(self.current_date);
+                self.inventory = InventoryState::new();
                 self.planning.loaded_key = None;
                 self.data_version = self.data_version.wrapping_add(1);
                 self.toast(ToastKind::Success, "Local data opened.");
