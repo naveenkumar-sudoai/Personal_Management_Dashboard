@@ -17,11 +17,12 @@ Target version **0.3.5**. SQLite schema **13**. Configuration schema **5**. Curr
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
 - Navigation is registry-driven. Module visibility/order, Home widgets and global keyboard shortcuts are configurable.
-- Config schema 4 upgrades older configs by enabling newly available Home widgets and shortcut defaults once, preserving order/width and unknown ids.
+- Older configs normalize forward to schema 5 with defaults for shortcuts, Home widgets, AI/backup fields and Obsidian journal settings; unknown module/widget ids are preserved.
 - Schema migrations are append-only and run in transactions.
 - Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
 - UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
+- AI chat is explicit-Send only with OS-keyring credentials. Provider-safe tools are read-only or confirmation-gated task writes (`tasks_create`, `tasks_update`, `tasks_complete`); no delete tools exist. Voice records locally and uses DeepSeek ASR.
 - Destructive actions use explicit confirmation dialogs.
 - The app does not depend on Node/WebView or a cloud backend.
 
