@@ -77,6 +77,7 @@ pub(crate) struct TaskSummary {
     pub(crate) counts: TaskCounts,
     pub(crate) today_tasks: Vec<Task>,
     pub(crate) upcoming_tasks: Vec<Task>,
+    pub(crate) recent_completed_tasks: Vec<Task>,
     pub(crate) default_list_id: Option<TaskListId>,
 }
 
@@ -112,6 +113,14 @@ impl TaskSummary {
             },
             today,
         )?;
+        let recent_completed_tasks = tasks.tasks(
+            &TaskFilter {
+                status: TaskStatusFilter::Completed,
+                limit: Some(5),
+                ..TaskFilter::default()
+            },
+            today,
+        )?;
         Ok(Self {
             lists,
             categories,
@@ -119,6 +128,7 @@ impl TaskSummary {
             counts,
             today_tasks,
             upcoming_tasks,
+            recent_completed_tasks,
             default_list_id,
         })
     }
@@ -598,6 +608,7 @@ pub(crate) struct WellnessState {
     pub(crate) search: String,
     pub(crate) include_archived: bool,
     pub(crate) today_logs: Vec<WellnessLog>,
+    pub(crate) recent_logs: Vec<WellnessLog>,
     pub(crate) selected_logs: Vec<WellnessLog>,
     pub(crate) detail_key: Option<(RoutineId, u64)>,
 }
@@ -611,6 +622,7 @@ impl WellnessState {
             search: String::new(),
             include_archived: false,
             today_logs: Vec::new(),
+            recent_logs: Vec::new(),
             selected_logs: Vec::new(),
             detail_key: None,
         }

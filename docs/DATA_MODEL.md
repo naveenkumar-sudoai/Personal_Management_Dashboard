@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **13**. Configuration schema **3**.
+SQLite schema **13**. Configuration schema **4**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -273,6 +273,7 @@ Properties:
 - Essential modules are always visible. Unavailable widgets are forced disabled.
 - Schema 2 upgrades from schema 1 by enabling newly available Home widgets (goal progress, journal, active projects, active timer, upcoming events, daily routines, meal plan, stock alerts) once, preserving order/width. Unknown ids remain preserved.
 - Schema 3 adds `[shortcuts]` with global binding defaults; a schema-2 config receives the defaults on normalization. Missing/empty module bindings are filled to nine entries. Invalid or duplicate bindings are reported in Settings and fall back/first-match at runtime.
+- Schema 4 enables the Wellness rhythm and Recent activity Home widgets once for configs older than schema 4. Later user choices are respected. Both widgets are derived from existing local records; no recent-activity table is stored.
 - A schema newer than this build is refused.
 - Malformed files are not overwritten; the app uses in-memory defaults, disables saving and shows a warning.
 - Saves are atomic (temp → sync → rename), mode 0600 on Unix, debounced and flushed on exit.

@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **13**.
+Target version: **0.2.1**. Configuration schema: **4**. SQLite schema: **13**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -32,7 +32,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Native eframe/egui application with glow renderer, persistent navigation, top bar, configurable Home dashboard, optional right-side AI panel and Settings.
 - Dark default, light theme, five accent choices and comfortable/compact density.
 - Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
-- Config schema 3 with one-time upgrade behavior: schema-1 configs enable newly available Home widgets once; schema-2 configs receive default shortcuts; unknown ids remain preserved.
+- Config schema 4 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; unknown ids remain preserved.
 - Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
 - Global search, configurable global keyboard shortcuts, toasts and inline validation errors.
 - Background workers for backup, integrity, restore, read-only Git inspection and explicit AI requests.
@@ -124,9 +124,10 @@ Available and implemented:
 
 - Quick capture, Today's tasks, Upcoming tasks, Task overview.
 - Goal progress, Journal, Active projects, Active project timer.
-- Upcoming events, Daily routines, Meal plan, Ingredient stock alerts.
+- Upcoming events, Daily routines, Wellness rhythm, Meal plan, Ingredient stock/expiry alerts.
+- Recent activity, derived at display time from recent records across goals, journal, projects, kitchen, inventory, wellness and completed tasks.
 
-Registered but still unavailable: `wellness_ritual` (separate exercise/meditation widget) and `recent_activity`.
+All registered home widgets are now available.
 
 ### AI
 
@@ -165,10 +166,10 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **115 tests**, 0 failed.
+Current suite: **116 tests**, 0 failed.
 
 - `pcc-app`: 13 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing plus app state)
-- `pcc-core`: 13
+- `pcc-core`: 14
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
 - `pcc-storage`: 32 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
@@ -183,19 +184,18 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 
 1. Calendar reminders are in-app only and require PCC to be open; external calendar sync is still missing.
 2. AI application tools, OS keyring integration, streaming and provider-specific history are missing. Chat does not access local data.
-3. `recent_activity` and `wellness_ritual` Home widgets remain unavailable.
-4. GitHub remote activity, commit-to-session correlation and a project activity feed are missing.
-5. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
-6. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
-7. Optional Obsidian vault linking is missing.
-8. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Bulk actions, task drag ordering and standalone tag-management UI are missing.
-9. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
-10. No JSON export, encryption at rest or attachments workflow exists.
-11. No gamification is implemented; that work was deferred at the user's request.
-12. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
-13. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
-14. AI keys currently must be re-entered each session where OS keyring support is unavailable.
-15. Debug builds are large; use release builds for daily use.
+3. GitHub remote activity, commit-to-session correlation and a project activity feed are missing.
+4. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
+5. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
+6. Optional Obsidian vault linking is missing.
+7. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Bulk actions, task drag ordering and standalone tag-management UI are missing.
+8. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
+9. No JSON export, encryption at rest or attachments workflow exists.
+10. No gamification is implemented; that work was deferred at the user's request.
+11. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
+12. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
+13. AI keys currently must be re-entered each session where OS keyring support is unavailable.
+14. Debug builds are large; use release builds for daily use.
 
 ## Next recommended tasks
 

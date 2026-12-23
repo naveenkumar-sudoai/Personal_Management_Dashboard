@@ -74,7 +74,7 @@ Done: in-app timed-event reminders with bounded lead times and per-occurrence se
 
 Done: custom daily/weekly routines, weekday selection, notes, completion check-ins/history, archive/restore and a Home daily-routines widget.
 
-Remaining: structured exercise sets/reps/duration records and the separate `wellness_ritual` widget. Routine completion is currently a single per-date mark with no separate note-entry UI.
+Remaining: structured exercise sets/reps/duration records. Routine completion is currently a single per-date mark with no separate note-entry UI. The Wellness rhythm widget now shows seven-day completion across routines.
 
 ## Phase 5 — Kitchen and Inventory
 

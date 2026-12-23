@@ -17,7 +17,7 @@ use crate::modules::{
 };
 
 /// Highest configuration schema understood by this build.
-pub const CONFIG_SCHEMA_VERSION: u32 = 3;
+pub const CONFIG_SCHEMA_VERSION: u32 = 4;
 
 /// Widgets that became available after schema 1. Enabling them once on upgrade
 /// gives existing users the new capabilities without touching their order or size.
@@ -31,6 +31,10 @@ const NEW_WIDGETS_IN_SCHEMA_2: [&str; 8] = [
     "meal_plan",
     "stock_alerts",
 ];
+
+/// Widgets that became available after schema 3. Enabling them once on upgrade
+/// exposes the new Home capabilities without overriding later user choices.
+const NEW_WIDGETS_IN_SCHEMA_4: [&str; 2] = ["wellness_ritual", "recent_activity"];
 
 /// Theme preference. Dark is the default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -555,6 +559,13 @@ impl AppConfig {
                 }
             }
         }
+        if previous_schema < 4 {
+            for widget in &mut self.dashboard.widgets {
+                if NEW_WIDGETS_IN_SCHEMA_4.contains(&widget.id.as_str()) {
+                    widget.enabled = true;
+                }
+            }
+        }
         if self.schema_version < CONFIG_SCHEMA_VERSION {
             self.schema_version = CONFIG_SCHEMA_VERSION;
         }
@@ -797,21 +808,19 @@ mod tests {
     }
 
     #[test]
-    fn planned_widgets_are_always_disabled() {
+    fn unknown_widgets_are_ignored_by_the_home_renderer() {
         let mut config = AppConfig::default();
-        config
-            .dashboard
-            .widgets
-            .iter_mut()
-            .find(|widget| widget.id == "recent_activity")
-            .expect("meal widget")
-            .enabled = true;
+        config.dashboard.widgets.push(DashboardWidgetPreference {
+            id: "future_widget".to_owned(),
+            enabled: true,
+            size: WidgetSize::Half,
+        });
         config.normalize();
         assert!(
             !config
                 .enabled_available_widgets()
                 .iter()
-                .any(|widget| widget.id == "recent_activity")
+                .any(|widget| widget.id == "future_widget")
         );
     }
 
@@ -837,6 +846,32 @@ mod tests {
                     .find(|widget| widget.id == id)
                     .is_some_and(|widget| widget.enabled),
                 "expected {id} to be enabled after the schema-one upgrade"
+            );
+        }
+    }
+
+    #[test]
+    fn schema_three_upgrade_enables_new_home_widgets() {
+        let mut config = AppConfig {
+            schema_version: 3,
+            ..AppConfig::default()
+        };
+        for widget in &mut config.dashboard.widgets {
+            if NEW_WIDGETS_IN_SCHEMA_4.contains(&widget.id.as_str()) {
+                widget.enabled = false;
+            }
+        }
+        config.normalize();
+        assert_eq!(config.schema_version, CONFIG_SCHEMA_VERSION);
+        for id in NEW_WIDGETS_IN_SCHEMA_4 {
+            assert!(
+                config
+                    .dashboard
+                    .widgets
+                    .iter()
+                    .find(|widget| widget.id == id)
+                    .is_some_and(|widget| widget.enabled),
+                "expected {id} to be enabled after the schema-three upgrade"
             );
         }
     }

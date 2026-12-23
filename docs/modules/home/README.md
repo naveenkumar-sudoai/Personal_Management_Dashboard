@@ -6,13 +6,14 @@ Configurable daily overview of the workspace. Home owns no database records; eac
 
 ## Status
 
-Available for all registered data-backed widgets. `wellness_ritual` and `recent_activity` remain unavailable.
+Available for all registered data-backed widgets.
 
 ## Implemented
 
 - Quick capture into Inbox.
 - Today, upcoming and task-overview widgets.
 - Goal progress, journal, active projects and active project timer.
+- Wellness rhythm (seven-day completion) and recent activity (derived from goals, journal, projects, kitchen, inventory, wellness and completed tasks).
 - Upcoming events, daily routines, today's meal plan and ingredient stock alerts.
 - Enable/disable, order and half/full width persisted in config; responsive two-column layout.
 
@@ -30,7 +31,7 @@ Available for all registered data-backed widgets. `wellness_ritual` and `recent_
 
 ## Remaining / known gaps
 
-- Exercise/meditation and recent-activity widgets are still unavailable.
+- Recent activity and Wellness rhythm are derived from existing records; no extra activity table is stored.
 
 ## Tests
 

@@ -1,8 +1,11 @@
 //! Home dashboard with configurable, data-backed widgets.
 
-use chrono::Timelike;
+use chrono::{DateTime, Timelike, Utc};
 use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Sense, Ui};
-use pcc_core::{SETTINGS_MODULE, WidgetSize};
+use pcc_core::{
+    INVENTORY_MODULE, JOURNAL_MODULE, KITCHEN_MODULE, PLANNING_MODULE, PROJECTS_MODULE,
+    SETTINGS_MODULE, WELLNESS_MODULE, WidgetSize,
+};
 use pcc_tasks::{Task, TaskId};
 
 use crate::app::PccApp;
@@ -10,6 +13,13 @@ use crate::formatting;
 use crate::state::{KitchenTab, PlanningView, TaskSummary};
 use crate::theme::Palette;
 use crate::ui;
+
+struct RecentActivity {
+    when: DateTime<Utc>,
+    icon: &'static str,
+    label: String,
+    module: &'static str,
+}
 
 impl PccApp {
     pub(crate) fn home_view(&mut self, ui: &mut Ui) {
@@ -132,9 +142,11 @@ impl PccApp {
             "journal_entry" => self.home_journal_entry(ui, palette),
             "active_projects" => self.home_active_projects(ui, palette),
             "daily_routines" => self.home_wellness(ui, palette),
+            "wellness_ritual" => self.home_wellness_ritual(ui, palette),
             "active_timer" => self.home_active_timer(ui, palette),
             "meal_plan" => self.home_meal_plan(ui, palette),
             "stock_alerts" => self.home_stock_alerts(ui, palette),
+            "recent_activity" => self.home_recent_activity(ui, palette),
             _ => {}
         }
     }
@@ -745,6 +757,218 @@ impl PccApp {
         }
         if discard {
             self.discard_paused_project_timer();
+        }
+    }
+
+    fn home_wellness_ritual(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open_wellness = false;
+        let routines = self.wellness.routines.clone();
+        let logs = self.wellness.recent_logs.clone();
+        let today = self.current_date;
+        let dates: Vec<_> = (0..7)
+            .rev()
+            .map(|offset| today - chrono::Duration::days(offset))
+            .collect();
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "♡", "Wellness rhythm", Some("View routines")) {
+                open_wellness = true;
+            }
+            if !routines.iter().any(|routine| !routine.archived) {
+                ui.add_space(5.0);
+                ui.label(
+                    RichText::new("Add a routine to start a seven-day rhythm.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+                return;
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                for date in &dates {
+                    let due: Vec<_> = routines
+                        .iter()
+                        .filter(|routine| routine.is_due(*date))
+                        .map(|routine| routine.id)
+                        .collect();
+                    let done = logs
+                        .iter()
+                        .filter(|log| log.log_date == *date && due.contains(&log.routine_id))
+                        .count();
+                    let ratio = if due.is_empty() {
+                        0.0
+                    } else {
+                        done as f32 / due.len() as f32
+                    };
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new(date.format("%a").to_string())
+                                .size(10.5)
+                                .color(palette.muted),
+                        );
+                        ui.add(
+                            egui::ProgressBar::new(ratio)
+                                .desired_width(30.0)
+                                .show_percentage(),
+                        );
+                        ui.label(
+                            RichText::new(format!("{done}/{}", due.len()))
+                                .size(10.0)
+                                .color(if due.is_empty() {
+                                    palette.muted
+                                } else if done == due.len() {
+                                    palette.success
+                                } else {
+                                    palette.text
+                                }),
+                        );
+                    });
+                }
+            });
+        });
+        if open_wellness {
+            self.navigate_to(WELLNESS_MODULE);
+        }
+    }
+
+    fn home_recent_activity(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open_module: Option<&'static str> = None;
+        let mut entries: Vec<RecentActivity> = Vec::new();
+        for task in &self.summary.recent_completed_tasks {
+            entries.push(RecentActivity {
+                when: task.completed_at.unwrap_or(task.updated_at),
+                icon: "✓",
+                label: format!("Completed: {}", task.title),
+                module: PLANNING_MODULE,
+            });
+        }
+        for goal in &self.goal_state.goals {
+            let label = if goal.completed_at.is_some() {
+                format!("Completed goal: {}", goal.title)
+            } else {
+                format!("Goal updated: {}", goal.title)
+            };
+            entries.push(RecentActivity {
+                when: goal.completed_at.unwrap_or(goal.updated_at),
+                icon: "◎",
+                label,
+                module: PLANNING_MODULE,
+            });
+        }
+        for entry in &self.journal.entries {
+            let title = if entry.title.trim().is_empty() {
+                entry.entry_date.format("%d %b %Y").to_string()
+            } else {
+                entry.title.trim().to_owned()
+            };
+            entries.push(RecentActivity {
+                when: entry.updated_at,
+                icon: "✎",
+                label: format!("Journal: {title}"),
+                module: JOURNAL_MODULE,
+            });
+        }
+        for project in &self.projects.projects {
+            entries.push(RecentActivity {
+                when: project.updated_at,
+                icon: "◈",
+                label: format!("Project: {}", project.name),
+                module: PROJECTS_MODULE,
+            });
+        }
+        for ingredient in &self.kitchen.ingredients {
+            entries.push(RecentActivity {
+                when: ingredient.updated_at,
+                icon: "◉",
+                label: format!("Ingredient: {}", ingredient.name),
+                module: KITCHEN_MODULE,
+            });
+        }
+        for recipe in &self.kitchen.recipes {
+            entries.push(RecentActivity {
+                when: recipe.updated_at,
+                icon: "◉",
+                label: format!("Recipe: {}", recipe.name),
+                module: KITCHEN_MODULE,
+            });
+        }
+        for supplement in &self.kitchen.supplements {
+            entries.push(RecentActivity {
+                when: supplement.updated_at,
+                icon: "◉",
+                label: format!("Supplement: {}", supplement.name),
+                module: KITCHEN_MODULE,
+            });
+        }
+        for item in &self.inventory.items {
+            entries.push(RecentActivity {
+                when: item.updated_at,
+                icon: "▣",
+                label: format!("Inventory: {}", item.name),
+                module: INVENTORY_MODULE,
+            });
+        }
+        for log in &self.wellness.recent_logs {
+            if let Some(routine) = self
+                .wellness
+                .routines
+                .iter()
+                .find(|routine| routine.id == log.routine_id)
+            {
+                entries.push(RecentActivity {
+                    when: log.completed_at,
+                    icon: "♡",
+                    label: format!("Routine: {}", routine.name),
+                    module: WELLNESS_MODULE,
+                });
+            }
+        }
+        entries.sort_by_key(|entry| std::cmp::Reverse(entry.when));
+        entries.truncate(8);
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            card_header(ui, palette, "≡", "Recent activity", None);
+            if entries.is_empty() {
+                ui.add_space(5.0);
+                ui.label(
+                    RichText::new("No local activity yet.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+                return;
+            }
+            for entry in entries {
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(entry.icon).size(12.0).color(palette.accent));
+                    if ui
+                        .add(
+                            Label::new(RichText::new(entry.label).size(12.0).color(palette.text))
+                                .sense(Sense::click())
+                                .truncate(),
+                        )
+                        .clicked()
+                    {
+                        open_module = Some(entry.module);
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(
+                            RichText::new(
+                                entry
+                                    .when
+                                    .with_timezone(&chrono::Local)
+                                    .format("%d %b %H:%M")
+                                    .to_string(),
+                            )
+                            .size(10.0)
+                            .color(palette.muted),
+                        );
+                    });
+                });
+            }
+        });
+        if let Some(module) = open_module {
+            self.navigate_to(module);
         }
     }
 

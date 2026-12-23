@@ -46,3 +46,9 @@ The application must be extensible and customisable without building a dynamic p
 - Configuration schema 3 adds a `[shortcuts]` table for global search, new-task, AI-panel, Settings and nine module bindings.
 - Schema-2 configs receive defaults on normalization. Empty module slots are filled; invalid bindings are reported in Settings and fall back to defaults at runtime.
 - Task-editor save and Esc close remain editor-local conventions; they are not part of the global shortcut table.
+
+## Schema 4 amendment (2026-12-23)
+
+- Configuration schema 4 marks the Wellness rhythm and Recent activity widgets available and enables them once for older configs.
+- Both widgets are derived from existing records; Recent activity has no dedicated table.
+- Unknown/unavailable widget ids still cannot reach the Home renderer.

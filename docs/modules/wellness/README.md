@@ -13,6 +13,7 @@ Available for routine/check-in scope.
 - Daily and selected-weekday routines with notes and archive/restore.
 - One completion mark per routine/date and completion history.
 - Daily routines Home widget with today checkboxes.
+- Wellness rhythm Home widget showing the last seven days of completion for due routines.
 
 ## Data
 
@@ -27,7 +28,7 @@ Available for routine/check-in scope.
 ## Remaining / known gaps
 
 - Structured exercise sets/reps/duration and separate exercise/meditation history.
-- The separate wellness_ritual widget remains unavailable.
+- Seven-day completion is shown; structured exercise sets/reps/duration are still not modeled.
 - Completion notes are stored by the service but the current UI does not expose a note-entry field.
 
 ## Tests

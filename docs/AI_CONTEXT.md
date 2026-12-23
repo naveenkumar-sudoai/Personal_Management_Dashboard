@@ -12,12 +12,12 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.2.1**. SQLite schema **13**. Configuration schema **3**. Current automated tests: **115 passing**.
+Target version **0.2.1**. SQLite schema **13**. Configuration schema **4**. Current automated tests: **116 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
 - Navigation is registry-driven. Module visibility/order, Home widgets and global keyboard shortcuts are configurable.
-- Config schema 3 upgrades schema-1 configs by enabling the currently available Home widgets once (preserving order/width), gives schema-2 configs default shortcuts, and preserves unknown ids.
+- Config schema 4 upgrades older configs by enabling newly available Home widgets and shortcut defaults once, preserving order/width and unknown ids.
 - Schema migrations are append-only and run in transactions.
 - Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
@@ -161,7 +161,7 @@ tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **115 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **116 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
 

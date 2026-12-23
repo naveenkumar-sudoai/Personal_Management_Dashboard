@@ -65,6 +65,29 @@ impl PccApp {
             ),
         }
 
+        let recent_logs = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            let mut logs = Vec::new();
+            for offset in 0..7 {
+                let date = self.current_date - chrono::Duration::days(offset);
+                match workspace.wellness.logs_on(date) {
+                    Ok(mut day_logs) => logs.append(&mut day_logs),
+                    Err(error) => {
+                        self.toast(
+                            ToastKind::Error,
+                            format!("Could not load wellness history: {error}"),
+                        );
+                        logs.clear();
+                        break;
+                    }
+                }
+            }
+            logs
+        };
+        self.wellness.recent_logs = recent_logs;
+
         let Some(selected) = self.wellness.selected_id else {
             self.wellness.selected_logs.clear();
             self.wellness.detail_key = None;

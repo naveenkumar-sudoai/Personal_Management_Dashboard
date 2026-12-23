@@ -63,10 +63,10 @@ Icons are typographic glyphs; system font fallback may vary rendering.
 | `active_timer` | Active project timer | yes | yes | half | 3 |
 | `upcoming_events` | Upcoming events | yes | yes | half | 4 |
 | `daily_routines` | Daily routines | yes | yes | half | 4 |
-| `wellness_ritual` | Exercise and meditation | no | no | half | 4 |
+| `wellness_ritual` | Wellness rhythm | yes | yes | half | 4 |
 | `meal_plan` | Meal plan | yes | yes | half | 5 |
 | `stock_alerts` | Ingredient stock alerts | yes | yes | half | 5 |
-| `recent_activity` | Recent activity | no | no | full | 6 |
+| `recent_activity` | Recent activity | yes | yes | full | 6 |
 
 Implementation notes:
 
@@ -75,7 +75,7 @@ Implementation notes:
 - Unavailable widgets remain registered for forward-compatible configuration but are forced disabled by normalization.
 - Schema 2 migration enables the newly available Home widgets once for schema-1 users without changing order/width; it does not re-enable a widget a schema-2 user later disables.
 - Home layout uses two half-width cards per row when available width is at least 820 logical points; full-width cards flush the row. Narrow layouts use one column.
-- The Home renderer implements all available ids above. `wellness_ritual` and `recent_activity` have no honest data model yet and remain unavailable.
+- The Home renderer implements every available id above, including the derived six-source recent-activity feed and seven-day wellness rhythm.
 
 ## Configuration relationship
 
@@ -101,7 +101,7 @@ Implementation notes:
 
 - Module ids unique, widget ids unique.
 - Essential modules default visible.
-- Unavailable/planned widgets cannot be enabled.
+- Unavailable/planned widgets, if any are registered later, cannot be enabled.
 - Config defaults include every registered module/widget.
 - Missing built-ins are appended, essential visibility enforced, unknown entries preserved.
 - Schema-2 upgrade enables newly available widgets once.

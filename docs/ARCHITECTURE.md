@@ -66,7 +66,7 @@ Do not add a new crate for a small feature; add one only for a meaningful reusab
 
 ### pcc-core
 
-- `config.rs` — `AppConfig`, config schema 3, atomic TOML store, normalization, schema-upgrade widget/shortcut defaults, corruption protection.
+- `config.rs` — `AppConfig`, config schema 4, atomic TOML store, normalization, schema-upgrade widget/shortcut defaults, corruption protection.
 - `paths.rs` — XDG paths, overrides and derived directories (database, backups, attachments, journal exports, updates, state).
 - `modules.rs` — central navigation and dashboard widget registry with honest status/availability metadata.
 - `error.rs` — shared `PccError`.
@@ -189,7 +189,7 @@ It refuses source builds, requires checksums, validates paths and never touches 
 - `task_editor.rs`, `goal_editor.rs`, `calendar_editor.rs`, `project_editor.rs`, `routine_editor.rs`, `kitchen_editors.rs`, `inventory_editors.rs`, `saved_view_editor.rs` — module editor UI.
 - `update.rs` — update phases, worker channels, install/rollback and restart helper.
 - `views/` — Home, Planning (Tasks/Goals), Calendar, Journal, Projects, Wellness, Kitchen, Inventory, AI Assistant, Settings, shell.
-- `views/home.rs` — configurable Home widgets.
+- `views/home.rs` — configurable Home widgets, including derived recent activity and seven-day wellness rhythm.
 - `inventory_label.rs` — local QR preview, label text wrapping and SVG export for inventory items.
 - `views/ai_panel.rs` — explicit chat panel.
 - `views/settings/` — appearance/navigation/dashboard, journal prompts, AI, startup, local data with backup restore, updates, configurable global shortcuts, about.
