@@ -1,6 +1,6 @@
 # ADR 0021 — Confirmation-gated AI task write tools
 
-- Status: Accepted
+- Status: Accepted; tool names were changed to provider-safe underscores by ADR 0024.
 - Date: 2026-12-23
 
 ## Context
@@ -9,8 +9,8 @@ Read-only AI tools made the assistant useful for inspection, but the user also w
 
 ## Decision
 
-- Add `tasks.create`, `tasks.update` and `tasks.complete` as `RequiresConfirmation` tools. No delete or destructive tools are added.
-- Validate write arguments and build a task draft/plan without mutating the database. A `tasks.search` result now includes the task id so update/complete can reference an existing task.
+- Add `tasks_create`, `tasks_update` and `tasks_complete` as `RequiresConfirmation` tools. No delete or destructive tools are added.
+- Validate write arguments and build a task draft/plan without mutating the database. A `tasks_search` result now includes the task id so update/complete can reference an existing task.
 - Return a human-readable preview to the UI. The AI panel shows the pending proposal(s) and requires an explicit **Apply changes** action; **Cancel** sends a denial result back to the provider.
 - Execute approved plans through `TaskService`, inside the normal application transaction and validation path. No SQL is issued by AI tools.
 - Keep pending proposals in memory only and keep the tool-round cap. A user cannot send a new message while a proposal is awaiting a decision.

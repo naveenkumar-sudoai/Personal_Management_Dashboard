@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.3.4**. Configuration schema: **5**. SQLite schema: **13**.
+Target version: **0.3.5**. Configuration schema: **5**. SQLite schema: **13**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -136,13 +136,13 @@ All registered home widgets are now available.
 
 - Provider contracts and metadata for DeepSeek, OpenAI-compatible and a future local provider.
 - Explicit HTTP chat completion for DeepSeek/OpenAI-compatible endpoints (`POST …/chat/completions`, no streaming, no redirects).
-- Session-only credential store. Keys are never written to TOML, logs or source files.
+- OS-keyring credential store with session fallback. Keys are never written to TOML, logs or source files.
 - Chat panel with visible conversation, manual Send, busy spinner and errors; no background or automatic requests.
 - Endpoint validation. A non-http(s) endpoint is masked, warned about and rejected; the Settings screen can explicitly move a key-like endpoint value to the OS keyring store and reset the endpoint.
 - **Credential persistence:** API keys are stored in the OS keyring via `secret-tool` (libsecret) and loaded on demand. They are never put into `config.toml`, logs or SQLite. If the keyring is unavailable, the key is used for the current run only and the UI reports the fallback.
-- The request sends only the visible conversation and current module name. No local records are included.
-- Read-only application tools: `tasks.search`, `goals.list`, `calendar.upcoming`, `projects.list`, `journal.recent` and `inventory.low_stock`. They call public services, return bounded JSON with selected fields, and never touch SQLite. Task notes and journal bodies are not exposed.
-- Confirmation-gated task write tools: `tasks.create`, `tasks.update` and `tasks.complete`. They validate and produce a preview; the user must press **Apply changes** in the AI panel before any local write. No delete/destructive tools exist.
+- The request sends the visible conversation, current module name, system prompt and selected tool results. Tool results are bounded and data-minimised.
+- Read-only application tools: `tasks_search`, `goals_list`, `calendar_upcoming`, `projects_list`, `journal_recent` and `inventory_low_stock`. They call public services, return bounded JSON with selected fields, and never touch SQLite. Task notes and journal bodies are not exposed.
+- Confirmation-gated task write tools: `tasks_create`, `tasks_update` and `tasks_complete`. They validate and produce a preview; the user must press **Apply changes** in the AI panel before any local write. No delete/destructive tools exist.
 - The explicit Send path runs a bounded tool loop (maximum four tool rounds), sends tool results back to the provider, and remains user-triggered. No background/ambient AI calls exist.
 - **Voice:** the microphone button records 16 kHz mono PCM locally with `arecord` (alsa-utils), up to 120 seconds. Stopping uploads the WAV to DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key; the transcript is inserted into the chat input and is not auto-sent. Voice currently requires the DeepSeek provider. Temporary raw audio is deleted after transcription.
 - **Not implemented:** delete/destructive application tools, streaming, per-provider chat persistence, local model serving, and voice for providers other than DeepSeek.
@@ -159,7 +159,7 @@ All registered home widgets are now available.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.3.4-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.3.5-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
 - No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
@@ -174,11 +174,11 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **131 tests**, 0 failed.
+Current suite: **133 tests**, 0 failed.
 
 - `pcc-app`: 21 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, AI read-only/write plan tests, voice WAV tests plus app state)
 - `pcc-core`: 15
-- `pcc-integrations`: 21 (AI/config/Git/autostart, AI tool wire protocol, DeepSeek ASR client, keyring credential persistence and Git inspection integration)
+- `pcc-integrations`: 23 (AI/config/Git/autostart, AI tool wire protocol, provider-safe tool-name validation, DeepSeek ASR client, keyring credential persistence and Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
 - `pcc-storage`: 33 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
@@ -234,16 +234,16 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.3.4-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.4/install.sh
+tar -xzf dist/pcc-0.3.5-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.5/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main`, pushed to `origin/main`, and the 0.3.4 package was produced. No release tag or GitHub release was created.
+- The repository is on `main`, pushed to `origin/main`, and the 0.3.5 package was produced. No release tag or GitHub release was created.
 - All post-V1 implementation commits, including calendar reminders, safe restore, AI tools and voice input, are pushed.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
-- The current user's installation was updated to 0.3.4 when the task requested it; the previous 0.3.3 package is retained. User config, database, backups and attachments were preserved. Development builds and installers must still use disposable homes.
+- The current user's installation was updated to 0.3.5 when the task requested it; the previous 0.3.4 package is retained. User config, database, backups and attachments were preserved. Development builds and installers must still use disposable homes.
 - OS-keyring persistence is covered by in-memory-vault tests and a manual `secret-tool` store/lookup/clear smoke check; a full app restart with a real user key was not exercised in this session.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

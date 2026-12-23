@@ -1,6 +1,6 @@
 # ADR 0020 — Explicit read-only AI application tools with data minimisation
 
-- Status: Accepted; the absence of task write tools was amended by ADR 0021.
+- Status: Accepted; the absence of task write tools was amended by ADR 0021, and tool names were changed to provider-safe underscores by ADR 0024.
 - Date: 2026-12-23
 
 ## Context
@@ -10,7 +10,7 @@ The AI chat previously could not inspect local records. A tool layer could make 
 ## Decision
 
 - Add the OpenAI-compatible tool-call wire shape: tool descriptors with JSON schemas, assistant tool-call messages and tool-result messages. Local provider serving remains unimplemented.
-- Expose only six read-only tools through a hard allow-list: `tasks.search`, `goals.list`, `calendar.upcoming`, `projects.list`, `journal.recent` and `inventory.low_stock`.
+- Expose only six read-only tools through a hard allow-list: `tasks_search`, `goals_list`, `calendar_upcoming`, `projects_list`, `journal_recent` and `inventory_low_stock`.
 - Implement tools in `pcc-app` against public services, never SQLite. Return bounded JSON with selected fields. Task notes, subtasks, journal bodies, descriptions and unrelated records are omitted.
 - Execute tools only after an explicit Send. Cap the loop at four tool rounds. Append tool calls/results to the in-memory protocol and send them back to the same provider for the current answer.
 - Keep write/delete tools absent. Future write tools must add confirmation classes, audit behaviour and tests before being exposed.

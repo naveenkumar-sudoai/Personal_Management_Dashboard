@@ -12,7 +12,7 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.3.4**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **131 passing**.
+Target version **0.3.5**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **133 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
@@ -75,11 +75,11 @@ pcc-updates → external crates only
 - DeepSeek and OpenAI-compatible chat-completions requests are implemented for **explicit Send** actions only.
 - Endpoint is a provider URL (`https://…`), not an API key. A key-like endpoint is masked, warned about and rejected as a URL.
 - API keys are stored in the OS keyring via `secret-tool` and cached in memory. `SessionCredentialStore` remains the fallback if the keyring is unavailable. Keys must not be written to TOML, logs, errors or source.
-- Read-only AI tools: tasks.search, goals.list, calendar.upcoming, projects.list, journal.recent and inventory.low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit Send path, with at most four rounds.
-- Confirmed task write tools: tasks.create, tasks.update and tasks.complete. Plans are previewed in the AI panel and executed only after **Apply changes**. Delete/destructive tools do not exist.
+- Read-only AI tools: tasks_search, goals_list, calendar_upcoming, projects_list, journal_recent and inventory_low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit Send path, with at most four rounds.
+- Confirmed task write tools: tasks_create, tasks_update and tasks_complete. Plans are previewed in the AI panel and executed only after **Apply changes**. Delete/destructive tools do not exist.
 - Voice uses `arecord` locally and DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key. Stopping sends the WAV; the transcript is inserted into the input box, not auto-sent. Voice currently requires the DeepSeek provider.
 - Task notes, journal bodies, prompts, API keys and unrelated records are not exposed by read tools.
-- No streaming and no background/ambient requests. The current assistant sends only the visible conversation plus the current module name as system context.
+- No streaming and no background/ambient requests. The current assistant sends the visible conversation, current module name, system prompt and selected tool results (bounded and data-minimised).
 - Requests are spawned on a worker thread. If the user exits while a read-only AI or Git job is in flight, the process terminates it rather than delaying shutdown.
 - The GitHub release updater is separate from AI and uses its own explicit network path.
 
@@ -151,8 +151,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.4-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.4/install.sh
+tar -xzf dist/pcc-0.3.5-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.5/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center
@@ -164,7 +164,7 @@ tar -xzf dist/pcc-0.3.4-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **131 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **133 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
 

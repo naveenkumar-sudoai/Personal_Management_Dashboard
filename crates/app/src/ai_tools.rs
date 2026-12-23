@@ -19,62 +19,62 @@ const PROJECTS_SCHEMA: &str = r#"{"type":"object","properties":{"status":{"type"
 const JOURNAL_SCHEMA: &str = r#"{"type":"object","properties":{"days":{"type":"integer","minimum":1,"maximum":90,"description":"Look-back window in local days; defaults to 14."},"limit":{"type":"integer","minimum":1,"maximum":10,"description":"Defaults to 5."}},"additionalProperties":false}"#;
 const INVENTORY_SCHEMA: &str = r#"{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":25,"description":"Defaults to 10."}},"additionalProperties":false}"#;
 const TASK_CREATE_SCHEMA: &str = r#"{"type":"object","properties":{"title":{"type":"string"},"notes":{"type":"string"},"due_date":{"type":"string","description":"Local date YYYY-MM-DD; omit for no due date."},"priority":{"type":"string","enum":["low","medium","high","urgent"]},"list":{"type":"string","description":"Exact task-list name; defaults to Inbox."},"tags":{"type":"array","items":{"type":"string"}}},"required":["title"],"additionalProperties":false}"#;
-const TASK_UPDATE_SCHEMA: &str = r#"{"type":"object","properties":{"id":{"type":"string","description":"Task id from tasks.search."},"title":{"type":"string"},"notes":{"type":"string"},"due_date":{"type":["string","null"],"description":"YYYY-MM-DD, or null to clear."},"priority":{"type":"string","enum":["low","medium","high","urgent"]},"list":{"type":"string","description":"Exact task-list name."},"tags":{"type":"array","items":{"type":"string"}}},"required":["id"],"additionalProperties":false}"#;
-const TASK_COMPLETE_SCHEMA: &str = r#"{"type":"object","properties":{"id":{"type":"string","description":"Task id from tasks.search."},"completed":{"type":"boolean","description":"True to complete, false to reopen."}},"required":["id","completed"],"additionalProperties":false}"#;
+const TASK_UPDATE_SCHEMA: &str = r#"{"type":"object","properties":{"id":{"type":"string","description":"Task id from tasks_search."},"title":{"type":"string"},"notes":{"type":"string"},"due_date":{"type":["string","null"],"description":"YYYY-MM-DD, or null to clear."},"priority":{"type":"string","enum":["low","medium","high","urgent"]},"list":{"type":"string","description":"Exact task-list name."},"tags":{"type":"array","items":{"type":"string"}}},"required":["id"],"additionalProperties":false}"#;
+const TASK_COMPLETE_SCHEMA: &str = r#"{"type":"object","properties":{"id":{"type":"string","description":"Task id from tasks_search."},"completed":{"type":"boolean","description":"True to complete, false to reopen."}},"required":["id","completed"],"additionalProperties":false}"#;
 
 /// Tool metadata sent to an explicit chat request.
 pub(crate) fn descriptors() -> Vec<AiToolDescriptor> {
     vec![
         AiToolDescriptor {
-            name: "tasks.search",
+            name: "tasks_search",
             description: "Read matching task titles, completion state, due date, priority, list and tags. No notes or subtasks.",
             parameters_json: TASKS_SEARCH_SCHEMA,
             access: AiToolAccess::ReadOnly,
         },
         AiToolDescriptor {
-            name: "goals.list",
+            name: "goals_list",
             description: "Read goal titles, horizon, status, target date and milestone/task progress.",
             parameters_json: GOALS_LIST_SCHEMA,
             access: AiToolAccess::ReadOnly,
         },
         AiToolDescriptor {
-            name: "calendar.upcoming",
+            name: "calendar_upcoming",
             description: "Read upcoming local events in a short look-ahead window, with date, times and location.",
             parameters_json: CALENDAR_SCHEMA,
             access: AiToolAccess::ReadOnly,
         },
         AiToolDescriptor {
-            name: "projects.list",
+            name: "projects_list",
             description: "Read project names, status, target date and milestone counts.",
             parameters_json: PROJECTS_SCHEMA,
             access: AiToolAccess::ReadOnly,
         },
         AiToolDescriptor {
-            name: "journal.recent",
+            name: "journal_recent",
             description: "Read recent journal entry titles, dates and tags. Entry bodies are not exposed.",
             parameters_json: JOURNAL_SCHEMA,
             access: AiToolAccess::ReadOnly,
         },
         AiToolDescriptor {
-            name: "inventory.low_stock",
+            name: "inventory_low_stock",
             description: "Read low-stock inventory item names, quantities, units and locations.",
             parameters_json: INVENTORY_SCHEMA,
             access: AiToolAccess::ReadOnly,
         },
         AiToolDescriptor {
-            name: "tasks.create",
+            name: "tasks_create",
             description: "Propose creating a task. Requires explicit user approval before it is written.",
             parameters_json: TASK_CREATE_SCHEMA,
             access: AiToolAccess::RequiresConfirmation,
         },
         AiToolDescriptor {
-            name: "tasks.update",
+            name: "tasks_update",
             description: "Propose changing a task title, notes, due date, priority, list or tags. Requires explicit user approval.",
             parameters_json: TASK_UPDATE_SCHEMA,
             access: AiToolAccess::RequiresConfirmation,
         },
         AiToolDescriptor {
-            name: "tasks.complete",
+            name: "tasks_complete",
             description: "Propose completing or reopening a task. Requires explicit user approval.",
             parameters_json: TASK_COMPLETE_SCHEMA,
             access: AiToolAccess::RequiresConfirmation,
@@ -168,9 +168,9 @@ pub(crate) fn plan_write(
     };
     let arguments = parse_arguments(name, arguments_json)?;
     let (plan, preview) = match name {
-        "tasks.create" => plan_task_create(&arguments, workspace)?,
-        "tasks.update" => plan_task_update(&arguments, workspace, today)?,
-        "tasks.complete" => plan_task_complete(&arguments, workspace)?,
+        "tasks_create" => plan_task_create(&arguments, workspace)?,
+        "tasks_update" => plan_task_update(&arguments, workspace, today)?,
+        "tasks_complete" => plan_task_complete(&arguments, workspace)?,
         _ => return Err(format!("The AI requested an unknown write tool: {name}")),
     };
     Ok(PendingAiWrite {
@@ -189,13 +189,13 @@ pub(crate) fn execute(
 ) -> Result<AiToolResult, String> {
     let arguments = parse_arguments(name, arguments_json)?;
     let content = match name {
-        "tasks.search" => tasks_search(&arguments, workspace, today)?,
-        "goals.list" => goals_list(&arguments, workspace)?,
-        "calendar.upcoming" => calendar_upcoming(&arguments, workspace, today)?,
-        "projects.list" => projects_list(&arguments, workspace)?,
-        "journal.recent" => journal_recent(&arguments, workspace, today)?,
-        "inventory.low_stock" => inventory_low_stock(&arguments, workspace)?,
-        "tasks.create" | "tasks.update" | "tasks.complete" => {
+        "tasks_search" => tasks_search(&arguments, workspace, today)?,
+        "goals_list" => goals_list(&arguments, workspace)?,
+        "calendar_upcoming" => calendar_upcoming(&arguments, workspace, today)?,
+        "projects_list" => projects_list(&arguments, workspace)?,
+        "journal_recent" => journal_recent(&arguments, workspace, today)?,
+        "inventory_low_stock" => inventory_low_stock(&arguments, workspace)?,
+        "tasks_create" | "tasks_update" | "tasks_complete" => {
             return Err(format!(
                 "The tool {name} requires explicit user confirmation."
             ));
@@ -674,6 +674,7 @@ mod tests {
     use pcc_tasks::TaskDraft;
 
     use super::*;
+    use pcc_integrations::tool_name_is_valid;
 
     fn workspace() -> (Workspace, AppPaths) {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -695,6 +696,11 @@ mod tests {
         );
         for tool in tools {
             assert_ne!(tool.access, AiToolAccess::Destructive, "{}", tool.name);
+            assert!(
+                tool_name_is_valid(tool.name),
+                "{} is not provider-compatible",
+                tool.name
+            );
             let schema: Value =
                 serde_json::from_str(tool.parameters_json).expect("valid tool schema");
             assert_eq!(schema["type"], "object");
@@ -718,7 +724,7 @@ mod tests {
             )
             .expect("task");
         let result = execute(
-            "tasks.search",
+            "tasks_search",
             r#"{"query":"dentist","limit":99}"#,
             &workspace,
             NaiveDate::from_ymd_opt(2026, 12, 23).unwrap(),
@@ -745,7 +751,7 @@ mod tests {
         let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
         assert!(
             execute(
-                "tasks.create",
+                "tasks_create",
                 r#"{"title":"Blocked without confirmation"}"#,
                 &workspace,
                 today
@@ -753,7 +759,7 @@ mod tests {
             .is_err()
         );
         let pending = plan_write(
-            "tasks.create",
+            "tasks_create",
             r#"{"title":"AI created task","due_date":"2026-12-24","priority":"high","tags":["ai"]}"#,
             &workspace,
             today,
@@ -771,7 +777,7 @@ mod tests {
         assert_eq!(task.priority, TaskPriority::High);
 
         let pending = plan_write(
-            "tasks.update",
+            "tasks_update",
             &format!(r#"{{"id":"{id}","title":"AI renamed task","due_date":null}}"#),
             &workspace,
             today,
@@ -786,7 +792,7 @@ mod tests {
         assert_eq!(task.due_date, None);
 
         let pending = plan_write(
-            "tasks.complete",
+            "tasks_complete",
             &format!(r#"{{"id":"{id}","completed":true}}"#),
             &workspace,
             today,
@@ -805,8 +811,8 @@ mod tests {
     fn tool_arguments_must_be_an_object_and_limits_are_bounded() {
         let (workspace, paths) = workspace();
         let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
-        assert!(execute("tasks.search", "[]", &workspace, today).is_err());
-        let result = execute("tasks.search", r#"{"limit":0}"#, &workspace, today).expect("tool");
+        assert!(execute("tasks_search", "[]", &workspace, today).is_err());
+        let result = execute("tasks_search", r#"{"limit":0}"#, &workspace, today).expect("tool");
         assert!(result.content_json.contains("\"tasks\""));
         let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
     }

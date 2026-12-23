@@ -179,8 +179,8 @@ impl PccApp {
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(
-                            "Read: tasks.search · goals.list · calendar.upcoming · projects.list · journal.recent · inventory.low_stock
-Propose (approval required): tasks.create · tasks.update · tasks.complete",
+                            "Read: tasks_search · goals_list · calendar_upcoming · projects_list · journal_recent · inventory_low_stock
+Propose (approval required): tasks_create · tasks_update · tasks_complete",
                         )
                         .size(11.5)
                         .color(palette.muted),

@@ -86,8 +86,8 @@ impl PccApp {
             .unwrap_or("Personal Command Center");
         let mut messages = vec![AiMessage::system(format!(
             "You are the optional assistant inside Personal Command Center, a local-first desktop application. The current screen is {context}. Today's local date is {}. \
-             You may call read-only tools and the task write tools (tasks.create, tasks.update, tasks.complete). Write tools only propose changes; the user must approve them in the UI before anything is written. Never claim a change happened until the tool result confirms it. Delete tools are not available. \
-             Request only the minimum local records needed, do not ask for unrelated data, and never claim an action you cannot perform. \
+             You may call read-only tools and the task write tools (tasks_create, tasks_update, tasks_complete). When the user asks to add, change or complete a task, call the matching task tool directly; the UI will show the confirmation preview. Write tools only propose changes; the user must approve them before anything is written. Never claim a change happened until the tool result confirms it. Delete tools are not available. \
+             Use task ids returned by tasks_search for tasks_update and tasks_complete. Resolve relative dates such as today or tomorrow against today's local date. Request only the minimum local records needed, do not ask for unrelated data, and never claim an action you cannot perform. \
              Local tool results are sent to the configured provider as part of this explicit chat. Do not reveal API keys or secrets. Answer concisely and honestly.",
             self.current_date
         ))];

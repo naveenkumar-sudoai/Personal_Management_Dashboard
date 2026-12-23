@@ -15,9 +15,10 @@ use serde_json::{Value, json};
 use crate::ai::{
     AiCompletionRequest, AiCompletionResponse, AiCredentialStore, AiProvider, AiProviderDescriptor,
     AiProviderKind, AiRole, AiToolCall, CredentialRequirement, provider_not_implemented,
+    tool_name_is_valid,
 };
 
-/// Session-only credential storage. Nothing is persisted to disk.
+/// In-memory credential fallback. Nothing is persisted by this store.
 #[derive(Default)]
 pub struct SessionCredentialStore {
     credentials: Mutex<HashMap<String, String>>,
@@ -125,11 +126,11 @@ impl AiProvider for HttpAiProvider {
             Ok(response) => response,
             Err(ureq::Error::Status(status, response)) => {
                 let detail = response.into_string().unwrap_or_default();
-                let detail: String = detail.chars().take(500).collect();
-                return Err(PccError::integration(if detail.trim().is_empty() {
+                let detail = provider_error_message(&detail);
+                return Err(PccError::integration(if detail.is_empty() {
                     format!("The AI provider returned HTTP {status}.")
                 } else {
-                    format!("The AI provider returned HTTP {status}: {}", detail.trim())
+                    format!("The AI provider returned HTTP {status}: {detail}")
                 }));
             }
             Err(error) => {
@@ -191,6 +192,24 @@ impl AiProvider for HttpAiProvider {
 }
 
 fn request_body(request: &AiCompletionRequest) -> Result<Value> {
+    for tool in &request.tools {
+        if !tool_name_is_valid(tool.name) {
+            return Err(PccError::validation(format!(
+                "AI tool name '{}' is not provider-compatible; use letters, digits, underscores or hyphens.",
+                tool.name
+            )));
+        }
+    }
+    for message in &request.messages {
+        for call in &message.tool_calls {
+            if !tool_name_is_valid(&call.name) {
+                return Err(PccError::validation(format!(
+                    "AI tool call name '{}' is not provider-compatible.",
+                    call.name
+                )));
+            }
+        }
+    }
     let messages: Vec<Value> = request
         .messages
         .iter()
@@ -255,6 +274,19 @@ fn request_body(request: &AiCompletionRequest) -> Result<Value> {
         body["tools"] = Value::Array(tools);
     }
     Ok(body)
+}
+
+fn provider_error_message(body: &str) -> String {
+    let trimmed = body.trim();
+    if let Ok(value) = serde_json::from_str::<Value>(trimmed)
+        && let Some(message) = value
+            .get("error")
+            .and_then(|error| error.get("message"))
+            .and_then(Value::as_str)
+    {
+        return message.trim().chars().take(500).collect();
+    }
+    trimmed.chars().take(500).collect()
 }
 
 fn role_name(role: AiRole) -> &'static str {
@@ -413,14 +445,14 @@ mod tests {
                     "",
                     vec![AiToolCall {
                         id: "call-1".to_owned(),
-                        name: "tasks.search".to_owned(),
+                        name: "tasks_search".to_owned(),
                         arguments_json: r#"{"query":"home"}"#.to_owned(),
                     }],
                 ),
-                AiMessage::tool("tasks.search", "call-1", r#"{"tasks":[]}"#),
+                AiMessage::tool("tasks_search", "call-1", r#"{"tasks":[]}"#),
             ],
             tools: vec![AiToolDescriptor {
-                name: "tasks.search",
+                name: "tasks_search",
                 description: "Search task titles.",
                 parameters_json: r#"{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"#,
                 access: AiToolAccess::ReadOnly,
@@ -433,7 +465,7 @@ mod tests {
         assert_eq!(body["messages"][1]["tool_calls"][0]["id"], "call-1");
         assert_eq!(
             body["messages"][1]["tool_calls"][0]["function"]["name"],
-            "tasks.search"
+            "tasks_search"
         );
         assert_eq!(body["messages"][2]["role"], "tool");
         assert_eq!(body["messages"][2]["tool_call_id"], "call-1");
@@ -441,6 +473,28 @@ mod tests {
             body["tools"][0]["function"]["parameters"]["required"][0],
             "query"
         );
+    }
+
+    #[test]
+    fn provider_error_json_is_unwrapped_and_invalid_tool_names_are_refused() {
+        assert_eq!(
+            provider_error_message(
+                r#"{"error":{"message":"Invalid tools[0].function.name","type":"invalid_request_error"}}"#
+            ),
+            "Invalid tools[0].function.name"
+        );
+        let body = AiCompletionRequest {
+            model: "test-model".to_owned(),
+            messages: vec![AiMessage::user("Add a task")],
+            tools: vec![AiToolDescriptor {
+                name: "tasks.create",
+                description: "Invalid dotted name.",
+                parameters_json: r#"{"type":"object"}"#,
+                access: AiToolAccess::RequiresConfirmation,
+            }],
+            max_output_tokens: None,
+        };
+        assert!(request_body(&body).is_err());
     }
 
     #[test]

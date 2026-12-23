@@ -309,6 +309,17 @@ pub fn descriptors() -> Vec<AiProviderDescriptor> {
         .collect()
 }
 
+/// Check the provider constraint on function names: 1–64 ASCII letters,
+/// digits, underscores or hyphens. Dots are rejected by DeepSeek and other
+/// OpenAI-compatible APIs.
+pub fn tool_name_is_valid(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+}
+
 /// Networked AI providers are implemented for explicit, user-triggered requests.
 ///
 /// Application tools are read-only and explicitly invoked from a user Send.
@@ -328,6 +339,15 @@ pub fn provider_not_implemented(kind: AiProviderKind) -> PccError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn provider_tool_names_exclude_dots_and_respect_the_length_limit() {
+        assert!(tool_name_is_valid("tasks_search"));
+        assert!(tool_name_is_valid("calendar-upcoming-2"));
+        assert!(!tool_name_is_valid("tasks.search"));
+        assert!(!tool_name_is_valid(""));
+        assert!(!tool_name_is_valid(&"a".repeat(65)));
+    }
 
     #[test]
     fn provider_ids_are_unique_and_resolvable() {

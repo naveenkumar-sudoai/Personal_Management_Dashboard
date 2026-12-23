@@ -12,14 +12,14 @@ Partial. DeepSeek/OpenAI-compatible chat, OS-keyring credentials, read-only loca
 
 - Provider contracts and metadata.
 - Explicit Send-only HTTP chat with no redirects and no background requests.
-- Session-only API key store; endpoint validation and a safe move-key-from-endpoint action.
+- OS-keyring API key store with session fallback; endpoint validation and a safe move-key-from-endpoint action.
 - Chat panel with visible conversation, busy/error states and current-module context.
 
 ## Data
 
 - No AI chat transcript storage.
 - Config stores provider/endpoint/model only; endpoint must be a URL.
-- Keys live in memory for the session.
+- Keys persist in the OS keyring and are cached in memory; if the keyring is unavailable they live for the session only.
 
 ## UI and code
 

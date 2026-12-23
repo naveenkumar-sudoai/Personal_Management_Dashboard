@@ -16,7 +16,7 @@ pub use ai::{
     AiCompletionRequest, AiCompletionResponse, AiCredentialStore, AiMessage, AiProvider,
     AiProviderDescriptor, AiProviderKind, AiRole, AiTool, AiToolAccess, AiToolCall,
     AiToolDescriptor, AiToolResult, CredentialRequirement, descriptors, network_providers_enabled,
-    provider_not_implemented,
+    provider_not_implemented, tool_name_is_valid,
 };
 pub use ai_audio::{deepseek_asr_url, transcribe_deepseek_audio};
 pub use ai_credentials::PersistentCredentialStore;
