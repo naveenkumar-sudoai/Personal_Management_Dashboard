@@ -57,6 +57,16 @@ fn schema_nine_rows_gain_calendar_and_inventory_columns() {
             params![Uuid::new_v4().to_string()],
         )
         .expect("insert schema-9 inventory item");
+    connection
+        .execute(
+            "INSERT INTO ingredients
+                (id, name, category, stock_quantity, stock_unit, reorder_threshold, notes,
+                 created_at, updated_at)
+             VALUES (?1, 'Existing ingredient', 'Pantry', 1.0, 'kg', 0.0, '',
+                     '2026-12-23T00:00:00Z', '2026-12-23T00:00:00Z')",
+            params![Uuid::new_v4().to_string()],
+        )
+        .expect("insert schema-9 ingredient");
     drop(connection);
 
     let database = Database::open(&path).expect("upgrade database");

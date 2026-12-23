@@ -31,7 +31,7 @@ Current registry (default order):
 | `planning` | Planning | ✓ | yes | no | Available | Phase 2 | Tasks, goals, milestones and saved views. |
 | `calendar` | Calendar | ▦ | yes | no | Available | Phase 4 | Events, recurrence, views, task due dates and in-app reminders; no external sync. |
 | `wellness` | Wellness | ♡ | yes | no | Available | Phase 4 | Daily/weekly routines and completion history. |
-| `kitchen` | Kitchen | ◉ | yes | no | Available | Phase 5 | Pantry, recipes/scaling, meal plan, supplements and shopping. |
+| `kitchen` | Kitchen | ◉ | yes | no | Available | Phase 5 | Pantry with aliases/expiry, recipes/scaling, meal plan, supplements/history and shopping. |
 | `projects` | Projects | ◈ | yes | no | Available | Phase 3 | Project records, timer, sessions, read-only local Git. |
 | `journal` | Journal | ✎ | yes | no | Available | Phase 2 | Daily Markdown entries, links, prompts and export. |
 | `inventory` | Inventory | ▣ | yes | no | Available | Phase 5 | Items, low-stock filters and maintenance history. |

@@ -100,7 +100,7 @@ Design points:
 - `journal.rs` — daily entries, tags, polymorphic links, search, Markdown rendering.
 - `projects.rs` — projects, milestones, single-active-session timer, manual sessions, task links, filters.
 - `wellness.rs` — routines, weekday schedules, completion marks/history.
-- `kitchen.rs` — ingredients, recipes, unit conversion, scaling/missing plans, meal slots/planning, supplements, shopping, confirmed stock deduction.
+- `kitchen.rs` — ingredients (aliases/location/expiry), recipes, unit conversion, scaling/missing plans, meal slots/planning, supplements and intake history, shopping, confirmed stock deduction.
 - `inventory.rs` — inventory items, low-stock rules, maintenance records.
 - Each module exposes a repository trait; SQLite implementations live in `pcc-storage`.
 
@@ -118,7 +118,7 @@ Service rules worth preserving:
 ### pcc-storage
 
 - `database.rs` — SQLite handle, pragmas, migration entry, integrity check, backup and validated restore with safety copy.
-- `migrations.rs` — append-only migrations 1–11.
+- `migrations.rs` — append-only migrations 1–12.
 - `sqlite_task_repository.rs`, `sqlite_goal_repository.rs`, `sqlite_calendar_repository.rs`, `sqlite_journal_repository.rs`, `sqlite_project_repository.rs`, `sqlite_wellness_repository.rs`, `sqlite_kitchen_repository.rs`, `sqlite_inventory_repository.rs`.
 - `time.rs` — UTC timestamp formatting/parsing.
 - `tests/` — end-to-end service/storage tests.

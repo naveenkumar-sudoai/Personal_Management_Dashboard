@@ -14,7 +14,7 @@ use pcc_life::{
     InventoryKind, InventoryMaintenance, InventoryService, JournalEntry, JournalEntryId,
     JournalLinkTarget, JournalService, KitchenService, MealPlanEntry, MealSlot, Project, ProjectId,
     ProjectService, ProjectSession, ProjectStatus, Recipe, RecipeId, RecipePlan, Routine,
-    RoutineId, ShoppingItem, Supplement, WellnessLog, WellnessService,
+    RoutineId, ShoppingItem, Supplement, SupplementIntake, WellnessLog, WellnessService,
 };
 use pcc_storage::{
     Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteInventoryRepository,
@@ -645,9 +645,11 @@ impl KitchenTab {
 /// Cached kitchen data and the active recipe plan.
 pub(crate) struct KitchenState {
     pub(crate) tab: KitchenTab,
+    pub(crate) pantry_search: String,
     pub(crate) ingredients: Vec<Ingredient>,
     pub(crate) recipes: Vec<Recipe>,
     pub(crate) supplements: Vec<Supplement>,
+    pub(crate) supplement_intakes: Vec<SupplementIntake>,
     pub(crate) shopping: Vec<ShoppingItem>,
     pub(crate) meal_slots: Vec<MealSlot>,
     pub(crate) meal_entries: Vec<MealPlanEntry>,
@@ -668,9 +670,11 @@ impl KitchenState {
     pub(crate) fn new(today: NaiveDate) -> Self {
         Self {
             tab: KitchenTab::Pantry,
+            pantry_search: String::new(),
             ingredients: Vec::new(),
             recipes: Vec::new(),
             supplements: Vec::new(),
+            supplement_intakes: Vec::new(),
             shopping: Vec::new(),
             meal_slots: Vec::new(),
             meal_entries: Vec::new(),

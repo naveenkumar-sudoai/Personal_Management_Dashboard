@@ -5,7 +5,7 @@ use pcc_core::{PccError, Result};
 use pcc_life::{
     Ingredient, IngredientId, KitchenRepository, MealPlanEntry, MealPlanEntryId, MealSlot,
     MealSlotId, Recipe, RecipeId, RecipeIngredient, ShoppingItem, ShoppingItemId, StockDeduction,
-    Supplement, SupplementId,
+    Supplement, SupplementId, SupplementIntake, SupplementIntakeId,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
@@ -13,7 +13,8 @@ use crate::database::Database;
 use crate::time::{format_timestamp, parse_timestamp};
 
 const INGREDIENT_SELECT: &str = "SELECT id, name, category, stock_quantity, stock_unit, \
-                                  reorder_threshold, notes, created_at, updated_at FROM ingredients";
+                                  reorder_threshold, notes, aliases, location, expires_on, \
+                                  created_at, updated_at FROM ingredients";
 const RECIPE_SELECT: &str = "SELECT id, name, description, base_servings, prep_minutes, \
                              cook_minutes, notes, created_at, updated_at FROM recipes";
 const SLOT_SELECT: &str = "SELECT id, name, position, created_at, updated_at FROM meal_slots";
@@ -23,6 +24,8 @@ const SUPPLEMENT_SELECT: &str = "SELECT id, name, dosage, unit, schedule, notes,
                                  created_at, updated_at FROM supplements";
 const SHOPPING_SELECT: &str = "SELECT id, name, quantity, unit, checked, ingredient_id, \
                                created_at, updated_at FROM shopping_items";
+const INTAKE_SELECT: &str = "SELECT id, supplement_id, taken_on, note, created_at \
+                             FROM supplement_intakes";
 
 /// SQLite kitchen repository.
 #[derive(Clone, Debug)]
@@ -114,13 +117,14 @@ impl KitchenRepository for SqliteKitchenRepository {
             .execute(
                 "INSERT INTO ingredients \
                     (id, name, category, stock_quantity, stock_unit, reorder_threshold, notes, \
-                     created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
+                     aliases, location, expires_on, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) \
                  ON CONFLICT(id) DO UPDATE SET \
                     name = excluded.name, category = excluded.category, \
                     stock_quantity = excluded.stock_quantity, stock_unit = excluded.stock_unit, \
                     reorder_threshold = excluded.reorder_threshold, notes = excluded.notes, \
-                    updated_at = excluded.updated_at",
+                    aliases = excluded.aliases, location = excluded.location, \
+                    expires_on = excluded.expires_on, updated_at = excluded.updated_at",
                 params![
                     ingredient.id.to_string(),
                     ingredient.name,
@@ -129,6 +133,9 @@ impl KitchenRepository for SqliteKitchenRepository {
                     ingredient.stock_unit,
                     ingredient.reorder_threshold,
                     ingredient.notes,
+                    ingredient.aliases,
+                    ingredient.location,
+                    ingredient.expires_on.map(|date| date.to_string()),
                     format_timestamp(&ingredient.created_at),
                     format_timestamp(&ingredient.updated_at),
                 ],
@@ -414,6 +421,57 @@ impl KitchenRepository for SqliteKitchenRepository {
         Ok(())
     }
 
+    fn supplement_intakes(&self, supplement_id: SupplementId) -> Result<Vec<SupplementIntake>> {
+        let connection = self.database.lock()?;
+        let mut statement = connection
+            .prepare(&format!(
+                "{INTAKE_SELECT} WHERE supplement_id = ?1 ORDER BY taken_on DESC, created_at DESC"
+            ))
+            .map_err(|error| PccError::Database(format!("Prepare supplement intakes: {error}")))?;
+        let rows = statement
+            .query_map([supplement_id.to_string()], intake_record)
+            .map_err(|error| PccError::Database(format!("Query supplement intakes: {error}")))?;
+        let mut intakes = Vec::new();
+        for row in rows {
+            intakes.push(hydrate_intake(row.map_err(|error| {
+                PccError::Database(format!("Read supplement intake: {error}"))
+            })?)?);
+        }
+        Ok(intakes)
+    }
+
+    fn save_supplement_intake(&self, intake: &SupplementIntake) -> Result<()> {
+        let connection = self.database.lock()?;
+        connection
+            .execute(
+                "INSERT INTO supplement_intakes \
+                    (id, supplement_id, taken_on, note, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5) \
+                 ON CONFLICT(id) DO UPDATE SET taken_on = excluded.taken_on, \
+                    note = excluded.note",
+                params![
+                    intake.id.to_string(),
+                    intake.supplement_id.to_string(),
+                    intake.taken_on.to_string(),
+                    intake.note,
+                    format_timestamp(&intake.created_at),
+                ],
+            )
+            .map_err(|error| PccError::Database(format!("Save supplement intake: {error}")))?;
+        Ok(())
+    }
+
+    fn delete_supplement_intake(&self, id: SupplementIntakeId) -> Result<()> {
+        let connection = self.database.lock()?;
+        connection
+            .execute(
+                "DELETE FROM supplement_intakes WHERE id = ?1",
+                [id.to_string()],
+            )
+            .map_err(|error| PccError::Database(format!("Delete supplement intake: {error}")))?;
+        Ok(())
+    }
+
     fn delete_supplement(&self, id: SupplementId) -> Result<()> {
         let connection = self.database.lock()?;
         connection
@@ -517,6 +575,9 @@ fn ingredient_record(row: &Row<'_>) -> rusqlite::Result<IngredientRecord> {
         stock_unit: row.get("stock_unit")?,
         reorder_threshold: row.get("reorder_threshold")?,
         notes: row.get("notes")?,
+        aliases: row.get("aliases")?,
+        location: row.get("location")?,
+        expires_on: row.get("expires_on")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
@@ -530,6 +591,9 @@ struct IngredientRecord {
     stock_unit: String,
     reorder_threshold: f64,
     notes: String,
+    aliases: String,
+    location: String,
+    expires_on: Option<String>,
     created_at: String,
     updated_at: String,
 }
@@ -543,6 +607,13 @@ fn hydrate_ingredient(record: IngredientRecord) -> Result<Ingredient> {
         stock_unit: record.stock_unit,
         reorder_threshold: record.reorder_threshold,
         notes: record.notes,
+        aliases: record.aliases,
+        location: record.location,
+        expires_on: record
+            .expires_on
+            .as_deref()
+            .map(|value| parse_date(value, "ingredient expiry"))
+            .transpose()?,
         created_at: parse_timestamp(&record.created_at, "ingredient creation")?,
         updated_at: parse_timestamp(&record.updated_at, "ingredient update")?,
     })
@@ -763,6 +834,40 @@ fn hydrate_shopping(record: ShoppingRecord) -> Result<ShoppingItem> {
         ingredient_id,
         created_at: parse_timestamp(&record.created_at, "shopping item creation")?,
         updated_at: parse_timestamp(&record.updated_at, "shopping item update")?,
+    })
+}
+
+struct IntakeRecord {
+    id: SupplementIntakeId,
+    supplement_id: SupplementId,
+    taken_on: String,
+    note: String,
+    created_at: String,
+}
+
+fn intake_record(row: &Row<'_>) -> rusqlite::Result<IntakeRecord> {
+    let id: String = row.get("id")?;
+    let supplement_id: String = row.get("supplement_id")?;
+    Ok(IntakeRecord {
+        id: id.parse().map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
+        })?,
+        supplement_id: supplement_id.parse().map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(1, Type::Text, Box::new(error))
+        })?,
+        taken_on: row.get("taken_on")?,
+        note: row.get("note")?,
+        created_at: row.get("created_at")?,
+    })
+}
+
+fn hydrate_intake(record: IntakeRecord) -> Result<SupplementIntake> {
+    Ok(SupplementIntake {
+        id: record.id,
+        supplement_id: record.supplement_id,
+        taken_on: parse_date(&record.taken_on, "supplement intake")?,
+        note: record.note,
+        created_at: parse_timestamp(&record.created_at, "supplement intake")?,
     })
 }
 

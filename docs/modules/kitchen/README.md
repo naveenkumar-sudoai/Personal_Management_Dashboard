@@ -10,12 +10,13 @@ Available for the documented scope.
 
 ## Implemented
 
-- Ingredients with stock quantity/unit, category, low-stock threshold and notes.
+- Ingredients with stock quantity/unit, category, low-stock threshold, notes, aliases, location and expiry.
+- Pantry search across names, categories, locations and aliases; expired/expiring-soon markers.
 - Recipes with ingredient lines, base servings, prep/cook time and notes.
 - Serving scaling, unit-aware requirement aggregation and missing-ingredient detection.
 - Confirmed stock deduction with atomic re-check; no automatic consumption.
 - Meal plan with default and custom slots, rename/delete confirmation and weekly recipe assignment.
-- Supplements, manual shopping list and missing-ingredient additions.
+- Supplements with daily intake history, manual shopping list and missing-ingredient additions.
 - Home meal-plan and ingredient-alert widgets.
 
 ## Data
@@ -30,14 +31,14 @@ Available for the documented scope.
 
 ## Remaining / known gaps
 
-- Ingredient aliases, expiry, storage location, recipe photos/tags and supplement intake history.
+- Ingredient/recipe photos, recipe tags/categories, multiple recipes per slot, import/export and a stock-movement ledger.
 - No stock-movement ledger.
 - No nutrition calculations or cloud recipe service.
 
 ## Tests
 
 - Unit-conversion and validation tests.
-- Storage tests for scaling, missing items, shopping merge, atomic stock deduction, recipe protection and meal slots.
+- Storage tests for scaling, missing items, shopping merge, atomic stock deduction, recipe protection, meal slots, alias normalization, expiry and supplement intake history/cascade.
 - Stock deduction is only called after the confirmation dialog in the UI.
 
 See [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md) and [DATA_MODEL.md](../../DATA_MODEL.md) for project-wide details.

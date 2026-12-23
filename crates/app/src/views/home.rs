@@ -733,37 +733,58 @@ impl PccApp {
 
     fn home_stock_alerts(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut open = false;
+        let today = self.current_date;
         let low: Vec<_> = self
             .kitchen
             .ingredients
             .iter()
-            .filter(|ingredient| ingredient.is_low_stock())
+            .filter(|ingredient| {
+                ingredient.is_low_stock()
+                    || ingredient.is_expired(today)
+                    || ingredient.is_expiring_soon(today, 7)
+            })
             .take(5)
             .cloned()
             .collect();
         ui::card(palette).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "!", "Ingredient stock", Some("View pantry")) {
+            if card_header(ui, palette, "!", "Ingredient alerts", Some("View pantry")) {
                 open = true;
             }
             if low.is_empty() {
                 ui.add_space(5.0);
                 ui.label(
-                    RichText::new("No low-stock ingredients.")
+                    RichText::new("No low-stock or expiring ingredients.")
                         .size(12.0)
                         .color(palette.muted),
                 );
                 return;
             }
             for ingredient in low {
+                let mut flags = Vec::new();
+                if ingredient.is_low_stock() {
+                    flags.push("low stock");
+                }
+                if ingredient.is_expired(today) {
+                    flags.push("expired");
+                } else if ingredient.is_expiring_soon(today, 7) {
+                    flags.push("expires soon");
+                }
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(format!(
-                        "{} · {} {}",
-                        ingredient.name, ingredient.stock_quantity, ingredient.stock_unit
+                        "{} · {} {} · {}",
+                        ingredient.name,
+                        ingredient.stock_quantity,
+                        ingredient.stock_unit,
+                        flags.join(", ")
                     ))
                     .size(12.0)
-                    .color(palette.warning),
+                    .color(if ingredient.is_expired(today) {
+                        palette.danger
+                    } else {
+                        palette.warning
+                    }),
                 );
             }
         });

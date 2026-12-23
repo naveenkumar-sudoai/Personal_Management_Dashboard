@@ -571,6 +571,31 @@ ALTER TABLE inventory_items ADD COLUMN purchase_source TEXT NOT NULL DEFAULT '';
 ALTER TABLE inventory_items ADD COLUMN datasheet_url TEXT NOT NULL DEFAULT '';
 "#,
     },
+    Migration {
+        version: 12,
+        name: "kitchen_aliases_expiry_and_intakes",
+        sql: r#"
+ALTER TABLE ingredients ADD COLUMN aliases TEXT NOT NULL DEFAULT '';
+ALTER TABLE ingredients ADD COLUMN location TEXT NOT NULL DEFAULT '';
+ALTER TABLE ingredients ADD COLUMN expires_on TEXT
+    CHECK (expires_on IS NULL OR expires_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]');
+
+CREATE TABLE supplement_intakes (
+    id TEXT PRIMARY KEY NOT NULL,
+    supplement_id TEXT NOT NULL,
+    taken_on TEXT NOT NULL CHECK (taken_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE (supplement_id, taken_on),
+    FOREIGN KEY (supplement_id) REFERENCES supplements (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_supplement_intakes_supplement_date
+    ON supplement_intakes (supplement_id, taken_on DESC);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

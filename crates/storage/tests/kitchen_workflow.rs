@@ -3,6 +3,7 @@
 use chrono::{NaiveDate, TimeZone, Utc};
 use pcc_life::{
     IngredientDraft, KitchenService, RecipeDraft, RecipeIngredientDraft, SupplementDraft,
+    SupplementIntakeDraft,
 };
 use pcc_storage::{Database, SqliteKitchenRepository};
 
@@ -23,6 +24,9 @@ fn ingredient(name: &str, quantity: f64, unit: &str) -> IngredientDraft {
         stock_unit: unit.to_owned(),
         reorder_threshold: 0.0,
         notes: String::new(),
+        aliases: String::new(),
+        location: "Pantry".to_owned(),
+        expires_on: None,
     }
 }
 
@@ -116,6 +120,28 @@ fn recipes_scale_convert_units_and_deduct_only_with_stock() {
 }
 
 #[test]
+fn ingredient_aliases_location_and_expiry_are_normalized_and_stored() {
+    let kitchen = kitchen();
+    let ingredient = kitchen
+        .create_ingredient(
+            IngredientDraft {
+                name: "Basmati".to_owned(),
+                aliases: " Paddy, rice , RICE ,  Grain , ".to_owned(),
+                location: "Pantry shelf 2".to_owned(),
+                expires_on: Some(NaiveDate::from_ymd_opt(2026, 12, 30).unwrap()),
+                ..ingredient("Basmati", 1.0, "kg")
+            },
+            now(),
+        )
+        .expect("ingredient");
+    assert_eq!(ingredient.aliases, "Grain, Paddy, rice");
+    assert_eq!(ingredient.location, "Pantry shelf 2");
+    assert!(ingredient.is_expiring_soon(NaiveDate::from_ymd_opt(2026, 12, 23).unwrap(), 7));
+    assert!(!ingredient.is_expired(NaiveDate::from_ymd_opt(2026, 12, 23).unwrap()));
+    assert!(ingredient.is_expired(NaiveDate::from_ymd_opt(2027, 1, 1).unwrap()));
+}
+
+#[test]
 fn meal_slots_planning_supplements_and_shopping_round_trip() {
     let kitchen = kitchen();
     let slots = kitchen.meal_slots().expect("default slots");
@@ -175,6 +201,44 @@ fn meal_slots_planning_supplements_and_shopping_round_trip() {
             now(),
         )
         .expect("supplement");
+    let intake = kitchen
+        .log_supplement_intake(
+            supplement.id,
+            SupplementIntakeDraft {
+                taken_on: NaiveDate::from_ymd_opt(2026, 12, 23).unwrap(),
+                note: "With breakfast".to_owned(),
+            },
+            now(),
+        )
+        .expect("intake");
+    assert_eq!(
+        kitchen
+            .supplement_intakes(supplement.id)
+            .expect("intakes")
+            .len(),
+        1
+    );
+    assert!(
+        kitchen
+            .log_supplement_intake(
+                supplement.id,
+                SupplementIntakeDraft {
+                    taken_on: NaiveDate::from_ymd_opt(2026, 12, 23).unwrap(),
+                    note: String::new(),
+                },
+                now(),
+            )
+            .is_err()
+    );
+    kitchen
+        .delete_supplement_intake(intake.id)
+        .expect("delete intake");
+    assert!(
+        kitchen
+            .supplement_intakes(supplement.id)
+            .expect("intakes")
+            .is_empty()
+    );
     assert_eq!(
         kitchen.supplements().expect("supplements")[0].name,
         "Vitamin D"
@@ -198,8 +262,25 @@ fn meal_slots_planning_supplements_and_shopping_round_trip() {
         2000.0
     );
     kitchen
+        .log_supplement_intake(
+            supplement.id,
+            SupplementIntakeDraft {
+                taken_on: NaiveDate::from_ymd_opt(2026, 12, 24).unwrap(),
+                note: String::new(),
+            },
+            now(),
+        )
+        .expect("second intake");
+    kitchen
         .delete_supplement(supplement.id)
         .expect("delete supplement");
+    assert!(
+        kitchen
+            .supplement_intakes(supplement.id)
+            .expect("intakes after delete")
+            .is_empty(),
+        "supplement intake history must cascade with its supplement"
+    );
 
     let item = kitchen
         .create_shopping_item("Coffee", 2.0, "pcs", now())

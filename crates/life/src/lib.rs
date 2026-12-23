@@ -27,7 +27,7 @@ pub use ids::{
     CalendarEventId, GoalId, IngredientId, InventoryItemId, JournalEntryId, LabelId,
     MaintenanceRecordId, MealPlanEntryId, MealSlotId, MilestoneId, ProjectId, ProjectMilestoneId,
     ProjectSessionId, RecipeId, RecipeIngredientId, RoutineId, ShoppingItemId, StockMovementId,
-    SupplementId, WellnessLogId,
+    SupplementId, SupplementIntakeId, WellnessLogId,
 };
 pub use inventory::{
     InventoryFilter, InventoryItem, InventoryItemDraft, InventoryKind, InventoryMaintenance,
@@ -40,7 +40,8 @@ pub use journal::{
 pub use kitchen::{
     Ingredient, IngredientDraft, KitchenRepository, KitchenService, MealPlanEntry, MealSlot,
     Recipe, RecipeDraft, RecipeIngredient, RecipeIngredientDraft, RecipePlan, RecipeRequirement,
-    ShoppingItem, StockDeduction, Supplement, SupplementDraft, convert_unit,
+    ShoppingItem, StockDeduction, Supplement, SupplementDraft, SupplementIntake,
+    SupplementIntakeDraft, convert_unit,
 };
 pub use projects::{
     Project, ProjectDraft, ProjectFilter, ProjectMilestone, ProjectMilestoneDraft,

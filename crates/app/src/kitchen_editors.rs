@@ -1,5 +1,6 @@
 //! Kitchen ingredient, recipe, supplement and meal-slot modals.
 
+use chrono::NaiveDate;
 use eframe::egui::{self, Align, Context, DragValue, Id, Layout, RichText, TextEdit};
 use pcc_life::{
     Ingredient, IngredientDraft, IngredientId, MealSlotId, Recipe, RecipeDraft, RecipeId,
@@ -18,6 +19,7 @@ pub(crate) enum IngredientEditorAction {
 pub(crate) struct IngredientEditorState {
     pub(crate) ingredient_id: Option<IngredientId>,
     pub(crate) draft: IngredientDraft,
+    pub(crate) expires_text: String,
     pub(crate) error: Option<String>,
     pub(crate) focus_name: bool,
 }
@@ -27,6 +29,7 @@ impl IngredientEditorState {
         Self {
             ingredient_id: None,
             draft: IngredientDraft::new(),
+            expires_text: String::new(),
             error: None,
             focus_name: true,
         }
@@ -42,10 +45,23 @@ impl IngredientEditorState {
                 stock_unit: ingredient.stock_unit.clone(),
                 reorder_threshold: ingredient.reorder_threshold,
                 notes: ingredient.notes.clone(),
+                aliases: ingredient.aliases.clone(),
+                location: ingredient.location.clone(),
+                expires_on: ingredient.expires_on,
             },
+            expires_text: ingredient
+                .expires_on
+                .map(|date| date.format("%Y-%m-%d").to_string())
+                .unwrap_or_default(),
             error: None,
             focus_name: false,
         }
+    }
+
+    fn build_draft(&self) -> Result<IngredientDraft, String> {
+        let mut draft = self.draft.clone();
+        draft.expires_on = parse_date(&self.expires_text)?;
+        Ok(draft)
     }
 }
 
@@ -74,7 +90,10 @@ pub(crate) fn show_ingredient(
                 let name = ui.add(TextEdit::singleline(&mut state.draft.name).hint_text("Basmati rice").desired_width(f32::INFINITY));
                 if state.focus_name { name.request_focus(); state.focus_name = false; }
                 ui.add_space(8.0);
-                ui.columns(2, |columns| {
+                ui::field_label(ui, palette, "Aliases");
+                ui.add(TextEdit::singleline(&mut state.draft.aliases).hint_text("Comma-separated alternative names").desired_width(f32::INFINITY));
+                ui.add_space(8.0);
+                ui.columns(3, |columns| {
                     columns[0].vertical(|ui| {
                         ui::field_label(ui, palette, "Category");
                         ui.add(TextEdit::singleline(&mut state.draft.category).hint_text("Grains, Spices, Produce…").desired_width(f32::INFINITY));
@@ -86,6 +105,17 @@ pub(crate) fn show_ingredient(
                                 .speed(0.1)
                                 .range(0.0..=1_000_000_000.0),
                         );
+                    });
+                });
+                ui.add_space(8.0);
+                ui.columns(2, |columns| {
+                    columns[0].vertical(|ui| {
+                        ui::field_label(ui, palette, "Location");
+                        ui.add(TextEdit::singleline(&mut state.draft.location).hint_text("Pantry shelf, fridge, freezer…").desired_width(f32::INFINITY));
+                    });
+                    columns[1].vertical(|ui| {
+                        ui::field_label(ui, palette, "Expires on");
+                        ui.add(TextEdit::singleline(&mut state.expires_text).hint_text("YYYY-MM-DD").desired_width(f32::INFINITY));
                     });
                 });
                 ui.add_space(8.0);
@@ -112,7 +142,13 @@ pub(crate) fn show_ingredient(
             ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui::primary_button(ui, palette, "Save ingredient").clicked() {
-                    action = IngredientEditorAction::Save(state.draft.clone());
+                    match state.build_draft() {
+                        Ok(draft) => {
+                            state.error = None;
+                            action = IngredientEditorAction::Save(draft);
+                        }
+                        Err(message) => state.error = Some(message),
+                    }
                 }
                 if ui::secondary_button(ui, "Cancel").clicked() {
                     action = IngredientEditorAction::Cancel;
@@ -613,4 +649,14 @@ pub(crate) fn show_slot(
         action = MealSlotEditorAction::Cancel;
     }
     action
+}
+
+fn parse_date(value: &str) -> Result<Option<NaiveDate>, String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .map(Some)
+        .map_err(|_| "Use a date in YYYY-MM-DD format, or clear the field.".to_owned())
 }

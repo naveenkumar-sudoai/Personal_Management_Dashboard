@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **11**. Configuration schema **3**.
+SQLite schema **12**. Configuration schema **3**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -73,6 +73,7 @@ Canonical values:
 | 9 | `saved_task_views` | Named saved task views with base kind and optional filters. |
 | 10 | `calendar_reminders` | Adds a bounded optional reminder lead time to calendar events. |
 | 11 | `inventory_part_details` | Adds manufacturer/model/part/package, purchase date/price/source and datasheet URL to inventory items. |
+| 12 | `kitchen_aliases_expiry_and_intakes` | Adds ingredient aliases, storage location and expiry, plus supplement intake history. |
 
 Rules:
 
@@ -161,13 +162,14 @@ Saved-view filters map onto `TaskFilter` with status/due windows plus optional l
 
 ### Kitchen (migration 7)
 
-`ingredients(id, name, category, stock_quantity, stock_unit, reorder_threshold, notes, created_at, updated_at)`
+`ingredients(id, name, category, stock_quantity, stock_unit, reorder_threshold, notes, aliases, location, expires_on, created_at, updated_at)`
 `recipes(id, name, description, base_servings, prep_minutes, cook_minutes, notes, created_at, updated_at)`
 `recipe_ingredients(id, recipe_id, ingredient_id, quantity, unit, note)`
 `meal_slots(id, name, position, created_at, updated_at)`
 `meal_plan_entries(id, plan_date, slot_id, recipe_id, servings, note, created_at, updated_at)`
 `supplements(id, name, dosage, unit, schedule, notes, active, created_at, updated_at)`
 `shopping_items(id, name, quantity, unit, checked, ingredient_id, created_at, updated_at)`
+`supplement_intakes(id, supplement_id, taken_on, note, created_at)`
 
 Key constraints:
 
@@ -178,6 +180,8 @@ Key constraints:
 - A stock deduction uses one transaction and fails if current stock changed/unavailable. The UI requires confirmation first; there is no automatic consumption.
 - `meal_plan_entries` has a unique `(plan_date, slot_id)` and cascades with the recipe/slot.
 - Default slots are inserted structurally; users may add/rename/delete slots. Deleting a slot removes its planned entries after confirmation.
+- Ingredient aliases are a comma-separated normalized list (trimmed, deduplicated case-insensitively, sorted) with a 20-alias cap. Location and expiry are optional; expiry is a local date.
+- `supplement_intakes` has a unique `(supplement_id, taken_on)` and cascades with the supplement. Intake notes are trimmed. One mark per supplement/date is intentional in this version.
 - There is no stock-movement ledger in migration 7; stock is the current quantity plus explicit deduction operations. Ingredient stock editing also does not create an audit row in this version.
 
 ### Inventory (migration 8)

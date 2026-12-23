@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **11**.
+Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **12**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -19,7 +19,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Calendar | Done for the implemented scope; in-app reminders, no external sync |
 | Projects, timer, sessions, read-only Git | Done for local Git; no GitHub remote API |
 | Wellness routines | Done |
-| Kitchen | Done for the implemented scope; no aliases/expiry/photos or intake history |
+| Kitchen | Done for the implemented scope; aliases, location, expiry and supplement intake history; no photos/tags |
 | Inventory | Done for the implemented scope; part/purchase fields, datasheets and QR label export, no photo attachments |
 | AI networking | Partial — explicit chat with session keys; no tools or OS keyring |
 | Gamification | Intentionally deferred |
@@ -94,7 +94,8 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 
 ### Kitchen
 
-- Ingredients with free-form category, stock quantity, stock unit, low-stock threshold and Markdown notes.
+- Ingredients with free-form category, stock quantity, stock unit, low-stock threshold, Markdown notes, comma-separated aliases, storage location and optional expiry date.
+- Pantry search covers names, categories, locations and aliases. Expired/expiring-soon items are marked; the Home ingredient alert includes low stock and expiry.
 - Recipes with description, base servings, prep/cook minutes, notes and ingredient lines.
 - Unit-aware conversion for common mass/volume/count units; incompatible units are reported instead of guessed.
 - Serving scaling, missing-ingredient calculation and shopping-list generation from missing items.
@@ -102,8 +103,9 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Meal plan with structural Breakfast/Lunch/Dinner/Snack slots, custom slots, rename/delete confirmation and weekly recipe assignment.
 - Supplements with dosage, unit, schedule, notes and active state.
 - Manual shopping items, check-off and delete confirmation.
-- Home Meal plan and Ingredient stock widgets.
-- **Not implemented:** ingredient aliases, expiry dates, storage location, optional recipe photos, recipe categories/tags, multiple recipes per slot, supplement intake history, and nutrition calculations.
+- Supplements with dosage, unit, schedule, notes, active state and one intake mark per supplement/date. Intake history shows dates/notes and supports removal; deleting a supplement cascades its history.
+- Home Meal plan and Ingredient alerts widgets (low stock, expired, expiring soon).
+- **Not implemented:** ingredient photos, recipe photos/categories/tags, multiple recipes per slot, a stock-movement ledger and nutrition calculations.
 
 ### Inventory
 
@@ -137,7 +139,7 @@ Registered but still unavailable: `wellness_ritual` (separate exercise/meditatio
 ### Storage and reliability
 
 - SQLite with bundled engine, WAL, `foreign_keys=ON`, 5-second busy timeout and transactions for multi-table writes.
-- Migrations 1–11 applied append-only.
+- Migrations 1–12 applied append-only.
 - Backup naming/creation, `.partial` staging, integrity verification, automatic startup backup and manual backup.
 - Integrity check in a background worker.
 - Confirmed restore from a backup list in Settings: the selected file is integrity-checked and schema-checked, a current-database safety backup is created first, the pages are copied into the live connection, pending migrations run, and a final integrity check runs. The app shows a blocking restore screen and returns to Home on success.
@@ -161,13 +163,13 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **112 tests**, 0 failed.
+Current suite: **113 tests**, 0 failed.
 
 - `pcc-app`: 12 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export plus app state)
 - `pcc-core`: 13
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
-- `pcc-storage`: 30 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
+- `pcc-storage`: 31 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
 - `pcc-updates`: 13
 
@@ -181,7 +183,7 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 2. AI application tools, OS keyring integration, streaming and provider-specific history are missing. Chat does not access local data.
 3. `recent_activity` and `wellness_ritual` Home widgets remain unavailable.
 4. Project pause/resume segments, manual corrections and GitHub remote activity are missing.
-5. Kitchen aliases, expiry, storage locations, recipe photos/tags and supplement intake history are missing.
+5. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
 6. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
 7. Optional Obsidian vault linking is missing.
 8. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Bulk actions, task drag ordering and standalone tag-management UI are missing.
@@ -198,9 +200,9 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 1. Implement the AI tool layer with enforced permission classes, explicit confirmation and data-minimisation tests.
 2. Add OS credential-manager support behind the existing credential-store trait.
 3. Refine project sessions (pause/resume/manual correction) and add focused project activity history.
-4. Add ingredient aliases/expiry/location and supplement intake history on top of the current kitchen schema.
+4. Add recipe/ingredient photo attachments and recipe categories/tags.
 5. Add OS calendar notifications if the desktop integration is worth the platform surface.
-6. Add inventory photo attachments if image upload/copy is worth the data footprint.
+6. Add inventory photo attachments and purchase-history entries if they are worth the data footprint.
 7. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
 
 ## Build and run

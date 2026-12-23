@@ -4,7 +4,7 @@ use chrono::{Datelike, Duration, NaiveDate};
 use pcc_core::KITCHEN_MODULE;
 use pcc_life::{
     IngredientDraft, MealSlot, MealSlotId, Recipe, RecipeDraft, RecipeId, RecipePlan, ShoppingItem,
-    SupplementDraft, SupplementId,
+    SupplementDraft, SupplementId, SupplementIntakeDraft, SupplementIntakeId,
 };
 
 use crate::app::PccApp;
@@ -23,6 +23,11 @@ impl PccApp {
                     let recipes = workspace.kitchen.recipes()?;
                     let meal_slots = workspace.kitchen.meal_slots()?;
                     let supplements = workspace.kitchen.supplements()?;
+                    let mut supplement_intakes = Vec::new();
+                    for supplement in &supplements {
+                        supplement_intakes
+                            .extend(workspace.kitchen.supplement_intakes(supplement.id)?);
+                    }
                     let shopping = workspace.kitchen.shopping_items()?;
                     let today = workspace
                         .kitchen
@@ -32,6 +37,7 @@ impl PccApp {
                         recipes,
                         meal_slots,
                         supplements,
+                        supplement_intakes,
                         shopping,
                         today,
                     ))
@@ -40,11 +46,20 @@ impl PccApp {
                 return;
             };
             match result {
-                Ok((ingredients, recipes, meal_slots, supplements, shopping, today)) => {
+                Ok((
+                    ingredients,
+                    recipes,
+                    meal_slots,
+                    supplements,
+                    supplement_intakes,
+                    shopping,
+                    today,
+                )) => {
                     self.kitchen.ingredients = ingredients;
                     self.kitchen.recipes = recipes;
                     self.kitchen.meal_slots = meal_slots;
                     self.kitchen.supplements = supplements;
+                    self.kitchen.supplement_intakes = supplement_intakes;
                     self.kitchen.shopping = shopping;
                     self.kitchen.today_meal_entries = today;
                     self.kitchen.loaded_version = Some(self.data_version);
@@ -512,6 +527,45 @@ impl PccApp {
                     confirm.error = Some(error.to_string());
                 }
             }
+        }
+    }
+
+    pub(crate) fn log_supplement_intake_today(&mut self, supplement_id: SupplementId) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.kitchen.log_supplement_intake(
+                supplement_id,
+                SupplementIntakeDraft {
+                    taken_on: self.current_date,
+                    note: String::new(),
+                },
+                now_utc(),
+            )
+        };
+        match result {
+            Ok(_) => {
+                self.invalidate_data();
+                self.toast(ToastKind::Success, "Supplement intake recorded.");
+            }
+            Err(error) => self.toast(ToastKind::Error, error.to_string()),
+        }
+    }
+
+    pub(crate) fn delete_supplement_intake(&mut self, id: SupplementIntakeId) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.kitchen.delete_supplement_intake(id)
+        };
+        match result {
+            Ok(()) => {
+                self.invalidate_data();
+                self.toast(ToastKind::Success, "Supplement intake removed.");
+            }
+            Err(error) => self.toast(ToastKind::Error, error.to_string()),
         }
     }
 

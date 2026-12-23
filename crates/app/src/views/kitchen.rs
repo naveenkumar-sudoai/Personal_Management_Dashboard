@@ -4,6 +4,7 @@ use chrono::{Datelike, Duration, NaiveDate};
 use eframe::egui::{self, Align, DragValue, Layout, RichText, ScrollArea, TextEdit, Ui};
 use pcc_life::{
     Ingredient, MealPlanEntry, MealSlot, MealSlotId, Recipe, RecipeId, ShoppingItem, Supplement,
+    SupplementId, SupplementIntake, SupplementIntakeId,
 };
 
 use crate::app::PccApp;
@@ -27,6 +28,8 @@ struct KitchenActions {
     new_supplement: bool,
     edit_supplement: Option<Supplement>,
     delete_supplement: Option<Supplement>,
+    take_supplement: Option<SupplementId>,
+    remove_supplement_intake: Option<SupplementIntakeId>,
     new_slot: bool,
     edit_slot: Option<MealSlot>,
     delete_slot: Option<MealSlot>,
@@ -46,6 +49,7 @@ impl PccApp {
         let ingredients = self.kitchen.ingredients.clone();
         let recipes = self.kitchen.recipes.clone();
         let supplements = self.kitchen.supplements.clone();
+        let supplement_intakes = self.kitchen.supplement_intakes.clone();
         let shopping = self.kitchen.shopping.clone();
         let meal_slots = self.kitchen.meal_slots.clone();
         let meal_entries = self.kitchen.meal_entries.clone();
@@ -90,7 +94,14 @@ impl PccApp {
                 ui.add_space(10.0);
                 match self.kitchen.tab {
                     KitchenTab::Pantry => {
-                        pantry_tab(ui, &palette, &ingredients, &mut actions);
+                        pantry_tab(
+                            ui,
+                            &palette,
+                            &ingredients,
+                            self.current_date,
+                            &mut self.kitchen.pantry_search,
+                            &mut actions,
+                        );
                     }
                     KitchenTab::Recipes => {
                         recipes_tab(
@@ -127,7 +138,14 @@ impl PccApp {
                         );
                     }
                     KitchenTab::Supplements => {
-                        supplements_tab(ui, &palette, &supplements, &mut actions);
+                        supplements_tab(
+                            ui,
+                            &palette,
+                            &supplements,
+                            &supplement_intakes,
+                            self.current_date,
+                            &mut actions,
+                        );
                     }
                 }
                 ui.add_space(16.0);
@@ -177,6 +195,12 @@ impl PccApp {
         if let Some(supplement) = actions.delete_supplement {
             self.ask_delete_supplement(&supplement);
         }
+        if let Some(supplement_id) = actions.take_supplement {
+            self.log_supplement_intake_today(supplement_id);
+        }
+        if let Some(intake_id) = actions.remove_supplement_intake {
+            self.delete_supplement_intake(intake_id);
+        }
         if actions.new_slot {
             self.open_new_meal_slot();
         }
@@ -211,6 +235,8 @@ fn pantry_tab(
     ui: &mut Ui,
     palette: &Palette,
     ingredients: &[Ingredient],
+    today: NaiveDate,
+    search: &mut String,
     actions: &mut KitchenActions,
 ) {
     ui.horizontal(|ui| {
@@ -227,6 +253,23 @@ fn pantry_tab(
         });
     });
     ui.add_space(6.0);
+    ui.add(
+        TextEdit::singleline(search)
+            .hint_text("Search ingredients, aliases, locations…")
+            .desired_width(ui.available_width()),
+    );
+    ui.add_space(6.0);
+    let query = search.trim().to_lowercase();
+    let filtered: Vec<&Ingredient> = ingredients
+        .iter()
+        .filter(|ingredient| {
+            query.is_empty()
+                || ingredient.name.to_lowercase().contains(&query)
+                || ingredient.category.to_lowercase().contains(&query)
+                || ingredient.location.to_lowercase().contains(&query)
+                || ingredient.aliases.to_lowercase().contains(&query)
+        })
+        .collect();
     if ingredients.is_empty() {
         ui.label(
             RichText::new(
@@ -237,7 +280,15 @@ fn pantry_tab(
         );
         return;
     }
-    for ingredient in ingredients {
+    if filtered.is_empty() {
+        ui.label(
+            RichText::new("No ingredients match this search.")
+                .size(12.0)
+                .color(palette.muted),
+        );
+        return;
+    }
+    for ingredient in filtered {
         ui.add_space(4.0);
         ui::card(palette).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
@@ -253,21 +304,44 @@ fn pantry_tab(
                         if ingredient.is_low_stock() {
                             ui::pill(ui, "Low stock", palette.warning, palette.elevated);
                         }
+                        if ingredient.is_expired(today) {
+                            ui::pill(ui, "Expired", palette.danger, palette.elevated);
+                        } else if ingredient.is_expiring_soon(today, 7) {
+                            ui::pill(ui, "Expires soon", palette.warning, palette.elevated);
+                        }
                     });
-                    ui.label(
-                        RichText::new(format!(
-                            "{} {}  ·  {}",
-                            format_quantity(ingredient.stock_quantity),
-                            ingredient.stock_unit,
-                            if ingredient.category.trim().is_empty() {
-                                "Uncategorised".to_owned()
-                            } else {
-                                ingredient.category.clone()
-                            }
-                        ))
-                        .size(11.0)
-                        .color(palette.muted),
+                    let mut meta = format!(
+                        "{} {}  ·  {}",
+                        format_quantity(ingredient.stock_quantity),
+                        ingredient.stock_unit,
+                        if ingredient.category.trim().is_empty() {
+                            "Uncategorised".to_owned()
+                        } else {
+                            ingredient.category.clone()
+                        }
                     );
+                    if !ingredient.location.trim().is_empty() {
+                        meta.push_str(&format!("  ·  {}", ingredient.location));
+                    }
+                    ui.label(RichText::new(meta).size(11.0).color(palette.muted));
+                    if !ingredient.aliases.trim().is_empty() {
+                        ui.label(
+                            RichText::new(format!("Aliases: {}", ingredient.aliases))
+                                .size(10.5)
+                                .color(palette.muted),
+                        );
+                    }
+                    if let Some(expires) = ingredient.expires_on {
+                        ui.label(
+                            RichText::new(format!("Expires: {}", expires.format("%d %b %Y")))
+                                .size(10.5)
+                                .color(if ingredient.is_expired(today) {
+                                    palette.danger
+                                } else {
+                                    palette.muted
+                                }),
+                        );
+                    }
                     if ingredient.reorder_threshold > 0.0 {
                         ui.label(
                             RichText::new(format!(
@@ -726,6 +800,8 @@ fn supplements_tab(
     ui: &mut Ui,
     palette: &Palette,
     supplements: &[Supplement],
+    intakes: &[SupplementIntake],
+    today: NaiveDate,
     actions: &mut KitchenActions,
 ) {
     ui.horizontal(|ui| {
@@ -751,6 +827,11 @@ fn supplements_tab(
         return;
     }
     for supplement in supplements {
+        let history: Vec<&SupplementIntake> = intakes
+            .iter()
+            .filter(|intake| intake.supplement_id == supplement.id)
+            .collect();
+        let today_intake = history.iter().find(|intake| intake.taken_on == today);
         ui.add_space(4.0);
         ui::card(palette).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
@@ -800,6 +881,51 @@ fn supplements_tab(
                     }
                 });
             });
+            if supplement.active {
+                ui.add_space(5.0);
+                if let Some(intake) = today_intake {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new("Taken today")
+                                .size(11.0)
+                                .color(palette.success),
+                        );
+                        if ui.small_button("Undo").clicked() {
+                            actions.remove_supplement_intake = Some(intake.id);
+                        }
+                    });
+                } else if ui.small_button("Mark taken today").clicked() {
+                    actions.take_supplement = Some(supplement.id);
+                }
+            }
+            if !history.is_empty() {
+                ui.add_space(4.0);
+                egui::CollapsingHeader::new(format!("Intake history ({})", history.len()))
+                    .default_open(false)
+                    .show(ui, |ui| {
+                        for intake in history.iter().copied() {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(intake.taken_on.format("%d %b %Y").to_string())
+                                        .size(11.0)
+                                        .color(palette.text),
+                                );
+                                if !intake.note.trim().is_empty() {
+                                    ui.label(
+                                        RichText::new(intake.note.trim())
+                                            .size(10.5)
+                                            .color(palette.muted),
+                                    );
+                                }
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    if ui.small_button("Delete").clicked() {
+                                        actions.remove_supplement_intake = Some(intake.id);
+                                    }
+                                });
+                            });
+                        }
+                    });
+            }
         });
     }
 }

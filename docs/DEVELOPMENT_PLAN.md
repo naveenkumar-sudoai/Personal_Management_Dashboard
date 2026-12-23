@@ -80,9 +80,9 @@ Remaining: structured exercise sets/reps/duration records and the separate `well
 
 ### Kitchen — done for implemented scope
 
-Done: ingredients/stock/units/categories/thresholds, recipes with unit-aware scaling, missing-ingredient checks, confirmed deduction, custom meal slots/weekly planner, supplements, manual/missing-item shopping and Home meal-plan/ingredient-alert widgets.
+Done: ingredients/stock/units/categories/thresholds with aliases/location/expiry, recipes with unit-aware scaling, missing-ingredient checks, confirmed deduction, custom meal slots/weekly planner, supplements with daily intake history, manual/missing-item shopping and Home meal-plan/ingredient-alert widgets.
 
-Remaining: ingredient aliases, expiry, storage location, recipe photos/tags/categories, multiple recipes per slot, supplement intake history, import/export, and a stock-movement ledger.
+Remaining: recipe/ingredient photos, recipe tags/categories, multiple recipes per slot, import/export and a stock-movement ledger.
 
 ### Inventory — done for implemented scope
 
@@ -151,6 +151,6 @@ Remaining:
 1. AI application tools with permission tests.
 2. OS keyring support.
 3. Project timer pause/resume/manual corrections.
-4. Kitchen aliases/expiry/location and supplement intake history.
-5. Inventory part/purchase fields and QR-friendly labels.
+4. Recipe/ingredient photo attachments and recipe tags/categories.
+5. Inventory photo attachments and purchase history.
 6. Optional OS calendar notifications.

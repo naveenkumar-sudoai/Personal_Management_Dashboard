@@ -8,13 +8,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::{
     IngredientId, MealPlanEntryId, MealSlotId, RecipeId, RecipeIngredientId, ShoppingItemId,
-    SupplementId,
+    SupplementId, SupplementIntakeId,
 };
 
 /// Maximum ingredient name length.
 pub const MAX_INGREDIENT_NAME_CHARS: usize = 120;
 /// Maximum ingredient category length.
 pub const MAX_INGREDIENT_CATEGORY_CHARS: usize = 80;
+/// Maximum ingredient location length.
+pub const MAX_INGREDIENT_LOCATION_CHARS: usize = 160;
+/// Maximum comma-separated aliases length.
+pub const MAX_INGREDIENT_ALIASES_CHARS: usize = 500;
+/// Maximum alias count per ingredient.
+pub const MAX_INGREDIENT_ALIAS_COUNT: usize = 20;
 /// Maximum unit text length.
 pub const MAX_UNIT_CHARS: usize = 40;
 /// Maximum notes length.
@@ -39,6 +45,12 @@ pub struct Ingredient {
     pub reorder_threshold: f64,
     /// Optional notes.
     pub notes: String,
+    /// Comma-separated alternative names.
+    pub aliases: String,
+    /// Storage location.
+    pub location: String,
+    /// Optional expiry date.
+    pub expires_on: Option<NaiveDate>,
     /// Creation timestamp in UTC.
     pub created_at: DateTime<Utc>,
     /// Last update timestamp in UTC.
@@ -50,6 +62,26 @@ impl Ingredient {
     pub fn is_low_stock(&self) -> bool {
         self.stock_quantity <= 0.0
             || (self.reorder_threshold > 0.0 && self.stock_quantity <= self.reorder_threshold)
+    }
+
+    /// Whether the ingredient has expired before the given date.
+    pub fn is_expired(&self, date: NaiveDate) -> bool {
+        self.expires_on.is_some_and(|expires| expires < date)
+    }
+
+    /// Whether the ingredient expires on or within the given number of days.
+    pub fn is_expiring_soon(&self, date: NaiveDate, days: i64) -> bool {
+        self.expires_on.is_some_and(|expires| {
+            expires >= date && expires <= date + chrono::Duration::days(days)
+        })
+    }
+
+    /// Render the normalized alias list.
+    pub fn alias_list(&self) -> impl Iterator<Item = &str> {
+        self.aliases
+            .split(',')
+            .map(str::trim)
+            .filter(|alias| !alias.is_empty())
     }
 }
 
@@ -68,6 +100,12 @@ pub struct IngredientDraft {
     pub reorder_threshold: f64,
     /// Optional notes.
     pub notes: String,
+    /// Comma-separated alternative names.
+    pub aliases: String,
+    /// Storage location.
+    pub location: String,
+    /// Optional expiry date.
+    pub expires_on: Option<NaiveDate>,
 }
 
 impl IngredientDraft {
@@ -80,6 +118,9 @@ impl IngredientDraft {
             stock_unit: String::new(),
             reorder_threshold: 0.0,
             notes: String::new(),
+            aliases: String::new(),
+            location: String::new(),
+            expires_on: None,
         }
     }
 }
@@ -339,6 +380,30 @@ impl Default for SupplementDraft {
     }
 }
 
+/// One recorded supplement intake.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SupplementIntake {
+    /// Identifier.
+    pub id: SupplementIntakeId,
+    /// Supplement.
+    pub supplement_id: SupplementId,
+    /// Local date on which it was taken.
+    pub taken_on: NaiveDate,
+    /// Optional note.
+    pub note: String,
+    /// Creation timestamp in UTC.
+    pub created_at: DateTime<Utc>,
+}
+
+/// User-entered supplement-intake fields.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SupplementIntakeDraft {
+    /// Local date taken.
+    pub taken_on: NaiveDate,
+    /// Optional note.
+    pub note: String,
+}
+
 /// An item on the shopping list.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShoppingItem {
@@ -411,6 +476,12 @@ pub trait KitchenRepository: Send + Sync {
     fn save_supplement(&self, supplement: &Supplement) -> Result<()>;
     /// Delete a supplement.
     fn delete_supplement(&self, id: SupplementId) -> Result<()>;
+    /// Intake history for one supplement, newest first.
+    fn supplement_intakes(&self, supplement_id: SupplementId) -> Result<Vec<SupplementIntake>>;
+    /// Insert or update a supplement intake.
+    fn save_supplement_intake(&self, intake: &SupplementIntake) -> Result<()>;
+    /// Delete a supplement intake.
+    fn delete_supplement_intake(&self, id: SupplementIntakeId) -> Result<()>;
     /// All shopping items.
     fn shopping_items(&self) -> Result<Vec<ShoppingItem>>;
     /// Insert or update a shopping item.
@@ -463,6 +534,9 @@ impl<R: KitchenRepository> KitchenService<R> {
             stock_unit: draft.stock_unit,
             reorder_threshold: draft.reorder_threshold,
             notes: draft.notes,
+            aliases: draft.aliases,
+            location: draft.location,
+            expires_on: draft.expires_on,
             created_at: now,
             updated_at: now,
         };
@@ -489,6 +563,9 @@ impl<R: KitchenRepository> KitchenService<R> {
             stock_unit: draft.stock_unit,
             reorder_threshold: draft.reorder_threshold,
             notes: draft.notes,
+            aliases: draft.aliases,
+            location: draft.location,
+            expires_on: draft.expires_on,
             updated_at: now,
             ..existing
         };
@@ -879,6 +956,57 @@ impl<R: KitchenRepository> KitchenService<R> {
         self.repository.delete_supplement(id)
     }
 
+    /// Intake history for one supplement.
+    pub fn supplement_intakes(&self, supplement_id: SupplementId) -> Result<Vec<SupplementIntake>> {
+        self.repository.supplement_intakes(supplement_id)
+    }
+
+    /// Record a supplement intake; one entry per supplement and date.
+    pub fn log_supplement_intake(
+        &self,
+        supplement_id: SupplementId,
+        draft: SupplementIntakeDraft,
+        now: DateTime<Utc>,
+    ) -> Result<SupplementIntake> {
+        if !self
+            .repository
+            .supplements()?
+            .iter()
+            .any(|supplement| supplement.id == supplement_id)
+        {
+            return Err(PccError::not_found("That supplement no longer exists."));
+        }
+        if self
+            .repository
+            .supplement_intakes(supplement_id)?
+            .iter()
+            .any(|intake| intake.taken_on == draft.taken_on)
+        {
+            return Err(PccError::conflict(
+                "That supplement is already recorded for this date.",
+            ));
+        }
+        let intake = SupplementIntake {
+            id: SupplementIntakeId::new(),
+            supplement_id,
+            taken_on: draft.taken_on,
+            note: draft.note.trim().to_owned(),
+            created_at: now,
+        };
+        validate_label(
+            &intake.note,
+            MAX_KITCHEN_NOTES_CHARS,
+            "Supplement intake notes",
+        )?;
+        self.repository.save_supplement_intake(&intake)?;
+        Ok(intake)
+    }
+
+    /// Delete a supplement intake entry.
+    pub fn delete_supplement_intake(&self, id: SupplementIntakeId) -> Result<()> {
+        self.repository.delete_supplement_intake(id)
+    }
+
     /// All shopping items.
     pub fn shopping_items(&self) -> Result<Vec<ShoppingItem>> {
         self.repository.shopping_items()
@@ -949,6 +1077,8 @@ fn normalize_ingredient(mut draft: IngredientDraft) -> Result<IngredientDraft> {
     draft.category = draft.category.trim().to_owned();
     draft.stock_unit = normalize_unit_text(&draft.stock_unit)?;
     draft.notes = draft.notes.trim().to_owned();
+    draft.location = draft.location.trim().to_owned();
+    draft.aliases = normalize_aliases(&draft.aliases)?;
     validate_label(&draft.name, MAX_INGREDIENT_NAME_CHARS, "Ingredient names")?;
     validate_label(
         &draft.category,
@@ -957,6 +1087,16 @@ fn normalize_ingredient(mut draft: IngredientDraft) -> Result<IngredientDraft> {
     )?;
     validate_label(&draft.stock_unit, MAX_UNIT_CHARS, "Ingredient units")?;
     validate_label(&draft.notes, MAX_KITCHEN_NOTES_CHARS, "Ingredient notes")?;
+    validate_label(
+        &draft.location,
+        MAX_INGREDIENT_LOCATION_CHARS,
+        "Ingredient locations",
+    )?;
+    validate_label(
+        &draft.aliases,
+        MAX_INGREDIENT_ALIASES_CHARS,
+        "Ingredient aliases",
+    )?;
     validate_quantity(draft.stock_quantity, "Stock quantities")?;
     validate_quantity(draft.reorder_threshold, "Reorder thresholds")?;
     Ok(draft)
@@ -1015,6 +1155,33 @@ fn normalize_name(value: &str, empty_message: &str) -> Result<String> {
         return Err(PccError::validation(empty_message));
     }
     Ok(value)
+}
+
+fn normalize_aliases(value: &str) -> Result<String> {
+    let mut aliases = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for alias in value.split(',') {
+        let alias = alias.trim();
+        if alias.is_empty() {
+            continue;
+        }
+        if alias.chars().count() > MAX_INGREDIENT_NAME_CHARS {
+            return Err(PccError::validation(
+                "Each ingredient alias must be 120 characters or fewer.",
+            ));
+        }
+        let key = alias.to_lowercase();
+        if seen.insert(key) {
+            aliases.push(alias.to_owned());
+        }
+    }
+    aliases.sort_by_key(|alias| alias.to_lowercase());
+    if aliases.len() > MAX_INGREDIENT_ALIAS_COUNT {
+        return Err(PccError::validation(format!(
+            "An ingredient can have at most {MAX_INGREDIENT_ALIAS_COUNT} aliases."
+        )));
+    }
+    Ok(aliases.join(", "))
 }
 
 fn normalize_unit_text(value: &str) -> Result<String> {
