@@ -11,7 +11,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Area | Status |
 | --- | --- |
 | Phase 0 — environment/toolchain inspection | Done |
-| Phase 1 — native foundation, local data, config, backup creation/restore, packaging and explicit updates | Done except a published release |
+| Phase 1 — native foundation, local data, config, backup creation/restore, packaging and explicit updates | Done; v0.4.0 published as the first GitHub release |
 | Task management | Done for the documented task scope; bulk selection and shared tag management added |
 | Goals and milestones | Done |
 | Saved custom task views | Done |
@@ -184,7 +184,7 @@ All registered home widgets are now available.
 - Versioned package name `pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
-- No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
+- GitHub release **v0.4.0** is published with the Linux package and `SHA256SUMS`. The tag and release are maintainer-authorized; a live in-app update/restart against the published release has not been exercised in this session.
 
 ## Automated verification
 
@@ -237,7 +237,7 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 3. Add recipe/ingredient photo attachments and recipe categories/tags.
 4. Add offline reminder/calendar delivery if a daemon or startup missed-reminder policy is worth the platform surface.
 5. Add inventory photo attachments and purchase-history entries if they are worth the data footprint.
-6. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
+6. Prepare the next version and release when the maintainer chooses; do not push or release autonomously.
 
 ## Build and run
 
@@ -266,7 +266,7 @@ tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 ## Handoff state
 
-- The repository is on `main`. The 0.4.0 multi-recipe meal, reminders, export and related AI work is in the working tree; the 0.4.0 package is produced locally. No release tag or GitHub release was created.
+- The repository is on `main`. The 0.4.0 multi-recipe meal, reminders, export and related AI work is committed and pushed; GitHub release **v0.4.0** is published with the Linux package and `SHA256SUMS` (tag `v0.4.0`, commit `0019a00`). The local package was rebuilt after the final AI-export addition; the release asset was built by the tag workflow.
 - All post-V1 implementation commits, including calendar reminders, safe restore, AI tools and voice input, are pushed.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
 - The current user's installation was updated to 0.4.0; the previous 0.3.11 package is retained. User config, database, backups and attachments were preserved. A copy of the real schema-13 database migrated to 14 with the existing meal-plan row intact and `integrity_check` returned `ok`. Development builds and installers must still use disposable homes.

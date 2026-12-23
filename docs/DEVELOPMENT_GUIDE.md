@@ -346,7 +346,7 @@ What to verify after a UI change:
 - no overlay blocks the window unexpectedly;
 - window geometry and first-run maximize behave as expected;
 - installed-package launch through the stable launcher;
-- Settings → Updates check against the actual repository (currently reports no releases);
+- Settings → Updates check against the actual repository (v0.4.0 is the current published release);
 - after a local package install in a disposable home, uninstall the package and confirm user data survived;
 - close the app cleanly and check config save without logging errors.
 
@@ -443,16 +443,17 @@ The in-app flow is `Settings → Updates`:
 6. retained previous version and after-exit restart.
 
 The release source is derived from `env!("CARGO_PKG_REPOSITORY")`, which is the
-actual GitHub remote. The repository currently has no published releases.
+actual GitHub remote. Release **v0.4.0** is published.
 Maintainers publish by bumping the package version, committing, and pushing a
-matching `vX.Y.Z` tag. Coding agents must not push tags, releases or branches.
+matching `vX.Y.Z` tag. Coding agents must not push branches, tags or releases
+unless the user explicitly asks.
 A future additional channel (AppImage, RPM or Flatpak) must not weaken this
 user-level reference path or bypass checksum/confirmation safeguards.
 
 The lower-level end-to-end update tests use a localhost release server and cover
 release discovery, download, checksum mismatch, extraction, install, previous
-retention and rollback. The app has a restart-helper test; a live GitHub release
-update could not be exercised because the repository has no release.
+retention and rollback. The app has a restart-helper test. A live in-app update
+against the published v0.4.0 GitHub release has not been exercised in this session.
 
 After `./scripts/package-linux.sh`, run `./scripts/smoke-linux-package.sh`. It installs
 the extracted package into disposable paths, validates the launcher/desktop

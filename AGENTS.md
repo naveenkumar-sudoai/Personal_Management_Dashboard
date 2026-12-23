@@ -19,7 +19,7 @@ Favor working, tested features over broad but empty interfaces. Never describe a
    ```
    `./scripts/local-cargo` does both and finds project-local `rustfmt`/`clippy` when present. When the user has requested missing Rust components, `./scripts/install-dev-tools.sh` installs matching Fedora RPMs into `.tools/rust-components` (no `sudo`, no global toolchain change). Do not install toolchains or system packages.
 4. Do not enable the application's own autostart feature during development or testing with production configuration. Tests use a temp/injected autostart directory. Remember the setting is off by default.
-5. Do not push to GitHub. Do not create or push release tags. Do not implement cloud synchronization or make GitHub the database. Release publication is a maintainer action.
+5. Do not push to GitHub or create/push release tags unless the user explicitly asks in the current conversation. Do not implement cloud synchronization or make GitHub the database. Release publication is a maintainer action.
 6. Git integration is read-only. Never automatically commit, push, pull, reset or check out a user's repositories. Repository inspection must require a repository root and must not use network credentials.
 7. AI is explicit-request only. Never send the user's data or prompt without an explicit user action. Never make background AI requests. Never put API keys in TOML, logs, source or error messages; the current app stores API keys in the OS keyring with a session-only fallback, and exposes full-app read/write data tools. Every write or delete is previewed and confirmation-gated; destructive operations are visibly marked. System settings, backups/restores, updates and API-key management remain manual.
 8. Do not silently overwrite user data. Configuration writes are atomic; database writes use transactions; destructive UI actions require confirmation.
@@ -81,7 +81,7 @@ The helper `scripts/local-cargo` does not isolate runtime data by itself.
 - Require the release's `SHA256SUMS` asset. Missing checksums, mismatches, unsafe archive paths, missing package assets or version mismatches must refuse the install.
 - Development/source builds must not self-replace. Do not bypass `InstallLayout` detection for convenience.
 - Preserve the previous version and never make an installation switch non-atomic. Rollback requires explicit confirmation.
-- Do not push tags, releases or branches. Do not disable checksum or confirmation checks in tests to make a test pass.
+- Do not push branches, tags or releases unless the user explicitly asks. Do not disable checksum or confirmation checks in tests to make a test pass.
 
 ## Data and migrations
 

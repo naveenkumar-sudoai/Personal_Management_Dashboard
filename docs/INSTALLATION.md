@@ -6,15 +6,16 @@ from GitHub Releases.
 
 ## Current release status
 
-The repository is **not yet publishing a release**. At the time of this commit,
-`https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard/releases`
-has no tags and no release assets. This is deliberate: no release was pushed as
-part of the development work.
+The current public release is **v0.4.0**:
+`https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard/releases/tag/v0.4.0`.
+The release page contains `pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz` and
+`SHA256SUMS`.
 
-The release workflow and in-app updater are implemented, but an in-app update
-cannot be offered until a release tag is pushed. Until then, the Updates card
-in Settings honestly reports that no releases are published. You can still build,
-install and use the application locally with the commands below.
+The release workflow and in-app updater are implemented, and the GitHub release
+is published. A live in-app update/restart against this release has not been
+exercised in this session; the update workflow itself (verification, download,
+checksum, install, rollback) is covered by tests. You can also build, install and
+use the application locally with the commands below.
 
 ## What gets installed
 

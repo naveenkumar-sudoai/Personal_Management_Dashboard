@@ -53,8 +53,8 @@ and preserving uninstall. Settings → Updates performs an explicit GitHub relea
 check, shows release notes, downloads and SHA-256 verifies the package, asks for
 confirmation, atomically installs while retaining the previous version, can
 restore the previous version and restarts PCC. Source/development builds cannot
-self-replace. The actual GitHub repository currently has no published releases,
-so the update card reports that honestly rather than inventing an update feed.
+self-replace. GitHub release **v0.4.0** is published with the Linux package and
+`SHA256SUMS`; the update card checks that real release feed rather than inventing an update.
 
 The next feature priorities are offline reminder delivery, system-operation AI boundaries and the remaining optional refinements; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 

@@ -4,6 +4,8 @@ A native, local-first desktop environment for daily life and engineering work. I
 
 Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
+**Latest release:** [v0.4.0](https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard/releases/tag/v0.4.0) — Linux x86_64 package and `SHA256SUMS` asset.
+
 ## Patch notes — 0.4.0
 
 - Meal-plan slots now hold multiple recipes. The weekly planner shows a list per slot with an Add recipe picker and remove buttons; the Home meal card shows the combined plan.
@@ -64,7 +66,7 @@ Known gaps, stated plainly:
 - Reminder and calendar desktop notifications use `notify-send` and require PCC to be running; offline/background delivery is not implemented.
 - AI manages all data modules, but system settings, backups/restores, app updates and API-key management remain explicit manual operations. AI requests are available only through explicit chat. Reminder desktop notifications fire only while PCC is running; offline/background delivery is not implemented.
 - Task drag ordering, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
-- The repository has **no published GitHub release**. The update path is implemented and locally tested; the in-app check correctly reports that no release exists.
+- The first public release, **v0.4.0**, is published with the Linux package and `SHA256SUMS`. The update path is implemented and locally tested; a live in-app update/restart against the published release has not been exercised in this session.
 - Gamification was deliberately deferred at the user's request.
 
 The complete checklist is [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
@@ -176,7 +178,7 @@ These are the defaults. Global bindings are configurable under Settings → Keyb
 - **Update:** Settings → Updates, explicit check, review notes, download, SHA-256 verification, confirm, atomic switch, retain previous version and rollback support.
 - **Rollback:** when a previous version is retained, use the confirmation-gated restore action in Settings → Updates.
 - **Uninstall:** run `~/.local/opt/pcc/current/uninstall.sh`. Managed launcher/menu/icon/autostart integration is removed; database, config, backups and attachments remain.
-- **No release yet:** the actual GitHub repository has no tags/releases, so the checker says so instead of inventing an update.
+- **Published release:** `v0.4.0` is the current GitHub release. The Updates card checks the real repository and offers a newer stable release when one exists; it never invents an update.
 
 ## Documentation
 
