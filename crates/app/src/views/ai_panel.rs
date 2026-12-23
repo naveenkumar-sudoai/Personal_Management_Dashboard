@@ -1,7 +1,8 @@
 //! The optional right-side assistant panel with explicit chat requests.
 
 use eframe::egui::{
-    self, Align, Key, KeyboardShortcut, Layout, Modifiers, RichText, ScrollArea, TextEdit, Ui,
+    self, Align, FontFamily, Key, KeyboardShortcut, Layout, Modifiers, RichText, ScrollArea,
+    TextEdit, Ui,
 };
 use pcc_integrations::{AiProviderKind, AiRole, CredentialRequirement, endpoint_is_http};
 
@@ -56,11 +57,19 @@ impl PccApp {
             .frame(
                 egui::Frame::new()
                     .fill(palette.card)
+                    .stroke(egui::Stroke::new(1.0, palette.border))
                     .inner_margin(egui::Margin::symmetric(16, 16)),
             )
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new("OPTIONAL / COMMS")
+                                .size(8.8)
+                                .color(palette.accent)
+                                .family(FontFamily::Monospace)
+                                .strong(),
+                        );
                         ui.label(
                             RichText::new("✦  AI Assistant")
                                 .size(15.0)

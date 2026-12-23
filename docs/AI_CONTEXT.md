@@ -12,7 +12,7 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.3.6**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **133 passing**.
+Target version **0.3.7**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **135 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
@@ -22,6 +22,7 @@ The application shell is complete for V1 and the post-V1 feature modules are imp
 - Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
 - UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
+- The shell uses a command-deck visual language: dot-grid backdrop with radar bloom, radar brand mark, animated sidebar/filter states, a page fade, animated toasts and monospace operational labels. Motion is presentation-only and must not change data behavior.
 - AI requests require explicit user actions with OS-keyring credentials. Provider-safe tools are read-only or confirmation-gated task writes (`tasks_create`, `tasks_update`, `tasks_complete`); no delete tools exist. Typed messages send with Send/Enter; after **Stop & transcribe**, the DeepSeek ASR transcript is auto-sent. Approved writes invalidate cached task summaries so Home counts refresh. AI input is height-capped so controls remain visible; Enter sends and Shift+Enter inserts a newline.
 - Destructive actions use explicit confirmation dialogs.
 - The app does not depend on Node/WebView or a cloud backend.
@@ -152,8 +153,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.6-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.6/install.sh
+tar -xzf dist/pcc-0.3.7-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.7/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center
@@ -165,7 +166,7 @@ tar -xzf dist/pcc-0.3.6-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **133 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **135 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
 

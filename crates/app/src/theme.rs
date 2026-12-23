@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use eframe::egui::{
     self, Color32, Context, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, Style,
-    TextStyle, Theme, Visuals,
+    TextStyle, Theme, Visuals, style::ScrollStyle,
 };
 use pcc_core::{Accent, AppearanceConfig, Density, ThemeMode};
 
@@ -61,18 +61,18 @@ impl Palette {
         let (r, g, b) = dark_accent(accent);
         Self {
             dark: true,
-            bg: Color32::from_rgb(8, 12, 17),
-            sidebar: Color32::from_rgb(11, 16, 23),
-            card: Color32::from_rgb(15, 22, 31),
-            elevated: Color32::from_rgb(21, 31, 43),
-            hover: Color32::from_rgb(28, 41, 56),
-            input_bg: Color32::from_rgb(10, 16, 23),
-            border: Color32::from_rgb(29, 42, 57),
-            border_strong: Color32::from_rgb(43, 61, 81),
-            text: Color32::from_rgb(231, 238, 246),
-            muted: Color32::from_rgb(138, 154, 174),
+            bg: Color32::from_rgb(6, 10, 15),
+            sidebar: Color32::from_rgb(8, 13, 20),
+            card: Color32::from_rgb(13, 21, 31),
+            elevated: Color32::from_rgb(19, 30, 44),
+            hover: Color32::from_rgb(26, 40, 57),
+            input_bg: Color32::from_rgb(7, 13, 21),
+            border: Color32::from_rgb(25, 37, 52),
+            border_strong: Color32::from_rgb(39, 56, 77),
+            text: Color32::from_rgb(232, 240, 249),
+            muted: Color32::from_rgb(126, 145, 168),
             accent: Color32::from_rgb(r, g, b),
-            accent_soft: Color32::from_rgba_unmultiplied(r, g, b, 36),
+            accent_soft: Color32::from_rgba_unmultiplied(r, g, b, 34),
             on_accent: Color32::from_rgb(4, 17, 15),
             success: Color32::from_rgb(52, 211, 153),
             warning: Color32::from_rgb(251, 191, 36),
@@ -150,7 +150,7 @@ fn build_style(theme: ThemeMode, appearance: &AppearanceConfig) -> Style {
             ThemeMode::Dark => Visuals::dark(),
             ThemeMode::Light => Visuals::light(),
         },
-        animation_time: 0.12,
+        animation_time: 0.16,
         ..Default::default()
     };
     style.spacing.item_spacing = if compact {
@@ -175,6 +175,19 @@ fn build_style(theme: ThemeMode, appearance: &AppearanceConfig) -> Style {
     };
     style.spacing.menu_margin = Margin::symmetric(8, 8);
     style.spacing.indent = if compact { 16.0 } else { 20.0 };
+    let mut scroll = ScrollStyle::floating();
+    scroll.bar_width = 8.0;
+    scroll.floating_width = 4.0;
+    scroll.floating_allocated_width = 4.0;
+    scroll.handle_min_length = 28.0;
+    scroll.bar_inner_margin = 6.0;
+    scroll.dormant_background_opacity = 0.0;
+    scroll.dormant_handle_opacity = 0.22;
+    scroll.active_background_opacity = 0.0;
+    scroll.active_handle_opacity = 0.55;
+    scroll.interact_background_opacity = 0.10;
+    scroll.interact_handle_opacity = 0.95;
+    style.spacing.scroll = scroll;
 
     let body = if compact { 13.5 } else { 14.0 };
     let heading = if compact { 22.0 } else { 24.0 };
@@ -205,8 +218,8 @@ fn build_style(theme: ThemeMode, appearance: &AppearanceConfig) -> Style {
     visuals.panel_fill = palette.bg;
     visuals.window_fill = palette.card;
     visuals.window_stroke = Stroke::new(1.0, palette.border);
-    visuals.window_corner_radius = CornerRadius::same(14);
-    visuals.menu_corner_radius = CornerRadius::same(10);
+    visuals.window_corner_radius = CornerRadius::same(16);
+    visuals.menu_corner_radius = CornerRadius::same(12);
     visuals.window_shadow = Shadow {
         offset: [0, 6],
         blur: 28,

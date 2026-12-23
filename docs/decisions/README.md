@@ -29,5 +29,6 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 | [0023](0023-os-keyring-credential-persistence.md) | API keys persist in the OS keyring with session fallback |
 | [0024](0024-provider-safe-ai-tool-names.md) | Provider-safe underscore tool names and preflight validation |
 | [0025](0025-voice-auto-send-after-transcription.md) | Voice transcription auto-sends after Stop & transcribe |
+| [0026](0026-command-deck-visual-language.md) | Command-deck visual language, animation rules and no functional changes |
 
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.

@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.3.6**. Configuration schema: **5**. SQLite schema: **13**.
+Target version: **0.3.7**. Configuration schema: **5**. SQLite schema: **13**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -30,6 +30,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 ### Foundation and desktop shell
 
 - Native eframe/egui application with glow renderer, persistent navigation, top bar, configurable Home dashboard, optional right-side AI panel and Settings.
+- Command-deck presentation: dot-grid workspace backdrop with low-contrast radar bloom, radar brand mark, monospace operational labels, thin instrument edge lines, elevated card shadows, animated sidebar/filter states, a page fade on navigation and animated toasts. These are presentation-only; no module behavior changed.
 - Dark default, light theme, five accent choices and comfortable/compact density.
 - Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
 - Config schema 5 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; schema-4 configs gain Obsidian defaults; unknown ids remain preserved.
@@ -159,7 +160,7 @@ All registered home widgets are now available.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.3.6-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.3.7-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
 - No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
@@ -174,9 +175,9 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **133 tests**, 0 failed.
+Current suite: **135 tests**, 0 failed.
 
-- `pcc-app`: 21 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, AI read-only/write plan tests, voice WAV tests plus app state)
+- `pcc-app`: 23 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, AI read-only/write plan tests, voice WAV tests, UI color/easing tests plus app state)
 - `pcc-core`: 15
 - `pcc-integrations`: 23 (AI/config/Git/autostart, AI tool wire protocol, provider-safe tool-name validation, DeepSeek ASR client, keyring credential persistence and Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
@@ -234,16 +235,16 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.3.6-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.6/install.sh
+tar -xzf dist/pcc-0.3.7-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.7/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main`, pushed to `origin/main`, and the 0.3.6 package was produced. No release tag or GitHub release was created.
+- The repository is on `main`, pushed to `origin/main`, and the 0.3.7 package was produced. No release tag or GitHub release was created.
 - All post-V1 implementation commits, including calendar reminders, safe restore, AI tools and voice input, are pushed.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
-- The current user's installation was updated to 0.3.6 when the task requested it; the previous 0.3.5 package is retained. User config, database, backups and attachments were preserved. Development builds and installers must still use disposable homes.
+- The current user's installation was updated to 0.3.7 when the task requested it; the previous 0.3.6 package is retained. User config, database, backups and attachments were preserved. Development builds and installers must still use disposable homes.
 - OS-keyring persistence is covered by in-memory-vault tests and a manual `secret-tool` store/lookup/clear smoke check; a full app restart with a real user key was not exercised in this session.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

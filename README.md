@@ -4,13 +4,13 @@ A native, local-first desktop environment for daily life and engineering work. I
 
 Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
-## Current state — 0.3.6
+## Current state — 0.3.7
 
 This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **13**; configuration schema version is **5**.
 
 Implemented and tested:
 
-- **Foundation** — Rust 2024 workspace, egui/eframe desktop shell, dark/light themes, five accents, configurable sidebar and Home dashboard, responsive layout, toasts, global search, configurable global keyboard shortcuts, fatal-data recovery screen and window-state persistence.
+- **Foundation** — Rust 2024 workspace, egui/eframe desktop shell, dark/light themes, five accents, configurable sidebar and Home dashboard, responsive layout, toasts, global search, configurable global keyboard shortcuts, fatal-data recovery screen and window-state persistence. The shell uses a command-deck visual language with a dot-grid workspace backdrop, radar brand mark, technical monospace labels, animated navigation/filter selection, page fades and animated toasts.
 - **Planning** — tasks, lists, categories, shared tags, priorities, due dates, subtasks, notes, search, daily/weekly/overdue/completed/custom-list views, recurring tasks with duplicate-safe successors, saved custom task views, bulk complete/reopen/delete, and tag rename/delete/migration.
 - **Goals** — short/long-term goals, milestones, active/completed/archived states, target dates, task links and weighted progress.
 - **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, optional in-app reminder lead times, and open task due dates displayed automatically alongside events.
@@ -72,8 +72,8 @@ Release build and Linux package:
 ./scripts/local-cargo build --release -p pcc-app
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.6-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.6/install.sh
+tar -xzf dist/pcc-0.3.7-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.7/install.sh
 ```
 
 The installer uses `~/.local/opt/pcc` and the stable launcher does not require `sudo`. It is a user-level installation and preserves application data. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for verification, updates, rollback, custom paths and uninstall.
@@ -159,7 +159,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **133 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **135 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

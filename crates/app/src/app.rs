@@ -65,6 +65,7 @@ pub(crate) struct PccApp {
     pub(crate) config_dirty: bool,
     pub(crate) config_last_change: Option<Instant>,
     applied_appearance: Option<pcc_core::AppearanceConfig>,
+    nav_fade_start: Instant,
     pub(crate) current_module: String,
     pub(crate) workspace: std::result::Result<Workspace, String>,
     pub(crate) startup_service: std::result::Result<AutostartService, String>,
@@ -155,6 +156,7 @@ impl PccApp {
             config_dirty: false,
             config_last_change: None,
             applied_appearance: None,
+            nav_fade_start: Instant::now(),
             current_module,
             workspace,
             startup_service,
@@ -267,6 +269,7 @@ impl PccApp {
         self.close_other_modals();
         if self.current_module != module_id {
             self.current_module = module_id.to_owned();
+            self.nav_fade_start = Instant::now();
         }
         self.config.navigation.last_module = module_id.to_owned();
         self.mark_config_dirty();
@@ -532,20 +535,28 @@ impl PccApp {
 
     fn render_current_view(&mut self, ui: &mut egui::Ui, palette: &Palette) {
         let current_module = self.current_module.clone();
+        let fade = ui::ease_in_out(self.nav_fade_start.elapsed().as_secs_f32() / 0.22);
+        if fade < 1.0 {
+            ui.ctx().request_repaint();
+        }
         egui::CentralPanel::default()
             .frame(ui::content_frame(palette))
-            .show(ui, |ui| match current_module.as_str() {
-                pcc_core::HOME_MODULE => self.home_view(ui),
-                PLANNING_MODULE => self.planning_view(ui),
-                pcc_core::CALENDAR_MODULE => self.calendar_view(ui),
-                pcc_core::JOURNAL_MODULE => self.journal_view(ui),
-                pcc_core::PROJECTS_MODULE => self.projects_view(ui),
-                pcc_core::WELLNESS_MODULE => self.wellness_view(ui),
-                pcc_core::KITCHEN_MODULE => self.kitchen_view(ui),
-                pcc_core::INVENTORY_MODULE => self.inventory_view(ui),
-                pcc_core::AI_MODULE => self.assistant_view(ui),
-                SETTINGS_MODULE => self.settings_view(ui),
-                other => self.planned_view(ui, other),
+            .show(ui, |ui| {
+                ui::paint_workspace_backdrop(ui, palette);
+                ui.set_opacity(fade);
+                match current_module.as_str() {
+                    pcc_core::HOME_MODULE => self.home_view(ui),
+                    PLANNING_MODULE => self.planning_view(ui),
+                    pcc_core::CALENDAR_MODULE => self.calendar_view(ui),
+                    pcc_core::JOURNAL_MODULE => self.journal_view(ui),
+                    pcc_core::PROJECTS_MODULE => self.projects_view(ui),
+                    pcc_core::WELLNESS_MODULE => self.wellness_view(ui),
+                    pcc_core::KITCHEN_MODULE => self.kitchen_view(ui),
+                    pcc_core::INVENTORY_MODULE => self.inventory_view(ui),
+                    pcc_core::AI_MODULE => self.assistant_view(ui),
+                    SETTINGS_MODULE => self.settings_view(ui),
+                    other => self.planned_view(ui, other),
+                }
             });
     }
 

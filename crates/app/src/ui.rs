@@ -1,8 +1,10 @@
 //! Reusable, theme-aware UI building blocks.
 
+use std::time::Duration;
+
 use eframe::egui::{
-    self, Align, Align2, Button, Color32, CornerRadius, CursorIcon, FontId, Frame, Layout, Margin,
-    Response, RichText, Sense, Shadow, Stroke, Ui,
+    self, Align, Align2, Button, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Frame,
+    Layout, Margin, Response, RichText, Sense, Shadow, Stroke, Ui,
 };
 use pcc_core::ModuleStatus;
 
@@ -13,8 +15,14 @@ pub fn card(palette: &Palette) -> Frame {
     Frame::new()
         .fill(palette.card)
         .stroke(Stroke::new(1.0, palette.border))
-        .corner_radius(CornerRadius::same(12))
+        .corner_radius(CornerRadius::same(14))
         .inner_margin(Margin::symmetric(16, 14))
+        .shadow(Shadow {
+            offset: [0, 5],
+            blur: 20,
+            spread: 0,
+            color: Color32::from_black_alpha(if palette.dark { 38 } else { 14 }),
+        })
 }
 
 /// Modal dialog frame with a little more elevation than a card.
@@ -37,6 +45,133 @@ pub fn sidebar_frame(palette: &Palette) -> Frame {
     Frame::new()
         .fill(palette.sidebar)
         .inner_margin(Margin::symmetric(12, 14))
+}
+
+/// Paint the quiet "command deck" backdrop behind the central workspace.
+///
+/// The pattern is deliberately restrained: a low-contrast grid, soft accent
+/// bloom and radar rings at the top-right. Cards and controls sit above it.
+pub fn paint_workspace_backdrop(ui: &mut Ui, palette: &Palette) {
+    let rect = ui.clip_rect();
+    if !rect.is_positive() {
+        return;
+    }
+    let painter = ui.painter();
+    painter.rect_filled(rect, 0.0, palette.bg);
+
+    let step = 44.0;
+    let grid = with_alpha(palette.border, if palette.dark { 22 } else { 30 });
+    let mut x = rect.left() + step;
+    while x < rect.right() {
+        painter.line_segment(
+            [egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())],
+            Stroke::new(1.0, grid),
+        );
+        x += step;
+    }
+    let mut y = rect.top() + step;
+    while y < rect.bottom() {
+        painter.line_segment(
+            [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
+            Stroke::new(1.0, grid),
+        );
+        y += step;
+    }
+
+    let center = egui::pos2(rect.right() - 120.0, rect.top() + 72.0);
+    for (radius, alpha) in [(520.0, 5.0), (360.0, 7.0), (220.0, 9.0)] {
+        painter.circle_filled(center, radius, with_alpha(palette.accent, alpha as u8));
+    }
+    for (radius, alpha) in [(430.0, 14.0), (292.0, 20.0), (154.0, 28.0)] {
+        painter.circle_stroke(
+            center,
+            radius,
+            Stroke::new(1.0, with_alpha(palette.accent, alpha as u8)),
+        );
+    }
+    let cross = Stroke::new(1.2, with_alpha(palette.accent, 46));
+    painter.line_segment(
+        [
+            egui::pos2(center.x - 9.0, center.y),
+            egui::pos2(center.x + 9.0, center.y),
+        ],
+        cross,
+    );
+    painter.line_segment(
+        [
+            egui::pos2(center.x, center.y - 9.0),
+            egui::pos2(center.x, center.y + 9.0),
+        ],
+        cross,
+    );
+
+    // A faint scan line anchors the workspace like an instrument display.
+    painter.line_segment(
+        [
+            egui::pos2(rect.left(), rect.top() + 1.0),
+            egui::pos2(rect.right(), rect.top() + 1.0),
+        ],
+        Stroke::new(1.0, with_alpha(palette.accent, 34)),
+    );
+}
+
+/// Blend two colours including their alpha.
+pub fn mix_color(from: Color32, to: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let lerp = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+    Color32::from_rgba_unmultiplied(
+        lerp(from.r(), to.r()),
+        lerp(from.g(), to.g()),
+        lerp(from.b(), to.b()),
+        lerp(from.a(), to.a()),
+    )
+}
+
+/// Replace a colour's alpha channel.
+pub fn with_alpha(color: Color32, alpha: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha)
+}
+
+/// Smoothstep easing for short interface transitions.
+pub fn ease_in_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Animated radar-style brand mark used in the sidebar.
+pub fn brand_mark(ui: &mut Ui, palette: &Palette) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(38.0, 38.0), Sense::hover());
+    let time = ui.input(|input| input.time) as f32;
+    let pulse = 0.5 + 0.5 * (time * 1.4).sin();
+    let painter = ui.painter();
+    painter.rect_filled(
+        rect.expand(5.0),
+        CornerRadius::same(15),
+        with_alpha(palette.accent, (8.0 + 8.0 * pulse) as u8),
+    );
+    painter.rect_filled(rect, CornerRadius::same(11), palette.accent);
+    let center = rect.center();
+    painter.circle_stroke(
+        center,
+        10.5,
+        Stroke::new(1.4, with_alpha(palette.on_accent, 210)),
+    );
+    painter.circle_filled(center, 2.0, palette.on_accent);
+    let angle = time * 0.9;
+    let direction = egui::vec2(angle.cos(), angle.sin());
+    painter.line_segment(
+        [center + direction * 5.0, center + direction * 11.0],
+        Stroke::new(1.3, palette.on_accent),
+    );
+    for (dx, dy) in [(0.0, -14.0), (14.0, 0.0), (0.0, 14.0), (-14.0, 0.0)] {
+        let edge = center + egui::vec2(dx, dy);
+        let direction = egui::vec2(dx, dy).normalized();
+        painter.line_segment(
+            [edge - direction * 3.0, edge],
+            Stroke::new(1.0, with_alpha(palette.on_accent, 170)),
+        );
+    }
+    ui.ctx().request_repaint_after(Duration::from_millis(180));
 }
 
 /// Top bar frame.
@@ -84,8 +219,9 @@ pub fn secondary_button(ui: &mut Ui, label: &str) -> Response {
 pub fn section_label(ui: &mut Ui, palette: &Palette, label: &str) {
     ui.label(
         RichText::new(label.to_ascii_uppercase())
-            .size(10.5)
+            .size(9.5)
             .color(palette.muted)
+            .family(FontFamily::Monospace)
             .strong(),
     );
 }
@@ -178,44 +314,80 @@ pub fn nav_item(
     marker: Option<Color32>,
 ) -> Response {
     let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 38.0), Sense::click());
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), Sense::click());
+    let selected_t = ui.ctx().animate_bool_with_time(
+        ui.scope_id().with(("nav_selected", label)),
+        selected,
+        0.20,
+    );
+    let hover_t = ui.ctx().animate_bool_with_time(
+        ui.scope_id().with(("nav_hover", label)),
+        response.hovered(),
+        0.14,
+    );
 
     if ui.is_rect_visible(rect) {
-        let fill = if selected {
-            palette.accent_soft
-        } else if response.hovered() {
-            palette.elevated
-        } else {
-            Color32::TRANSPARENT
-        };
-        if fill != Color32::TRANSPARENT {
-            ui.painter().rect_filled(rect, CornerRadius::same(9), fill);
+        let painter = ui.painter();
+        if hover_t > 0.01 {
+            painter.rect_filled(
+                rect,
+                CornerRadius::same(10),
+                with_alpha(palette.elevated, (255.0 * hover_t) as u8),
+            );
+        }
+        if selected_t > 0.01 {
+            painter.rect_filled(
+                rect,
+                CornerRadius::same(10),
+                with_alpha(
+                    palette.accent,
+                    (palette.accent_soft.a() as f32 * selected_t) as u8,
+                ),
+            );
         }
 
-        let text_color = if selected {
-            palette.accent
-        } else if response.hovered() {
-            palette.text
-        } else {
-            palette.muted
-        };
-        ui.painter().text(
-            rect.left_center() + egui::vec2(16.0, 0.0),
+        let bar_height = 20.0 * selected_t;
+        if bar_height > 0.5 {
+            painter.rect_filled(
+                egui::Rect::from_min_size(
+                    egui::pos2(rect.left() + 3.5, rect.center().y - bar_height / 2.0),
+                    egui::vec2(3.0, bar_height),
+                ),
+                CornerRadius::same(2),
+                with_alpha(palette.accent, (255.0 * selected_t) as u8),
+            );
+        }
+
+        let shift = 1.2 * hover_t;
+        let icon_center = rect.left_center() + egui::vec2(16.0 + shift, 0.0);
+        painter.circle_filled(
+            icon_center,
+            14.0,
+            with_alpha(palette.accent, (24.0 * selected_t) as u8),
+        );
+        let icon_color = mix_color(
+            mix_color(palette.muted, palette.text, hover_t),
+            palette.accent,
+            selected_t,
+        );
+        painter.text(
+            icon_center,
             Align2::LEFT_CENTER,
             icon,
             FontId::proportional(14.5),
-            text_color,
+            icon_color,
         );
-        ui.painter().text(
-            rect.left_center() + egui::vec2(44.0, 0.0),
+        let label_color = mix_color(palette.muted, palette.text, selected_t.max(hover_t));
+        painter.text(
+            rect.left_center() + egui::vec2(44.0 + shift, 0.0),
             Align2::LEFT_CENTER,
             label,
             FontId::proportional(13.5),
-            if selected { palette.text } else { text_color },
+            label_color,
         );
 
         if let Some(marker_color) = marker {
-            ui.painter().circle_filled(
+            painter.circle_filled(
                 rect.right_center() - egui::vec2(14.0, 0.0),
                 2.4,
                 marker_color,
@@ -247,31 +419,51 @@ pub fn filter_item_with_dot(
     dot: Option<Color32>,
 ) -> Response {
     let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 31.0), Sense::click());
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), Sense::click());
+    let selected_t = ui.ctx().animate_bool_with_time(
+        ui.scope_id().with(("filter_selected", label)),
+        selected,
+        0.18,
+    );
+    let hover_t = ui.ctx().animate_bool_with_time(
+        ui.scope_id().with(("filter_hover", label)),
+        response.hovered(),
+        0.12,
+    );
     if ui.is_rect_visible(rect) {
-        let fill = if selected {
-            palette.accent_soft
-        } else if response.hovered() {
-            palette.elevated
-        } else {
-            Color32::TRANSPARENT
-        };
-        if fill != Color32::TRANSPARENT {
-            ui.painter().rect_filled(rect, CornerRadius::same(7), fill);
+        let painter = ui.painter();
+        if hover_t > 0.01 {
+            painter.rect_filled(
+                rect,
+                CornerRadius::same(8),
+                with_alpha(palette.elevated, (255.0 * hover_t) as u8),
+            );
         }
-        let color = if selected {
-            palette.accent
-        } else if response.hovered() {
-            palette.text
-        } else {
-            palette.muted
-        };
+        if selected_t > 0.01 {
+            painter.rect_filled(
+                rect,
+                CornerRadius::same(8),
+                with_alpha(
+                    palette.accent,
+                    (palette.accent_soft.a() as f32 * selected_t) as u8,
+                ),
+            );
+            let bar_height = 16.0 * selected_t;
+            painter.rect_filled(
+                egui::Rect::from_min_size(
+                    egui::pos2(rect.left() + 3.0, rect.center().y - bar_height / 2.0),
+                    egui::vec2(2.5, bar_height),
+                ),
+                CornerRadius::same(2),
+                with_alpha(palette.accent, (255.0 * selected_t) as u8),
+            );
+        }
+        let color = mix_color(palette.muted, palette.text, selected_t.max(hover_t));
         if let Some(dot) = dot {
-            ui.painter()
-                .circle_filled(rect.left_center() + egui::vec2(13.0, 0.0), 3.2, dot);
+            painter.circle_filled(rect.left_center() + egui::vec2(13.0, 0.0), 3.2, dot);
         }
-        let left_padding = if dot.is_some() { 23.0 } else { 9.0 };
-        ui.painter().text(
+        let left_padding = if dot.is_some() { 23.0 } else { 10.0 };
+        painter.text(
             rect.left_center() + egui::vec2(left_padding, 0.0),
             Align2::LEFT_CENTER,
             label,
@@ -279,16 +471,12 @@ pub fn filter_item_with_dot(
             color,
         );
         if let Some(count) = count {
-            ui.painter().text(
+            painter.text(
                 rect.right_center() - egui::vec2(9.0, 0.0),
                 Align2::RIGHT_CENTER,
                 count.to_string(),
                 FontId::proportional(11.0),
-                if selected {
-                    palette.accent
-                } else {
-                    palette.muted
-                },
+                mix_color(palette.muted, palette.accent, selected_t),
             );
         }
     }
@@ -356,4 +544,32 @@ pub fn modal_header(
         });
     });
     close_response.unwrap_or_else(|| ui.allocate_response(egui::Vec2::ZERO, Sense::hover()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_mix_and_alpha_is_preserved() {
+        let mixed = mix_color(
+            Color32::from_rgb(0, 0, 0),
+            Color32::from_rgb(255, 255, 255),
+            0.5,
+        );
+        assert_eq!((mixed.r(), mixed.g(), mixed.b()), (128, 128, 128));
+        let solid = with_alpha(Color32::from_rgb(10, 20, 30), 255);
+        assert_eq!(solid.to_srgba_unmultiplied(), [10, 20, 30, 255]);
+        let transparent = with_alpha(Color32::from_rgb(10, 20, 30), 44);
+        assert_eq!(transparent.a(), 44);
+    }
+
+    #[test]
+    fn ease_in_out_is_bounded_and_centred() {
+        assert_eq!(ease_in_out(-1.0), 0.0);
+        assert_eq!(ease_in_out(0.0), 0.0);
+        assert_eq!(ease_in_out(1.0), 1.0);
+        assert_eq!(ease_in_out(2.0), 1.0);
+        assert!((ease_in_out(0.5) - 0.5).abs() < f32::EPSILON);
+    }
 }

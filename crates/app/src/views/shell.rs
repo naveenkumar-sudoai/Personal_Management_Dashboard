@@ -1,8 +1,6 @@
 //! Persistent sidebar and top bar.
 
-use eframe::egui::{
-    self, Align, Align2, CornerRadius, FontId, Layout, RichText, Sense, Stroke, Ui,
-};
+use eframe::egui::{self, Align, CornerRadius, FontFamily, Layout, RichText, Sense, Stroke, Ui};
 
 use crate::app::PccApp;
 use crate::formatting;
@@ -22,21 +20,13 @@ impl PccApp {
             .frame(ui::sidebar_frame(&palette))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(egui::vec2(34.0, 34.0), Sense::hover());
-                    ui.painter()
-                        .rect_filled(rect, CornerRadius::same(10), palette.accent);
-                    ui.painter().text(
-                        rect.center(),
-                        Align2::CENTER_CENTER,
-                        "P",
-                        FontId::proportional(18.0),
-                        palette.on_accent,
-                    );
+                    ui::brand_mark(ui, &palette);
                     ui.vertical(|ui| {
                         ui.label(
                             RichText::new("PERSONAL")
                                 .size(9.5)
-                                .color(palette.muted)
+                                .color(palette.accent)
+                                .family(FontFamily::Monospace)
                                 .strong(),
                         );
                         ui.label(
@@ -48,7 +38,7 @@ impl PccApp {
                     });
                 });
 
-                ui.add_space(16.0);
+                ui.add_space(14.0);
                 ui::section_label(ui, &palette, "Workspace");
 
                 let footer_height = 50.0;
@@ -83,9 +73,10 @@ impl PccApp {
                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new(format!("Local-first · v{}", env!("CARGO_PKG_VERSION")))
-                            .size(10.5)
-                            .color(palette.muted),
+                        RichText::new(format!("LOCAL-FIRST / v{}", env!("CARGO_PKG_VERSION")))
+                            .size(9.5)
+                            .color(palette.muted)
+                            .family(FontFamily::Monospace),
                     );
                     ui.label(
                         RichText::new("Data stays on this device")
@@ -95,6 +86,15 @@ impl PccApp {
                     ui.add_space(4.0);
                     ui.separator();
                 });
+
+                let clip = ui.clip_rect();
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(clip.right(), clip.top()),
+                        egui::pos2(clip.right(), clip.bottom()),
+                    ],
+                    Stroke::new(1.0, palette.border),
+                );
             });
 
         if let Some(module_id) = navigate_to {
@@ -120,13 +120,31 @@ impl PccApp {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            let (marker, _) =
+                                ui.allocate_exact_size(egui::vec2(7.0, 7.0), Sense::hover());
+                            ui.painter()
+                                .circle_filled(marker.center(), 2.2, palette.accent);
+                            ui.label(
+                                RichText::new("COMMAND DECK")
+                                    .size(9.0)
+                                    .color(palette.accent)
+                                    .family(FontFamily::Monospace)
+                                    .strong(),
+                            );
+                        });
                         ui.label(
                             RichText::new(module_name)
-                                .size(20.0)
+                                .size(21.0)
                                 .color(palette.text)
                                 .strong(),
                         );
-                        ui.label(RichText::new(date).size(11.5).color(palette.muted));
+                        ui.label(
+                            RichText::new(date)
+                                .size(11.0)
+                                .color(palette.muted)
+                                .family(FontFamily::Monospace),
+                        );
                     });
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -179,8 +197,42 @@ impl PccApp {
                         {
                             open_search = true;
                         }
+
+                        ui.horizontal(|ui| {
+                            let (marker, _) =
+                                ui.allocate_exact_size(egui::vec2(8.0, 8.0), Sense::hover());
+                            ui.painter().circle_filled(
+                                marker.center(),
+                                3.5,
+                                ui::with_alpha(palette.success, 38),
+                            );
+                            ui.painter()
+                                .circle_filled(marker.center(), 1.8, palette.success);
+                            ui.label(
+                                RichText::new("LOCAL")
+                                    .size(9.0)
+                                    .color(palette.muted)
+                                    .family(FontFamily::Monospace),
+                            );
+                        });
                     });
                 });
+
+                let rect = ui.max_rect();
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(rect.left(), rect.bottom()),
+                        egui::pos2(rect.right(), rect.bottom()),
+                    ],
+                    Stroke::new(1.0, palette.border),
+                );
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(rect.left(), rect.bottom()),
+                        egui::pos2(rect.left() + 148.0, rect.bottom()),
+                    ],
+                    Stroke::new(1.0, palette.accent),
+                );
             });
 
         if open_search {

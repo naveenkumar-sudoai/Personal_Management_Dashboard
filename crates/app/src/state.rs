@@ -838,6 +838,7 @@ pub(crate) enum ToastKind {
 pub(crate) struct Toast {
     pub(crate) kind: ToastKind,
     pub(crate) message: String,
+    pub(crate) shown_at: Instant,
     pub(crate) expires_at: Option<Instant>,
 }
 
