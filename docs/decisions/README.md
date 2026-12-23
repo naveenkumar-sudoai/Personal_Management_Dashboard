@@ -26,5 +26,6 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 | [0020](0020-read-only-ai-application-tools.md) | Explicit AI chat with allow-listed read-only local tools and bounded tool rounds |
 | [0021](0021-confirmation-gated-ai-task-writes.md) | Confirmation-gated AI task create/update/complete tools |
 | [0022](0022-deepseek-asr-voice-input.md) | Local microphone capture with explicit DeepSeek ASR transcription |
+| [0023](0023-os-keyring-credential-persistence.md) | API keys persist in the OS keyring with session fallback |
 
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.

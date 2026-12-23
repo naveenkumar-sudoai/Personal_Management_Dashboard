@@ -1,7 +1,7 @@
 //! Explicit, user-triggered AI networking against OpenAI-compatible chat APIs.
 //!
 //! Credentials come from an [`AiCredentialStore`]. This build ships a
-//! session-only store, so a key typed in the desktop UI is never written to
+//! keyring-backed store, so a key typed in the desktop UI is never written to
 //! configuration, logs or source files. The application constructs this
 //! provider only after the user clicks Send.
 
@@ -77,7 +77,7 @@ impl HttpAiProvider {
         }
         if !endpoint.starts_with("https://") && !endpoint.starts_with("http://") {
             return Err(PccError::validation(
-                "The AI endpoint must be an http:// or https:// URL. API keys belong in the session credential field, not the endpoint.",
+                "The AI endpoint must be an http:// or https:// URL. API keys belong in the credential field, not the endpoint.",
             ));
         }
         Ok(Self {
@@ -102,7 +102,7 @@ impl AiProvider for HttpAiProvider {
             && self.kind.descriptor().credential_requirement == CredentialRequirement::Required
         {
             return Err(PccError::integration(
-                "Enter an API key for this session before sending a request.",
+                "Enter an API key before sending a request.",
             ));
         }
         let body = request_body(request)?;

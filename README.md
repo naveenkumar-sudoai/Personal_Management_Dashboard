@@ -4,7 +4,7 @@ A native, local-first desktop environment for daily life and engineering work. I
 
 Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
-## Current state — 0.3.3
+## Current state — 0.3.4
 
 This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **13**; configuration schema version is **5**.
 
@@ -20,14 +20,14 @@ Implemented and tested:
 - **Kitchen** — pantry ingredients with stock units, low-stock thresholds, aliases, storage locations and expiry dates; unit-aware recipes, serving scaling, missing-ingredient calculation, confirmed stock deduction, custom meal slots and weekly planner, manual shopping list, missing-ingredient replenishment items and supplements with daily intake history. Unit conversion is explicit for common mass/volume/count units; incompatible units are reported rather than guessed.
 - **Inventory** — tools/equipment/components with quantities, units, locations, categories, low-stock filters, manufacturer/model/part/package fields, purchase date/price/source, datasheet URL, Markdown notes, maintenance records with next-due dates, and QR label preview/SVG export.
 - **Home** — configurable widgets for quick capture, tasks, task counts, goals, journal, projects, active project timer, upcoming events, daily routines, a seven-day wellness rhythm, today's meal plan, ingredient stock/expiry alerts and a derived recent-activity feed.
-- **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are session-only and never written to configuration. The assistant can call six read-only local tools (tasks, goals, calendar, projects, journal metadata and low-stock inventory) and can propose task create/update/complete actions; task changes are written only after an approval preview. Voice input records locally with `arecord`, transcribes through DeepSeek ASR on Stop, and inserts the transcript into the input box. Delete AI tools are not enabled.
+- **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are stored in your OS keyring and never written to configuration. The assistant can call six read-only local tools (tasks, goals, calendar, projects, journal metadata and low-stock inventory) and can propose task create/update/complete actions; task changes are written only after an approval preview. Voice input records locally with `arecord`, transcribes through DeepSeek ASR on Stop, and inserts the transcript into the input box. Delete AI tools are not enabled.
 - **Storage and operations** — versioned append-only migrations, foreign keys, transactions, local SQLite backups with integrity verification, confirmed safe restore with an automatic pre-restore safety copy, background backup/integrity/restore workers, config corruption protection and explicit update checks.
 - **Linux distribution** — versioned user-level tarball plus `SHA256SUMS`, no-sudo installer, stable launcher, managed desktop entry/icon, opt-in autostart, data-preserving uninstall, explicit update/rollback flow and tag-driven release workflow.
 
 Known gaps, stated plainly:
 
 - Calendar reminders are in-app only while PCC is open; there are no operating-system notifications.
-- AI delete/destructive tools and OS keyring integration are not implemented. Read-only tools and task-write proposals are available only through explicit chat requests.
+- AI delete/destructive tools are not implemented. Read-only tools and task-write proposals are available only through explicit chat requests.
 - Task drag ordering, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
 - The repository has **no published GitHub release**. The update path is implemented and locally tested; the in-app check correctly reports that no release exists.
 - Gamification was deliberately deferred at the user's request.
@@ -41,6 +41,7 @@ Requirements:
 - Rust 1.95 or newer (this checkpoint was built with Rust 1.100.1).
 - Linux with a graphical session (X11 or Wayland).
 - A C compiler and usual X11/Wayland/OpenGL development libraries.
+- For persisting AI keys: `secret-tool` from `libsecret-tools` and an unlocked OS keyring. If unavailable, keys still work for the current run only.
 - For AI voice input: `arecord` from `alsa-utils` and a working microphone. Voice transcription currently uses DeepSeek ASR.
 - No webview, Node.js, database server or account. Only explicit update checks/downloads and explicit AI chat use the network.
 
@@ -71,8 +72,8 @@ Release build and Linux package:
 ./scripts/local-cargo build --release -p pcc-app
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.3-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.3/install.sh
+tar -xzf dist/pcc-0.3.4-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.4/install.sh
 ```
 
 The installer uses `~/.local/opt/pcc` and the stable launcher does not require `sudo`. It is a user-level installation and preserves application data. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for verification, updates, rollback, custom paths and uninstall.
@@ -126,10 +127,10 @@ These are the defaults. Global bindings are configurable under Settings → Keyb
 ## AI and privacy boundaries
 
 - AI is optional. The application does not send anything to a provider until the user opens the panel, enters a prompt and presses **Send**.
-- The **endpoint is a provider URL** (for example `https://api.deepseek.com`), not an API key. If an older configuration has a key-like value in the endpoint field, the app masks it, warns, and offers an explicit **move to session key** action.
-- Session keys are kept in memory only. They are never written to `config.toml`, logs, errors or source, and disappear when the app closes.
+- The **endpoint is a provider URL** (for example `https://api.deepseek.com`), not an API key. If an older configuration has a key-like value in the endpoint field, the app masks it, warns, and offers an explicit **move to saved key** action.
+- API keys are stored in the OS keyring through `secret-tool` and remain until you forget them. They are never written to `config.toml`, logs, errors or source. If the keyring is unavailable, a key works for the current run only and the UI reports the limitation.
 - The assistant can call read-only tools for tasks, goals, calendar, projects, journal metadata and low-stock inventory. It can propose task create/update/complete changes; nothing is written until you approve the preview. It cannot delete records. Tool results are returned to the provider only as part of that explicit request, and read tools expose only selected fields (for example, no task notes or journal bodies).
-- Delete/destructive tool execution, OS credential-manager integration, streaming and expanded AI write coverage remain future work.
+- Delete/destructive tool execution, streaming and expanded AI write coverage remain future work.
 - Git inspection is local and read-only. No fetch, commit, push, pull, reset or checkout is performed; repository roots are required and external repository-management APIs are not used.
 - No git credentials or GitHub tokens are requested or stored.
 
@@ -158,7 +159,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **129 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **131 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

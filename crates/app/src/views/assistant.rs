@@ -127,7 +127,7 @@ impl PccApp {
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(
-                            "Explicit chat networking is available for DeepSeek and OpenAI-compatible endpoints. Credentials are session-only; the endpoint field must be an http(s) URL, not an API key.",
+                            "Explicit chat networking is available for DeepSeek and OpenAI-compatible endpoints. API keys are stored in your OS keyring; the endpoint field must be an http(s) URL, not an API key.",
                         )
                         .size(11.0)
                         .color(palette.muted),
@@ -206,7 +206,7 @@ Propose (approval required): tasks.create · tasks.update · tasks.complete",
                 ui.add_space(12.0);
                 ui.label(
                     RichText::new(
-                        "Provider networking is explicit. Read-only and confirmation-gated task tools are implemented; delete tools, OS credential-manager integration and local model serving remain future work.",
+                        "Provider networking is explicit. OS-keyring credentials, read-only and confirmation-gated task tools are implemented; delete tools and local model serving remain future work.",
                     )
                     .size(10.5)
                     .color(palette.muted),

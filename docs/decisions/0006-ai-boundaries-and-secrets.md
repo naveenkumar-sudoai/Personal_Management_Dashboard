@@ -1,6 +1,6 @@
 # ADR 0006 — Optional AI with explicit tools and no stored secrets
 
-- Status: Accepted; networking and credential-store mechanics amended by ADR 0012, read-only tools by ADR 0020, confirmed task writes by ADR 0021 and voice ASR by ADR 0022. Secret-handling and confirmation policies remain in force.
+- Status: Accepted; networking/credential mechanics amended by ADR 0012 and 0023, read-only tools by ADR 0020, confirmed task writes by ADR 0021 and voice ASR by ADR 0022. Secret-handling and confirmation policies remain in force.
 - Date: 2026-12-23
 
 ## Context
@@ -15,7 +15,7 @@ An assistant can be useful for search/organisation, but it must not become a sec
 - Classify tools as read-only, requires confirmation or destructive. Enforce permissions inside the tool implementation, not only in the UI.
 - Make all provider calls explicit user actions. No automatic or background AI calls.
 - Store no API keys in TOML, logs, source or error messages.
-- Use an OS credential manager in the future; if unavailable, use a session-only credential. Never silently fall back to disk storage.
+- Use the OS credential manager (implemented via `secret-tool`, ADR 0023); if unavailable, use a session-only credential. Never silently fall back to disk storage.
 - Send only the minimum context needed for the request.
 - Treat external request capability as off until implemented and enabled.
 

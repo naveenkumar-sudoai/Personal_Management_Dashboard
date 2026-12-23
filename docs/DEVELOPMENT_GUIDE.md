@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **129 tests**.
+The current verification passes formatting, check, clippy and **131 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -138,7 +138,7 @@ crates/storage
   tests/                 end-to-end storage/service tests
 crates/integrations
   src/ai.rs              provider/tool/credential contracts
-  src/ai_http.rs         explicit HTTP chat + session credential store
+  src/ai_http.rs         explicit HTTP chat + in-memory credential fallback
   src/git.rs             read-only local Git inspection
   src/autostart.rs       managed XDG entry
 crates/updates
@@ -175,6 +175,7 @@ crates/app
   src/ai_actions.rs      explicit AI chat/job/credential actions and tool loop
   src/ai_tools.rs        allow-listed read-only tools and confirmation-gated task write plans
   src/voice_actions.rs   local microphone capture and ASR job
+  ../integrations/src/ai_credentials.rs  OS keyring credential store
   src/calendar_actions.rs, journal_actions.rs, goal_actions.rs, project_actions.rs,
   wellness_actions.rs, kitchen_actions.rs, inventory_actions.rs, saved_view_actions.rs
   src/views/             module views (home, planning, calendar, journal, projects,
@@ -299,7 +300,7 @@ The eframe window/egui state is intentionally separate from config TOML. Do not 
 ## 14. AI implementation rules (for Phase 6)
 
 - Implement providers behind `AiProvider` and explicit user action.
-- Never log secrets or pass them in config. Use the OS credential manager and session-only fallback.
+- Never log secrets or pass them in config. Use the OS keyring (`secret-tool`) and session-only fallback.
 - Implement tools behind `AiTool`; classify permissions, enforce them again server-side/in the tool and require UI confirmation for writes.
 - No direct SQL.
 - Do not add background requests, ambient telemetry or provider SDKs that make hidden calls.
@@ -365,7 +366,7 @@ Not present in this milestone:
 
 - Tokio (still not needed; updater network work runs on explicit worker threads);
 - AI SDKs or background network clients (the AI layer is contracts only);
-- keyring/secret-service (Phase 6);
+- OS keyring via the system `secret-tool` CLI, with session fallback;
 - Git libraries or GitHub clients;
 - image/attachment handling libraries;
 - egui_extras or charting crates.
@@ -403,8 +404,8 @@ The distribution reference path is a versioned user-level tarball:
 ```bash
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.3-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.3/install.sh
+tar -xzf dist/pcc-0.3.4-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.4/install.sh
 ```
 
 The installer creates the versioned application tree, `current`/`previous` links,
@@ -420,7 +421,7 @@ XDG_DATA_HOME="$PWD/target/install-test/data" \
 XDG_CONFIG_HOME="$PWD/target/install-test/config" \
 PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
 PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
-./dist/pcc-0.3.3/install.sh
+./dist/pcc-0.3.4/install.sh
 ```
 
 The in-app flow is `Settings → Updates`:

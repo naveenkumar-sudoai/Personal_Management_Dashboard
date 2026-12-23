@@ -247,7 +247,7 @@ pub trait AiProvider: Send + Sync {
 ///
 /// The desktop implementation will use the OS credential manager (`keyring`)
 /// where supported. If secure storage is unavailable, the UI must offer a
-/// session-only credential instead of writing plaintext secrets anywhere.
+/// keyring-backed credential instead of writing plaintext secrets anywhere.
 pub trait AiCredentialStore: Send + Sync {
     /// Fetch a provider credential.
     fn get(&self, provider_id: &str) -> Result<Option<String>>;

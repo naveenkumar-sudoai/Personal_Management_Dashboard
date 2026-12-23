@@ -34,7 +34,7 @@ impl PccApp {
             |ui| {
                 ui.label(
                     RichText::new(
-                        "Provider and model preferences are saved in config.toml. API keys are session-only and are never written to disk.",
+                        "Provider and model preferences are saved in config.toml. API keys are stored in your OS keyring, never in config.toml.",
                     )
                     .size(11.5)
                     .color(palette.muted),
@@ -97,13 +97,12 @@ impl PccApp {
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new(
-                            "The endpoint field is not an http(s) URL and is being masked. If it contains an API key, move it to session credentials and reset the endpoint. Keys do not belong in config.toml.",
+                            "The endpoint field is not an http(s) URL and is being masked. If it contains an API key, move it to saved credentials and reset the endpoint. Keys do not belong in config.toml.",
                         )
                         .size(11.0)
                         .color(palette.warning),
                     );
-                    if ui::secondary_button(ui, "Move to session key and reset endpoint").clicked()
-                    {
+                    if ui::secondary_button(ui, "Move to saved key and reset endpoint").clicked() {
                         move_secret = true;
                     }
                 } else {
@@ -122,7 +121,7 @@ impl PccApp {
                     if key_loaded {
                         ui.horizontal(|ui| {
                             ui.label(
-                                RichText::new("A key is loaded for this session")
+                                RichText::new("API key loaded")
                                     .size(11.5)
                                     .color(palette.success),
                             );
@@ -133,11 +132,11 @@ impl PccApp {
                     } else {
                         ui.add(
                             TextEdit::singleline(&mut self.ai_chat.key_input)
-                                .hint_text("Paste the key — not saved to disk")
+                                .hint_text("Paste the key — stored in your OS keyring")
                                 .password(true)
                                 .desired_width(360.0),
                         );
-                        if ui::secondary_button(ui, "Use key for this session").clicked() {
+                        if ui::secondary_button(ui, "Save key").clicked() {
                             use_key = true;
                         }
                     }

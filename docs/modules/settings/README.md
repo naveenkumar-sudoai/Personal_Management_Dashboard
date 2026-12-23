@@ -6,13 +6,13 @@ Application preferences and operational controls.
 
 ## Status
 
-Available; OS keyring and several refinements remain gaps.
+Available; several refinements remain gaps.
 
 ## Implemented
 
 - Appearance, navigation visibility/order and Home widget layout.
 - Journal prompt editing.
-- AI provider/endpoint/model, session key controls and endpoint-secret warning.
+- AI provider/endpoint/model, OS-keyring key controls and endpoint-secret warning.
 - Startup autostart opt-in, backup creation, backup list and confirmed restore, integrity check, update check/download/install/rollback, configurable global shortcuts and about.
 
 ## Data
@@ -28,7 +28,6 @@ Available; OS keyring and several refinements remain gaps.
 
 ## Remaining / known gaps
 
-- OS keyring.
 
 ## Tests
 

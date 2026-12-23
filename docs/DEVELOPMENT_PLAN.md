@@ -91,12 +91,11 @@ Done: manufacturer/model/part/package, purchase date/price/source, datasheet URL
 
 ## Phase 6 — Advanced integrations
 
-Done: explicit DeepSeek/OpenAI-compatible chat networking, session-only credential store, manual Send, no-redirect/no-prompt HTTP hardening, settings/panel key controls, Home widgets for current modules, saved task views and local Git inspection.
+Done: explicit DeepSeek/OpenAI-compatible chat networking, OS-keyring credential store, manual Send, no-redirect/no-prompt HTTP hardening, settings/panel key controls, Home widgets for current modules, saved task views and local Git inspection.
 
 Remaining:
 
 - AI delete/destructive tool layer with enforced confirmation/destructive permissions.
-- OS credential-manager integration behind `AiCredentialStore`.
 - Optional provider streaming/history.
 - Optional read-only GitHub API integration.
 - `recent_activity` widget and richer `wellness_ritual` widget.
@@ -147,8 +146,7 @@ Remaining:
 ## Immediate next tasks
 
 1. AI delete/destructive tools with confirmation and audit tests.
-2. OS keyring support.
-3. Project activity feed and commit-to-session correlation.
-4. Recipe/ingredient photo attachments and recipe tags/categories.
-5. Inventory photo attachments and purchase history.
-6. Optional OS calendar notifications.
+2. Project activity feed and commit-to-session correlation.
+3. Recipe/ingredient photo attachments and recipe tags/categories.
+4. Inventory photo attachments and purchase history.
+5. Optional OS calendar notifications.

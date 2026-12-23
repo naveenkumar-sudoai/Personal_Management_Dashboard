@@ -35,7 +35,7 @@ Deliberate omissions in this milestone:
 
 - Tokio — update network work is explicit and runs on dedicated worker threads; no async runtime is needed yet.
 - AI SDKs or background network clients — the AI layer remains contracts + shell only. The HTTP client is isolated to `pcc-updates` for explicit user-triggered release checks/downloads.
-- keyring / secret-service clients — credential UI/provider implementations are Phase 6.
+- keyring / secret-service Rust clients — the OS keyring is accessed through the system `secret-tool` CLI, with a session fallback (ADR 0023).
 - Git/GitHub libraries — Projects is not started.
 - image/chart/PDF libs — no attachment or dashboard-chart feature yet.
 - No WebView/JS frontend.

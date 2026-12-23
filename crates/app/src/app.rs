@@ -9,7 +9,9 @@ use pcc_core::{
     AppConfig, AppPaths, ConfigStore, HOME_MODULE, ModuleDefinition, PLANNING_MODULE,
     SETTINGS_MODULE, module,
 };
-use pcc_integrations::{AutostartService, AutostartStatus, SessionCredentialStore};
+use pcc_integrations::{
+    AiCredentialStore, AutostartService, AutostartStatus, PersistentCredentialStore,
+};
 use pcc_storage::IntegrityReport;
 use pcc_tasks::{TaskFilter, TaskStatusFilter};
 use pcc_updates::InstallLayout;
@@ -87,7 +89,7 @@ pub(crate) struct PccApp {
     pub(crate) routine_editor: Option<RoutineEditorState>,
     pub(crate) kitchen: KitchenState,
     pub(crate) saved_view_editor: Option<SavedViewEditorState>,
-    pub(crate) ai_credentials: Arc<SessionCredentialStore>,
+    pub(crate) ai_credentials: Arc<dyn AiCredentialStore>,
     pub(crate) ai_chat: AiChatState,
     pub(crate) ai_job: Option<AiJob>,
     pub(crate) voice: VoiceState,
@@ -177,7 +179,7 @@ impl PccApp {
             routine_editor: None,
             kitchen: KitchenState::new(current_date),
             saved_view_editor: None,
-            ai_credentials: Arc::new(SessionCredentialStore::new()),
+            ai_credentials: Arc::new(PersistentCredentialStore::system()),
             ai_chat: AiChatState::default(),
             ai_job: None,
             voice: VoiceState::default(),

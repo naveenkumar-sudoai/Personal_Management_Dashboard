@@ -1,4 +1,4 @@
-//! Explicit AI chat requests, session-only credentials and background results.
+//! Explicit AI chat requests, OS-keyring credentials and background results.
 
 use std::sync::mpsc;
 use std::thread;
@@ -7,8 +7,8 @@ use std::time::Duration;
 use chrono::Utc;
 use eframe::egui::Context;
 use pcc_integrations::{
-    AiCompletionRequest, AiCredentialStore, AiMessage, AiProvider, AiProviderKind, AiToolAccess,
-    HttpAiProvider, endpoint_is_http,
+    AiCompletionRequest, AiMessage, AiProvider, AiProviderKind, AiToolAccess, HttpAiProvider,
+    endpoint_is_http,
 };
 
 const MAX_TOOL_ROUNDS: u8 = 4;
@@ -29,12 +29,14 @@ impl PccApp {
             Ok(()) => {
                 self.ai_chat.key_input.clear();
                 self.ai_chat.error = None;
-                self.toast(
-                    ToastKind::Success,
-                    "API key loaded for this session. It is not written to disk.",
-                );
+                self.toast(ToastKind::Success, "API key saved in your OS keyring.");
             }
-            Err(error) => self.ai_chat.error = Some(error.to_string()),
+            Err(error) => {
+                if !key.is_empty() {
+                    self.ai_chat.key_input.clear();
+                }
+                self.ai_chat.error = Some(error.to_string());
+            }
         }
     }
 
@@ -44,7 +46,7 @@ impl PccApp {
             Ok(()) => {
                 self.ai_chat.key_input.clear();
                 self.ai_chat.error = None;
-                self.toast(ToastKind::Info, "Session API key forgotten.");
+                self.toast(ToastKind::Info, "API key forgotten.");
             }
             Err(error) => self.ai_chat.error = Some(error.to_string()),
         }
@@ -73,7 +75,7 @@ impl PccApp {
         self.mark_config_dirty();
         self.toast(
             ToastKind::Success,
-            "Moved the value to session credentials and reset the endpoint to its provider default.",
+            "Moved the value to your OS keyring and reset the endpoint to its provider default.",
         );
     }
 
@@ -109,7 +111,7 @@ impl PccApp {
         }
         if !endpoint_is_http(&self.config.ai.endpoint) {
             self.ai_chat.error = Some(
-                "The AI endpoint must be an http:// or https:// URL. If an API key is in that field, move it in AI settings to session credentials."
+                "The AI endpoint must be an http:// or https:// URL. If an API key is in that field, move it in AI settings to saved credentials."
                     .to_owned(),
             );
             self.ai_chat.busy = false;
@@ -125,7 +127,7 @@ impl PccApp {
             && !self.ai_key_loaded()
         {
             self.ai_chat.error =
-                Some("Enter a session API key before sending to this provider.".to_owned());
+                Some("Enter an API key before sending to this provider.".to_owned());
             self.ai_chat.busy = false;
             return false;
         }

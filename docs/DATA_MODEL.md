@@ -311,4 +311,4 @@ Properties:
 - Migration failures roll back.
 - Invalid config files are protected from overwrite.
 - No encryption at rest. Protect the filesystem account and backups.
-- API keys are not written to the database or configuration; the AI chat transcript, tool results and write previews are in memory only. AI tools read selected fields through services; no tool-output table is stored. Temporary voice recordings live under the data directory while recording and are deleted after transcription.
+- API keys are not written to the database or configuration. They are stored in the OS keyring via `secret-tool` and cached in memory; if the keyring is unavailable they remain session-only. The AI chat transcript, tool results and write previews are in memory only. AI tools read selected fields through services; no tool-output table is stored. Temporary voice recordings live under the data directory while recording and are deleted after transcription.

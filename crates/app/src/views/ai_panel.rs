@@ -223,12 +223,12 @@ impl PccApp {
                             ui.add_space(8.0);
                             ui.label(
                                 RichText::new(
-                                    "The endpoint field does not look like an http(s) URL. If it contains an API key, do not send it as a URL. Move it to session credentials in AI settings.",
+                                    "The endpoint field does not look like an http(s) URL. If it contains an API key, do not send it as a URL. Move it to saved credentials in AI settings.",
                                 )
                                 .size(11.0)
                                 .color(palette.warning),
                             );
-                            if ui::secondary_button(ui, "Move endpoint value to session key").clicked() {
+                            if ui::secondary_button(ui, "Move endpoint value to keyring").clicked() {
                                 move_secret = true;
                             }
                         }
@@ -238,7 +238,7 @@ impl PccApp {
                             if key_loaded {
                                 ui.horizontal(|ui| {
                                     ui.label(
-                                        RichText::new("Session key loaded")
+                                        RichText::new("API key loaded")
                                             .size(11.0)
                                             .color(palette.success),
                                     );
@@ -247,14 +247,14 @@ impl PccApp {
                                     }
                                 });
                             } else {
-                                ui::field_label(ui, &palette, "API key for this session");
+                                ui::field_label(ui, &palette, "API key");
                                 ui.add(
                                     TextEdit::singleline(&mut self.ai_chat.key_input)
-                                        .hint_text("Paste key — never saved to disk")
+                                        .hint_text("Paste key — stored in your OS keyring")
                                         .password(true)
                                         .desired_width(f32::INFINITY),
                                 );
-                                if ui::secondary_button(ui, "Use key for this session").clicked() {
+                                if ui::secondary_button(ui, "Save key").clicked() {
                                     use_key = true;
                                 }
                             }
@@ -262,7 +262,7 @@ impl PccApp {
                         ui.add_space(8.0);
                         ui.label(
                             RichText::new(
-                                "Session-only credentials disappear when the app closes. The endpoint is a provider URL, not your API key.",
+                                "API keys are stored in your OS keyring and remain until you forget them. If the keyring is unavailable, a key still works for this session only. The endpoint is a provider URL, not your API key.",
                             )
                             .size(10.5)
                             .color(palette.muted),

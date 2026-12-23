@@ -35,7 +35,7 @@ Current registry (default order):
 | `projects` | Projects | ◈ | yes | no | Available | Phase 3 | Project records, pause/resume timer segments, session correction, read-only local Git. |
 | `journal` | Journal | ✎ | yes | no | Available | Phase 2 | Daily Markdown entries, links, prompts and export. |
 | `inventory` | Inventory | ▣ | yes | no | Available | Phase 5 | Items, low-stock filters and maintenance history. |
-| `ai` | AI Assistant | ✦ | yes | no | Partial | Phase 6 | Explicit chat with session keys, read-only tools, confirmed task writes and DeepSeek ASR voice; no delete tools. |
+| `ai` | AI Assistant | ✦ | yes | no | Partial | Phase 6 | Explicit chat with OS-keyring credentials, read-only tools, confirmed task writes and DeepSeek ASR voice; no delete tools. |
 | `settings` | Settings | ⚙ | yes | yes | Available | Phase 1 | Appearance, navigation, dashboard, data, journal prompts, startup, AI, configurable shortcuts and about. |
 
 Icons are typographic glyphs; system font fallback may vary rendering.

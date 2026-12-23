@@ -1,7 +1,7 @@
 //! Explicit DeepSeek speech-to-text requests for the optional voice input.
 //!
 //! Audio is recorded locally and uploaded only when the user stops a recording
-//! and asks for transcription. The session credential store is used; no key is
+//! and asks for transcription. The keyring-backed credential store is used; no key is
 //! persisted by this module.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -42,7 +42,7 @@ pub fn transcribe_deepseek_audio(
         return Err(PccError::validation("The voice recording was empty."));
     }
     let credential = credentials.get("deepseek")?.ok_or_else(|| {
-        PccError::integration("Enter a DeepSeek session API key before using voice input.")
+        PccError::integration("Enter a DeepSeek API key before using voice input.")
     })?;
     let boundary = multipart_boundary();
     let body = multipart_body(wav, &boundary);

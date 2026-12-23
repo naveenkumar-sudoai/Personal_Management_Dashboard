@@ -49,7 +49,7 @@ impl PccApp {
         }
         if !self.ai_key_loaded() {
             self.voice.error =
-                Some("Enter a DeepSeek session API key before using voice input.".to_owned());
+                Some("Enter a DeepSeek API key before using voice input.".to_owned());
             return;
         }
         let directory = self.paths.data_dir().join("voice");
