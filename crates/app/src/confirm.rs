@@ -21,6 +21,8 @@ use crate::ui;
 pub(crate) enum ConfirmAction {
     /// Permanently delete a task.
     DeleteTask(TaskId),
+    /// Delete several selected tasks.
+    DeleteTasks(Vec<TaskId>),
     /// Install an already downloaded and verified application update.
     InstallUpdate,
     /// Delete a goal and its milestones. Linked tasks remain.
@@ -89,6 +91,32 @@ impl ConfirmDialog {
             message: format!("“{}”. {detail} This cannot be undone.", task.title),
             confirm_label: "Delete task".to_owned(),
             action: ConfirmAction::DeleteTask(task.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a confirmation for deleting a selected group of tasks.
+    pub(crate) fn delete_tasks(tasks: &[pcc_tasks::Task]) -> Self {
+        let count = tasks.len();
+        let subtitle = tasks
+            .iter()
+            .take(3)
+            .map(|task| format!("“{}”", task.title))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let more = if count > 3 {
+            format!(" and {} more", count - 3)
+        } else {
+            String::new()
+        };
+        Self {
+            title: format!("Delete {count} tasks?"),
+            message: format!(
+                "{subtitle}{more}. Their subtasks will also be deleted from this device. This cannot be undone."
+            ),
+            confirm_label: format!("Delete {count} tasks"),
+            action: ConfirmAction::DeleteTasks(tasks.iter().map(|task| task.id).collect()),
             error: None,
             destructive: true,
         }

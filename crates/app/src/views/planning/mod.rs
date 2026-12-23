@@ -188,7 +188,7 @@ impl PccApp {
                     if ui
                         .add(
                             egui::Button::new(
-                                RichText::new("Manage lists & categories")
+                                RichText::new("Manage lists, categories & tags")
                                     .size(11.0)
                                     .color(palette.muted),
                             )
@@ -243,6 +243,11 @@ impl PccApp {
         let has_filters = self.planning.has_optional_filters();
         let mut new_task = false;
         let mut clear_filters = false;
+        let mut toggle_bulk_mode = false;
+        let mut bulk_clear = false;
+        let mut bulk_complete = false;
+        let mut bulk_reopen = false;
+        let mut bulk_delete = false;
 
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
@@ -260,6 +265,18 @@ impl PccApp {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui::primary_button(ui, palette, "+ New task").clicked() {
                     new_task = true;
+                }
+                if ui::secondary_button(
+                    ui,
+                    if self.planning.bulk_mode {
+                        "Done selecting"
+                    } else {
+                        "Select"
+                    },
+                )
+                .clicked()
+                {
+                    toggle_bulk_mode = true;
                 }
             });
         });
@@ -350,6 +367,42 @@ impl PccApp {
             }
         });
 
+        if self.planning.bulk_mode {
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("{} selected", self.planning.bulk_selected.len()))
+                        .size(11.5)
+                        .color(palette.text)
+                        .strong(),
+                );
+                let selected = !self.planning.bulk_selected.is_empty();
+                if ui
+                    .add_enabled(selected, egui::Button::new("Complete"))
+                    .clicked()
+                {
+                    bulk_complete = true;
+                }
+                if ui
+                    .add_enabled(selected, egui::Button::new("Reopen"))
+                    .clicked()
+                {
+                    bulk_reopen = true;
+                }
+                if ui
+                    .add_enabled(
+                        selected,
+                        egui::Button::new(RichText::new("Delete").color(palette.danger)),
+                    )
+                    .clicked()
+                {
+                    bulk_delete = true;
+                }
+                if selected && ui.small_button("Clear").clicked() {
+                    bulk_clear = true;
+                }
+            });
+        }
         ui.add_space(10.0);
 
         let tasks = self.planning.tasks.clone();
@@ -383,8 +436,15 @@ impl PccApp {
                     ui::card(palette).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         for (index, task) in tasks.iter().enumerate() {
-                            let action =
-                                task_row(ui, task, palette, &categories, self.current_date);
+                            let action = task_row(
+                                ui,
+                                task,
+                                palette,
+                                &categories,
+                                self.current_date,
+                                self.planning.bulk_mode,
+                                self.planning.bulk_selected.contains(&task.id),
+                            );
                             if !matches!(action, TaskRowAction::None) {
                                 row_actions.push(action);
                             }
@@ -400,8 +460,7 @@ impl PccApp {
                 ui.add_space(14.0);
                 ui.label(
                     RichText::new(
-                        "Goals and milestones are in the Goals tab. Saved custom task views \
-                         are a later Planning refinement.",
+                        "Goals and milestones are in the Goals tab. Lists, categories and shared tags can be managed from the sidebar.",
                     )
                     .size(10.5)
                     .color(palette.muted),
@@ -416,11 +475,39 @@ impl PccApp {
         if new_task || empty_new_task {
             self.open_new_task();
         }
+        if toggle_bulk_mode {
+            if self.planning.bulk_mode {
+                self.planning.bulk_mode = false;
+                self.planning.bulk_selected.clear();
+            } else {
+                self.planning.bulk_mode = true;
+                self.planning.bulk_selected.clear();
+            }
+        }
+        if bulk_clear {
+            self.planning.bulk_selected.clear();
+        }
+        if bulk_complete {
+            self.bulk_set_tasks_completed(true);
+        }
+        if bulk_reopen {
+            self.bulk_set_tasks_completed(false);
+        }
+        if bulk_delete {
+            self.ask_bulk_delete_tasks();
+        }
         for action in row_actions {
             match action {
                 TaskRowAction::None => {}
                 TaskRowAction::Toggle { id, completed } => {
                     self.set_task_completed(id, completed);
+                }
+                TaskRowAction::Select { id, selected } => {
+                    if selected {
+                        self.planning.bulk_selected.insert(id);
+                    } else {
+                        self.planning.bulk_selected.remove(&id);
+                    }
                 }
                 TaskRowAction::Open(task) => self.open_editor_for(&task),
                 TaskRowAction::Delete(task) => self.ask_delete_task(&task),

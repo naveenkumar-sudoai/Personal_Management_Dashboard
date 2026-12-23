@@ -361,6 +361,7 @@ impl PccApp {
             match result {
                 Ok(tasks) => {
                     self.planning.tasks = tasks;
+                    self.planning.prune_selection();
                 }
                 Err(error) => {
                     self.toast(ToastKind::Error, format!("Could not load tasks: {error}"));

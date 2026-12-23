@@ -162,9 +162,27 @@ impl<R: TaskRepository> TaskService<R> {
         self.repository.delete_category(id)
     }
 
-    /// All tags currently in use.
+    /// Tags currently attached to at least one task.
     pub fn tags(&self) -> Result<Vec<String>> {
         self.repository.tags()
+    }
+
+    /// All shared tags, including journal-only tags.
+    pub fn all_tags(&self) -> Result<Vec<String>> {
+        self.repository.all_tags()
+    }
+
+    /// Rename a shared tag. An existing target tag is merged.
+    pub fn rename_tag(&self, old: &str, new: &str) -> Result<()> {
+        let old = normalize_single_tag(old)?;
+        let new = normalize_single_tag(new)?;
+        self.repository.rename_tag(&old, &new)
+    }
+
+    /// Delete a shared tag from tasks and journal entries.
+    pub fn delete_tag(&self, name: &str) -> Result<()> {
+        let name = normalize_single_tag(name)?;
+        self.repository.delete_tag(&name)
     }
 
     /// List tasks using a query filter.
@@ -609,6 +627,13 @@ fn normalize_tags(raw_tags: Vec<String>) -> Result<Vec<String>> {
     }
     tags.sort_by_key(|tag| tag.to_lowercase());
     Ok(tags)
+}
+
+fn normalize_single_tag(value: &str) -> Result<String> {
+    normalize_tags(vec![value.to_owned()])?
+        .into_iter()
+        .next()
+        .ok_or_else(|| PccError::validation("A tag needs a name."))
 }
 
 fn normalize_subtasks(raw_subtasks: Vec<SubtaskDraft>) -> Result<Vec<SubtaskDraft>> {

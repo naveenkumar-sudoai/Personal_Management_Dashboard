@@ -12,7 +12,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | --- | --- |
 | Phase 0 — environment/toolchain inspection | Done |
 | Phase 1 — native foundation, local data, config, backup creation/restore, packaging and explicit updates | Done except a published release |
-| Task management | Done for the documented task scope |
+| Task management | Done for the documented task scope; bulk selection and shared tag management added |
 | Goals and milestones | Done |
 | Saved custom task views | Done |
 | Journal | Done, except optional Obsidian vault linking |
@@ -45,6 +45,8 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Recurrence for none/daily/weekly/monthly, duplicate-safe successor generation and transactional completion.
 - Default Inbox protection, custom list rename/recolor, category management, task counts and global search.
 - Saved views store a name, base view, search, category, priority and tag. They are listed in Planning, can be applied and can be deleted with confirmation.
+- Bulk selection mode supports complete, reopen and confirmed delete for selected tasks. Selection is pruned when tasks leave the current view.
+- Tags are shared with journal entries. The organizer lists all tags, supports rename (merging into an existing tag) and deletion with explicit confirmation; task-tag filters list only tags currently attached to tasks.
 
 ### Goals
 
@@ -166,19 +168,19 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **116 tests**, 0 failed.
+Current suite: **117 tests**, 0 failed.
 
 - `pcc-app`: 13 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing plus app state)
 - `pcc-core`: 14
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
-- `pcc-storage`: 32 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
+- `pcc-storage`: 33 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
 - `pcc-updates`: 13
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons and the session-correction modal were not clicked through manually. Do not treat those UI paths as interactively exercised.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons, the session-correction modal, the bulk-selection bar and the tag-management rows were not clicked through manually. Do not treat those UI paths as interactively exercised.
 
 ## Known limitations and unfinished requirements
 
@@ -188,7 +190,7 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 4. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
 5. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
 6. Optional Obsidian vault linking is missing.
-7. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Bulk actions, task drag ordering and standalone tag-management UI are missing.
+7. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Task drag ordering is missing.
 8. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
 9. No JSON export, encryption at rest or attachments workflow exists.
 10. No gamification is implemented; that work was deferred at the user's request.

@@ -101,6 +101,7 @@ Key constraints:
 - `task_lists`: only one default via partial unique index; Inbox protected in the service; delete restricted while non-empty.
 - `tasks`: list FK restrict; category FK set null; recurrence source self-FK set null; priority in low/medium/high/urgent; recurrence in none/daily/weekly/monthly; recurring tasks require a due date.
 - `tasks` unique partial index prevents duplicate recurrence successors.
+- `tags` is shared between tasks and journal entries. Task cleanup deletes a tag only when no task and no journal entry uses it. Tag rename merges into an existing target; saved-view tag filters follow rename/delete.
 - `task_subtasks` and `task_tags` cascade with their task; unused tags are cleaned by the service.
 - `saved_task_views.kind` is one of `all_open`, `today`, `this_week`, `upcoming`, `overdue`, `completed`, `list`. List/category FKs set null; the service only persists a list view with a valid list.
 - A name conflict is a database conflict and is surfaced to the user.

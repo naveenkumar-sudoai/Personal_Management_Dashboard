@@ -34,17 +34,23 @@ pub(crate) enum OrganizerAction {
     RenameCategory { id: TaskCategoryId, name: String },
     /// Delete a category after confirmation.
     DeleteCategory(TaskCategoryId),
+    /// Rename a shared tag.
+    RenameTag { old: String, new: String },
+    /// Delete a shared tag after confirmation.
+    DeleteTag(String),
     /// Close the organizer without applying another change.
     Cancel,
 }
 
 /// The record awaiting an inline destructive confirmation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum OrganizerDelete {
     /// A custom list.
     List(TaskListId),
     /// A category.
     Category(TaskCategoryId),
+    /// A shared tag.
+    Tag(String),
 }
 
 /// State for inline rename fields.
@@ -54,6 +60,7 @@ pub(crate) struct OrganizerState {
     pub(crate) new_category_name: String,
     pub(crate) editing_list: Option<(TaskListId, String)>,
     pub(crate) editing_category: Option<(TaskCategoryId, String)>,
+    pub(crate) editing_tag: Option<(String, String)>,
     pub(crate) pending_delete: Option<OrganizerDelete>,
     pub(crate) error: Option<String>,
 }
@@ -66,6 +73,7 @@ impl Default for OrganizerState {
             new_category_name: String::new(),
             editing_list: None,
             editing_category: None,
+            editing_tag: None,
             pending_delete: None,
             error: None,
         }
@@ -78,6 +86,7 @@ pub(crate) fn show(
     state: &mut OrganizerState,
     lists: &[pcc_tasks::TaskList],
     categories: &[pcc_tasks::TaskCategory],
+    tags: &[String],
     palette: &Palette,
 ) -> OrganizerAction {
     let mut action = OrganizerAction::None;
@@ -299,6 +308,93 @@ pub(crate) fn show(
                                             state.pending_delete = None;
                                             state.editing_category =
                                                 Some((category.id, category.name.clone()));
+                                        }
+                                    });
+                                }
+                            }
+                        });
+                    }
+
+                    ui.add_space(14.0);
+                    ui.separator();
+                    ui.add_space(8.0);
+                    ui::section_label(ui, palette, "Tags");
+                    ui.label(
+                        RichText::new(
+                            "Tags are shared by tasks and journal entries. Renaming merges into an existing tag; deleting removes it from both.",
+                        )
+                        .size(11.0)
+                        .color(palette.muted),
+                    );
+                    if tags.is_empty() {
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new("No tags yet. Add tags from a task editor.")
+                                .size(12.0)
+                                .color(palette.muted),
+                        );
+                    }
+                    for tag in tags {
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            let is_editing = state
+                                .editing_tag
+                                .as_ref()
+                                .is_some_and(|(old, _)| old.eq_ignore_ascii_case(tag));
+                            if is_editing {
+                                if let Some((_, name)) = state.editing_tag.as_mut() {
+                                    let width = (ui.available_width() - 160.0).max(140.0);
+                                    ui.add(
+                                        TextEdit::singleline(name)
+                                            .id(Id::unique(("organizer_rename_tag", tag.clone())))
+                                            .desired_width(width),
+                                    );
+                                }
+                                if ui.small_button("Save").clicked()
+                                    && let Some((old, name)) = state.editing_tag.as_ref()
+                                {
+                                    action = OrganizerAction::RenameTag {
+                                        old: old.clone(),
+                                        new: name.clone(),
+                                    };
+                                }
+                                if ui.small_button("Cancel").clicked() {
+                                    state.editing_tag = None;
+                                }
+                            } else {
+                                ui.label(
+                                    RichText::new(tag)
+                                        .size(13.0)
+                                        .color(palette.text),
+                                );
+                                if let Some(OrganizerDelete::Tag(delete)) =
+                                    &state.pending_delete
+                                    && delete.eq_ignore_ascii_case(tag)
+                                {
+                                    ui.label(
+                                        RichText::new("Delete from tasks and journal?")
+                                            .size(12.0)
+                                            .color(palette.danger),
+                                    );
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if ui.small_button("Cancel").clicked() {
+                                            state.pending_delete = None;
+                                        }
+                                        if ui.small_button("Delete").clicked() {
+                                            action = OrganizerAction::DeleteTag(tag.clone());
+                                        }
+                                    });
+                                } else {
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if ui.small_button("Delete").clicked() {
+                                            state.editing_tag = None;
+                                            state.pending_delete =
+                                                Some(OrganizerDelete::Tag(tag.clone()));
+                                        }
+                                        if ui.small_button("Rename").clicked() {
+                                            state.pending_delete = None;
+                                            state.editing_tag =
+                                                Some((tag.clone(), tag.clone()));
                                         }
                                     });
                                 }

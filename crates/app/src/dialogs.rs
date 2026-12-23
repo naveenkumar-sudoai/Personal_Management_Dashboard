@@ -62,12 +62,13 @@ impl PccApp {
         if self.organizer.is_some() {
             let lists = self.summary.lists.clone();
             let categories = self.summary.categories.clone();
+            let tags = self.summary.all_tags.clone();
             let action = {
                 let organizer = self
                     .organizer
                     .as_mut()
                     .expect("organizer presence was checked");
-                organizer::show(ctx, organizer, &lists, &categories, &palette)
+                organizer::show(ctx, organizer, &lists, &categories, &tags, &palette)
             };
             self.handle_organizer_action(action);
         }
@@ -320,6 +321,9 @@ impl PccApp {
                     self.confirm = None;
                     match action {
                         confirm::ConfirmAction::DeleteTask(task_id) => self.delete_task(task_id),
+                        confirm::ConfirmAction::DeleteTasks(task_ids) => {
+                            self.delete_tasks(task_ids);
+                        }
                         confirm::ConfirmAction::InstallUpdate => {
                             self.start_update_install(ctx);
                         }

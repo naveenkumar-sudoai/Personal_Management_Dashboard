@@ -39,8 +39,14 @@ pub trait TaskRepository: Send + Sync {
     /// Delete a category. Tasks in that category become uncategorised.
     fn delete_category(&self, id: TaskCategoryId) -> Result<()>;
 
-    /// All tags currently attached to at least one task.
+    /// Tags currently attached to at least one task.
     fn tags(&self) -> Result<Vec<String>>;
+    /// All shared tags, including journal-only tags.
+    fn all_tags(&self) -> Result<Vec<String>>;
+    /// Rename a shared tag, merging into an existing tag when necessary.
+    fn rename_tag(&self, old: &str, new: &str) -> Result<()>;
+    /// Delete a shared tag and its task/journal links.
+    fn delete_tag(&self, name: &str) -> Result<()>;
 
     /// Query tasks using the given filter and local reference date.
     fn tasks(&self, filter: &TaskFilter, reference_date: NaiveDate) -> Result<Vec<Task>>;

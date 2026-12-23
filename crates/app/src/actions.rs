@@ -196,6 +196,98 @@ impl PccApp {
         }
     }
 
+    pub(crate) fn bulk_set_tasks_completed(&mut self, completed: bool) {
+        let ids: Vec<TaskId> = self.planning.bulk_selected.iter().copied().collect();
+        if ids.is_empty() {
+            return;
+        }
+        let mut succeeded = 0usize;
+        let mut errors = Vec::new();
+        for id in ids {
+            let result = {
+                let Ok(workspace) = &self.workspace else {
+                    return;
+                };
+                workspace
+                    .tasks
+                    .set_completed(id, completed, now_utc(), self.current_date)
+            };
+            match result {
+                Ok(_) => succeeded += 1,
+                Err(error) => errors.push(format!("{id}: {error}")),
+            }
+        }
+        if succeeded > 0 {
+            self.planning.bulk_selected.clear();
+            self.invalidate_tasks();
+        }
+        if errors.is_empty() {
+            self.toast(
+                ToastKind::Success,
+                if completed {
+                    format!("{succeeded} tasks completed.")
+                } else {
+                    format!("{succeeded} tasks reopened.")
+                },
+            );
+        } else {
+            self.toast(
+                ToastKind::Error,
+                format!(
+                    "{succeeded} changed; {} failed: {}",
+                    errors.len(),
+                    errors.join("; ")
+                ),
+            );
+        }
+    }
+
+    pub(crate) fn ask_bulk_delete_tasks(&mut self) {
+        let selected: Vec<Task> = self
+            .planning
+            .tasks
+            .iter()
+            .filter(|task| self.planning.bulk_selected.contains(&task.id))
+            .cloned()
+            .collect();
+        if selected.is_empty() {
+            self.toast(ToastKind::Info, "Select at least one task first.");
+            return;
+        }
+        self.confirm = Some(ConfirmDialog::delete_tasks(&selected));
+    }
+
+    pub(crate) fn delete_tasks(&mut self, ids: Vec<TaskId>) {
+        let mut succeeded = 0usize;
+        let mut errors = Vec::new();
+        for id in ids {
+            let result = {
+                let Ok(workspace) = &self.workspace else {
+                    return;
+                };
+                workspace.tasks.delete_task(id)
+            };
+            match result {
+                Ok(()) => succeeded += 1,
+                Err(error) => errors.push(format!("{id}: {error}")),
+            }
+        }
+        if succeeded > 0 {
+            self.planning.bulk_selected.clear();
+            self.invalidate_tasks();
+        }
+        if errors.is_empty() {
+            self.confirm = None;
+            self.toast(ToastKind::Success, format!("{succeeded} tasks deleted."));
+        } else if let Some(confirm) = self.confirm.as_mut() {
+            confirm.error = Some(format!(
+                "{succeeded} deleted; {} failed: {}",
+                errors.len(),
+                errors.join("; ")
+            ));
+        }
+    }
+
     pub(crate) fn delete_task(&mut self, task_id: TaskId) {
         let result = {
             let Ok(workspace) = &self.workspace else {
@@ -359,6 +451,44 @@ impl PccApp {
                         self.toast(
                             ToastKind::Success,
                             "Category deleted. Its tasks are now uncategorised.",
+                        );
+                    }
+                    Err(error) => {
+                        state.pending_delete = None;
+                        state.error = Some(error.to_string());
+                    }
+                }
+            }
+            OrganizerAction::RenameTag { old, new } => {
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.rename_tag(&old, &new),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(()) => {
+                        state.editing_tag = None;
+                        state.pending_delete = None;
+                        state.error = None;
+                        self.invalidate_tasks();
+                        self.toast(ToastKind::Success, "Tag renamed.");
+                    }
+                    Err(error) => state.error = Some(error.to_string()),
+                }
+            }
+            OrganizerAction::DeleteTag(name) => {
+                let result = match &self.workspace {
+                    Ok(workspace) => workspace.tasks.delete_tag(&name),
+                    Err(error) => Err(PccError::internal(error.clone())),
+                };
+                match result {
+                    Ok(()) => {
+                        state.pending_delete = None;
+                        state.editing_tag = None;
+                        state.error = None;
+                        self.invalidate_tasks();
+                        self.toast(
+                            ToastKind::Success,
+                            "Tag deleted from tasks and journal entries.",
                         );
                     }
                     Err(error) => {

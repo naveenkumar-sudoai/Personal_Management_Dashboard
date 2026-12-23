@@ -11,7 +11,7 @@ This is a working multi-module development release, not a claim that every idea 
 Implemented and tested:
 
 - **Foundation** — Rust 2024 workspace, egui/eframe desktop shell, dark/light themes, five accents, configurable sidebar and Home dashboard, responsive layout, toasts, global search, configurable global keyboard shortcuts, fatal-data recovery screen and window-state persistence.
-- **Planning** — tasks, lists, categories, tags, priorities, due dates, subtasks, notes, search, daily/weekly/overdue/completed/custom-list views, recurring tasks with duplicate-safe successors, and saved custom task views that store the current base view, search and optional filters.
+- **Planning** — tasks, lists, categories, shared tags, priorities, due dates, subtasks, notes, search, daily/weekly/overdue/completed/custom-list views, recurring tasks with duplicate-safe successors, saved custom task views, bulk complete/reopen/delete, and tag rename/delete/migration.
 - **Goals** — short/long-term goals, milestones, active/completed/archived states, target dates, task links and weighted progress.
 - **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, optional in-app reminder lead times, and open task due dates displayed automatically alongside events.
 - **Journal** — one Markdown entry per date, autosave with error reporting, editor and block-level preview, tags, search, task/goal/project links, previous/next/today navigation, configurable prompts, Markdown export and a Home shortcut.
@@ -29,7 +29,7 @@ Known gaps, stated plainly:
 - Calendar reminders are in-app only while PCC is open; there are no operating-system notifications.
 - AI tools that read or write application records, and OS keyring integration, are not implemented. Chat is explicit and session-credential only.
 - Optional Obsidian vault linking is not implemented.
-- Bulk task actions, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
+- Task drag ordering, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
 - The repository has **no published GitHub release**. The update path is implemented and locally tested; the in-app check correctly reports that no release exists.
 - Gamification was deliberately deferred at the user's request.
 
@@ -158,7 +158,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **116 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **117 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

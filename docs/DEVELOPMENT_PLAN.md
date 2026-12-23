@@ -46,8 +46,7 @@ Daily Markdown entry, editor/preview, autosave with errors, tags, search, links 
 
 ### Remaining planning refinements
 
-- Standalone tag rename/delete management.
-- Bulk task operations and drag ordering.
+- Task drag ordering.
 - Configurable custom daily/weekly view definitions beyond the current base-view + filters model.
 
 ## Phase 3 — Projects (mostly complete)

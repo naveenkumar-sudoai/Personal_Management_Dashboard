@@ -1,246 +1,311 @@
-# Architecture
+# Data model and storage
 
 Last updated: 2026-12-23
 
-## 1. Workspace shape
+SQLite schema **13**. Configuration schema **4**.
+
+Application data is local. There is no server database, user account or cloud copy.
+
+## 1. Locations
+
+Default Linux paths:
 
 ```text
-Personal_Management_Dashboard/
-├── Cargo.toml
-├── Cargo.lock
-├── AGENTS.md
-├── README.md
-├── assets/
-├── packaging/linux/
-├── docs/
-├── scripts/
-├── .github/workflows/
-└── crates/
-    ├── core/          pcc-core
-    ├── tasks/         pcc-tasks
-    ├── life/          pcc-life
-    ├── storage/       pcc-storage
-    ├── integrations/  pcc-integrations
-    ├── updates/       pcc-updates
-    └── app/           pcc-app
+~/.config/personal-command-center/config.toml
+~/.local/share/personal-command-center/pcc.sqlite3
+~/.local/share/personal-command-center/backups/
+~/.local/share/personal-command-center/attachments/
+~/.local/share/personal-command-center/exports/journal/
+~/.local/share/personal-command-center/exports/inventory-labels/
+~/.local/share/personal-command-center/window-state.ron
+~/.local/share/personal-command-center/updates/
 ```
 
-Dependency direction is acyclic:
+`PCC_CONFIG_DIR` and `PCC_DATA_DIR` override the two roots and must be absolute. The backup, attachment, export, update-cache and eframe-state paths derive from those roots.
+
+### Installation and update files
+
+The installed application is separate from user data:
 
 ```text
-pcc-app
- ├── pcc-core
- ├── pcc-tasks
- ├── pcc-life
- ├── pcc-storage
- ├── pcc-integrations
- └── pcc-updates
-
-pcc-life
- ├── pcc-tasks
- └── pcc-core
-
-pcc-storage
- ├── pcc-life
- ├── pcc-tasks
- └── pcc-core
-
-pcc-tasks        → pcc-core
-pcc-integrations → pcc-core
-pcc-updates      → external crates only
+~/.local/opt/pcc/versions/<version>/bin/personal-command-center
+~/.local/opt/pcc/current  -> versions/<version>
+~/.local/opt/pcc/previous -> versions/<older-version>
+~/.local/bin/personal-command-center -> ~/.local/opt/pcc/current/bin/personal-command-center
+~/.local/share/applications/personal-command-center.desktop
+~/.local/share/icons/hicolor/scalable/apps/personal-command-center.svg
 ```
 
-Boundaries:
+`PCC_INSTALL_ROOT` and `PCC_BIN_DIR` override install/launcher paths for development. `install.sh` uses managed markers and refuses to replace unmanaged files. Installation, update, rollback and uninstall never modify the SQLite database, configuration, backups or attachments.
 
-- `pcc-core`: no egui, windowing or SQLite.
-- `pcc-tasks`: task domain and repository trait; no egui/SQLite.
-- `pcc-life`: personal-life domain (goals, calendar, journal, projects, wellness, kitchen, inventory) and repository traits; may depend on task ids/types but not on desktop or SQLite.
-- `pcc-storage`: every SQL statement, migration and SQLite repository implementation.
-- `pcc-integrations`: read-only Git, explicit AI HTTP/credentials, autostart contracts.
-- `pcc-updates`: GitHub release discovery, verified download, archive validation, installed-layout detection and atomic version replacement; no egui or workspace dependency.
-- `pcc-app`: desktop composition, dialogs, views, theme, caches, background orchestration and update-facing state.
+Release packages are `pcc-<version>-<target-triple>.tar.gz` with a top-level `VERSION` and `bin/personal-command-center`; `SHA256SUMS` lists the archive digest. Version directories are immutable once installed; `current`/`previous` symlinks select versions.
 
-Do not add a new crate for a small feature; add one only for a meaningful reusable boundary. Do not introduce cycles.
+## 2. SQLite conventions
 
-## 2. Crate responsibilities
+- Bundled SQLite through `rusqlite`; no system database server.
+- `PRAGMA foreign_keys = ON` on every connection.
+- File databases use WAL and `synchronous=NORMAL`; busy timeout is 5 seconds.
+- One connection is owned by `Database` inside `Arc<Mutex<Connection>>`; clones share it.
+- `Database::backup_to`, `Database::restore_from_backup` and file-backed integrity checks use separate verification connections. Restore acquires the live connection only after source validation and safety-backup creation.
+- Multi-table writes are transactional. Migrations run in transactions and are recorded in `schema_migrations`.
+- A database with a higher schema version than the running build is refused.
+- Migration 1 seeds the structural Inbox list. Migration 7 seeds four meal slots. No sample tasks, diary entries, recipes or personal records are seeded.
 
-### pcc-core
+Canonical values:
 
-- `config.rs` — `AppConfig`, config schema 4, atomic TOML store, normalization, schema-upgrade widget/shortcut defaults, corruption protection.
-- `paths.rs` — XDG paths, overrides and derived directories (database, backups, attachments, journal exports, updates, state).
-- `modules.rs` — central navigation and dashboard widget registry with honest status/availability metadata.
-- `error.rs` — shared `PccError`.
-- `lib.rs` — re-exports.
+- Event/change timestamps: UTC RFC3339 strings with milliseconds.
+- Task due dates, event dates, journal dates, routines, meal dates, project dates, maintenance dates: local calendar dates as `YYYY-MM-DD`.
+- Local-timezone display conversion happens at the UI boundary.
+- UUIDv4 strings are used for entity identifiers. The default Inbox id is `00000000-0000-4000-8000-000000000001`; default meal slots use `00000000-0000-4000-8000-000000000201` through `...204`.
 
-Config normalization adds missing built-ins, preserves unknown ids, deduplicates, forces essential modules visible and unavailable widgets disabled, clamps numeric values and enables newly available widgets once when migrating schema 1 → 2. Malformed/newer files are never rewritten.
+## 3. Migration log
 
-### pcc-tasks
+| Version | Name | Summary |
+| --- | --- | --- |
+| 1 | `tasks_and_lists` | Schema migration table, Inbox, task lists, categories, tasks, subtasks, tags, `task_tags`. |
+| 2 | `goals_and_milestones` | Goals, goal milestones, and separate `goal_tasks` links. |
+| 3 | `calendar_events` | Local calendar events with optional start/end minute and recurrence fields. |
+| 4 | `journal_entries` | Daily entries, journal tags and polymorphic links to tasks/goals/projects. |
+| 5 | `projects_and_sessions` | Projects, project milestones, project sessions and `project_tasks`. |
+| 6 | `wellness_routines` | Routines and per-routine/per-date completion logs. |
+| 7 | `kitchen` | Ingredients, recipes, recipe ingredients, default/custom meal slots, meal-plan entries, supplements and shopping items. |
+| 8 | `inventory` | Inventory items and maintenance records. |
+| 9 | `saved_task_views` | Named saved task views with base kind and optional filters. |
+| 10 | `calendar_reminders` | Adds a bounded optional reminder lead time to calendar events. |
+| 11 | `inventory_part_details` | Adds manufacturer/model/part/package, purchase date/price/source and datasheet URL to inventory items. |
+| 12 | `kitchen_aliases_expiry_and_intakes` | Adds ingredient aliases, storage location and expiry, plus supplement intake history. |
+| 13 | `project_paused_timers` | Adds the single persisted paused project timer record. |
 
-- `ids.rs` — `TaskId`, `TaskListId`, `TaskCategoryId`, `SubtaskId`, `SavedTaskViewId`.
-- `models.rs` — task entities, filters, status/priority/recurrence enums and limits.
-- `saved_views.rs` — named saved views and mapping to `TaskFilter`.
-- `dates.rs` — calendar-week and task recurrence dates.
-- `repository.rs` — `TaskRepository` port (tasks, lists, categories, tags, saved views).
-- `service.rs` — validation, CRUD, completion/recurrence and saved-view rules.
+Rules:
 
-Design points:
+- Never edit a shipped migration. Append a new version.
+- Add a row to this log for every schema change and update `DATA_MODEL.md`, `AI_CONTEXT.md` and `IMPLEMENTATION_STATUS.md`.
+- Each migration is transactional and deterministic.
+- Test upgrades from prior versions, not only fresh databases.
+- Write services and repositories against append-only changes; do not drop or rename released columns casually.
 
-- Tasks are a single entity; daily/weekly/list views are filter combinations.
-- Tags, subtasks and recurrence completion are normalized and transactional.
-- Completion + optional successor commit in one call.
-- Recurring completion is duplicate-safe; reopening does not delete an existing successor.
-- Monthly task recurrence has no series-anchor field and can drift after short months.
-- Saved views store base kind, search, category, priority and tag; a list view requires a valid list. The same filter mapping is reusable by future mobile/sync clients.
+## 4. Tables by module
 
-### pcc-life
+### Tasks and lists (migration 1 + saved views 9)
 
-- `ids.rs` — typed UUIDs for goals, milestones, events, journal, projects, sessions, routines, ingredients, recipes, meal slots/entries, supplements, shopping, inventory, maintenance, labels and stock movements.
-- `goals.rs` — goals, milestones, task links, weighted progress, filters.
-- `calendar.rs` — events, recurrence expansion, validation, occurrences, reminder timing helpers.
-- `journal.rs` — daily entries, tags, polymorphic links, search, Markdown rendering.
-- `projects.rs` — projects, milestones, single-active-session timer, manual sessions, task links, filters.
-- `wellness.rs` — routines, weekday schedules, completion marks/history.
-- `kitchen.rs` — ingredients (aliases/location/expiry), recipes, unit conversion, scaling/missing plans, meal slots/planning, supplements and intake history, shopping, confirmed stock deduction.
-- `inventory.rs` — inventory items, low-stock rules, maintenance records.
-- Each module exposes a repository trait; SQLite implementations live in `pcc-storage`.
+`task_lists(id, name UNIQUE NOCASE, color, is_default, created_at, updated_at)`
+`task_categories(id, name UNIQUE NOCASE, created_at)`
+`tasks(id, title, notes, list_id, category_id, priority, due_date, recurrence, recurrence_source_id, completed_at, created_at, updated_at)`
+`task_subtasks(id, task_id, title, completed, position, created_at, updated_at)`
+`tags(id, name UNIQUE NOCASE, created_at)`
+`task_tags(task_id, tag_id)`
+`saved_task_views(id, name UNIQUE NOCASE, kind, list_id, search, category_id, priority, tag, created_at, updated_at)`
 
-Service rules worth preserving:
+Key constraints:
 
-- Goal/task and project/task links are separate join tables; the task table has no goal/project columns. Task save coordinates both links in the application layer.
-- Calendar occurrences expand from base events at read time; editing applies to the series. Timed-event reminders are computed from the occurrence date, start minute and bounded lead time.
-- Journal links intentionally have no target foreign key; the target may be in different tables. The UI must handle missing targets.
-- Project timers enforce at most one active session. Session duration is derived from UTC timestamps.
-- Recipe scaling aggregates requirements per ingredient and converts compatible units to stock units. Incompatible units are reported. Stock deduction is explicit and atomic.
-- Kitchen deletion rules protect ingredients referenced by recipes; recipe deletion cascades meal-plan appearances.
-- Inventory low stock is derived. Maintenance is separate and cascades with the item.
-- No module service issues SQL or depends on egui.
+- `task_lists`: only one default via partial unique index; Inbox protected in the service; delete restricted while non-empty.
+- `tasks`: list FK restrict; category FK set null; recurrence source self-FK set null; priority in low/medium/high/urgent; recurrence in none/daily/weekly/monthly; recurring tasks require a due date.
+- `tasks` unique partial index prevents duplicate recurrence successors.
+- `tags` is shared between tasks and journal entries. Task cleanup deletes a tag only when no task and no journal entry uses it. Tag rename merges into an existing target; saved-view tag filters follow rename/delete.
+- `task_subtasks` and `task_tags` cascade with their task; unused tags are cleaned by the service.
+- `saved_task_views.kind` is one of `all_open`, `today`, `this_week`, `upcoming`, `overdue`, `completed`, `list`. List/category FKs set null; the service only persists a list view with a valid list.
+- A name conflict is a database conflict and is surfaced to the user.
 
-### pcc-storage
+Saved-view filters map onto `TaskFilter` with status/due windows plus optional list/category/priority/tag/search. The mobile/sync boundary can reuse this model later.
 
-- `database.rs` — SQLite handle, pragmas, migration entry, integrity check, backup and validated restore with safety copy.
-- `migrations.rs` — append-only migrations 1–13.
-- `sqlite_task_repository.rs`, `sqlite_goal_repository.rs`, `sqlite_calendar_repository.rs`, `sqlite_journal_repository.rs`, `sqlite_project_repository.rs`, `sqlite_wellness_repository.rs`, `sqlite_kitchen_repository.rs`, `sqlite_inventory_repository.rs`.
-- `time.rs` — UTC timestamp formatting/parsing.
-- `tests/` — end-to-end service/storage tests.
+### Goals (migration 2)
 
-Connection model:
+`goals(id, title, description, horizon, status, target_date, completed_at, created_at, updated_at)`
+`goal_milestones(id, goal_id, title, due_date, completed_at, position, created_at, updated_at)`
+`goal_tasks(goal_id, task_id, created_at)`
 
-- One `rusqlite::Connection` in `Arc<Mutex<Connection>>`, shared by `Database` clones.
-- `foreign_keys=ON`; WAL + synchronous NORMAL for files; 5-second busy timeout.
-- In-memory databases use the same foreign-key/transaction behavior.
-- Multi-table writes use transactions.
-- Backup and file-backed integrity checks use separate connections.
-- Migrations are recorded; newer schemas are refused.
+- Horizon: `short`/`long`; status: `active`/`completed`/`archived`.
+- Milestones cascade with the goal and preserve manual ordering via `position`.
+- `goal_tasks` is a separate many-to-many link table; tasks are not altered by goal creation. The service enforces a single primary goal per task through `set_task_goal`.
+- Goal progress weights milestone completion and open/complete linked tasks.
 
-Notable repository behavior:
+### Calendar (migration 3)
 
-- Task filtering runs in SQL; saved views are persisted as their own table.
-- Goals load milestones with the aggregate; task links use joins.
-- Calendar reads all base events and expands occurrences in the service; task due dates are projected in the UI.
-- Journal save replaces tags and links transactionally; tags reuse the global tag table.
-- Project `projects_for_task` releases the connection before loading per-project details to avoid recursive lock acquisition.
-- Kitchen stock deduction is a single transaction that re-checks current quantity.
-- The database holds no AI chat transcript and no API key.
+`calendar_events(id, title, notes, location, event_date, start_minute, end_minute, recurrence, recurrence_end_date, reminder_minutes_before, created_at, updated_at)`
 
-### pcc-integrations
+- All-day events have both start/end NULL; timed events require `0 <= start < end <= 1440`.
+- Recurrence: none/daily/weekly/monthly; optional recurrence end date not before the event date.
+- Occurrences are expanded at read time, not stored. Recurrence series are edited/deleted as a whole.
+- Task due dates are projected in the UI from open tasks; they are not calendar rows.
+- `reminder_minutes_before` is NULL or 0–10080 minutes. Timed events may have reminders; all-day events reject them. Reminders are expanded per occurrence and shown in-app while PCC is running. The reminder key is event id + occurrence date and is session-tracked.
 
-- `ai.rs` — provider contracts, metadata, credential store trait, tool contracts. `network_providers_enabled()` is true for explicit requests; local model serving is not implemented.
-- `ai_http.rs` — `HttpAiProvider` for DeepSeek/OpenAI-compatible chat completions, session-only credential store, endpoint validation, no-redirect agent, explicit user-triggered request.
-- `git.rs` — read-only local Git inspection (`rev-parse`, `status`, `symbolic-ref`, `log`); root-only, no redirects/network, optional locks disabled, fsmonitor disabled.
-- `autostart.rs` — opt-in XDG autostart with managed-marker protection and stable-launcher refresh.
-- `lib.rs` — re-exports.
+### Journal (migration 4)
 
-AI details:
+`journal_entries(id, entry_date UNIQUE, title, body, created_at, updated_at)`
+`journal_entry_tags(entry_id, tag_id)`
+`journal_entry_links(entry_id, target_type, target_id, created_at)`
 
-- The provider accepts an endpoint URL and a credential-store reference. It retrieves the key only when `complete` runs.
-- Endpoints must begin with `http://` or `https://`. A key-like value is rejected as an endpoint.
-- Session keys are in memory. There is no persistence and no OS keyring adapter yet.
-- The HTTP client sends a JSON chat-completions body and parses content/tool calls. It does not stream.
-- Tool calls are parsed but **not executed**. The app has no AI application tools.
-- Requests only run when the UI calls the provider from an explicit Send action. No automatic/background AI calls exist.
-- Redirects are disabled to avoid bearing credentials to another location. Errors cap provider response text at 500 characters and do not include the key.
+- One entry per date. Body is Markdown; title may be empty.
+- Tags reuse the global `tags` table and cascade with the entry.
+- Links use `target_type` in task/goal/project and preserve `target_id`. There is no target FK because the target may live in one of several tables; the UI shows "not found" when a target is missing.
+- Rendering/export is deterministic from the stored entry. Journal data is not sent to AI providers.
 
-Git details:
+### Projects and sessions (migration 5)
 
-- Inspection requires the path to be the repository root (canonical comparison).
-- Commands never mutate: no fetch, commit, checkout, reset, pull or push.
-- `core.fsmonitor=false`, `GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0`.
-- The app invokes it from a background thread and never holds the database while doing so.
+`projects(id, name, description, status, start_date, target_date, repo_path, notes, created_at, updated_at, completed_at)`
+`project_milestones(id, project_id, title, notes, due_date, completed_at, created_at, updated_at)`
+`project_sessions(id, project_id, started_at, ended_at, note)`
+`project_paused_timers(id, project_id, paused_at, note)`
+`project_tasks(project_id, task_id, created_at)`
 
-### pcc-updates
+- Status: active/paused/completed/archived. Date order is validated.
+- Status changes manage `completed_at` (preserved when archived; cleared when reactivated/paused).
+- Sessions allow `ended_at NULL` for the running timer. A partial unique index permits at most one active session.
+- Project task links are separate; the service enforces one primary project per task.
+- `repo_path` is a local filesystem path, not a remote URL. Git inspection is read-only and requires the repository root.
 
-- `github.rs` — GitHub release source, latest stable release metadata, asset selection, `SHA256SUMS` parsing, verified download.
-- `install.rs` — installed-layout detection, safe archive extraction, permission normalization, atomic `current`/`previous` switch and rollback.
-- `target.rs` — target-triple/asset contract.
-- `error.rs` — updater error categories.
-- `lib.rs` — UI-independent public API.
+### Wellness (migration 6)
 
-It refuses source builds, requires checksums, validates paths and never touches user data. Integration tests use a localhost release server.
+`routines(id, name, description, schedule, weekdays, notes, archived, created_at, updated_at)`
+`wellness_logs(id, routine_id, log_date, completed_at, note, created_at, updated_at)`
 
-### pcc-app
+- Schedule: `daily` or `weekly`; weekly requires one or more weekdays stored as 0–6 (Monday–Sunday).
+- Unique `(routine_id, log_date)` means a routine has at most one completion per date.
+- Logs cascade with the routine. There is no log of failed/off-schedule days; unchecking removes the completion.
 
-- `main.rs` — CLI, path/config boot, eframe startup.
-- `app.rs` — `PccApp` construction, caches, module dispatch, fatal screen, exit hooks.
-- `state.rs` — workspace services and module cache states (planning, goals, calendar, journal, projects, wellness, kitchen, inventory, AI chat).
-- `session_editor.rs` — local-time correction modal for completed project sessions.
-- `actions.rs`, `goal_actions.rs`, `calendar_actions.rs` (including the periodic in-app reminder check), `journal_actions.rs`, `project_actions.rs`, `wellness_actions.rs`, `kitchen_actions.rs`, `inventory_actions.rs`, `saved_view_actions.rs`, `ai_actions.rs` — mutation/load/orchestration logic.
-- `background.rs` — backup, integrity and restore workers plus the blocked restore screen.
-- `dialogs.rs` — modal orchestration for tasks, goals, calendar, journal, projects, session correction, wellness, kitchen, inventory, saved views and confirmations.
-- `task_editor.rs`, `goal_editor.rs`, `calendar_editor.rs`, `project_editor.rs`, `routine_editor.rs`, `kitchen_editors.rs`, `inventory_editors.rs`, `saved_view_editor.rs` — module editor UI.
-- `update.rs` — update phases, worker channels, install/rollback and restart helper.
-- `views/` — Home, Planning (Tasks/Goals), Calendar, Journal, Projects, Wellness, Kitchen, Inventory, AI Assistant, Settings, shell.
-- `views/home.rs` — configurable Home widgets, including derived recent activity and seven-day wellness rhythm.
-- `inventory_label.rs` — local QR preview, label text wrapping and SVG export for inventory items.
-- `views/ai_panel.rs` — explicit chat panel.
-- `views/settings/` — appearance/navigation/dashboard, journal prompts, AI, startup, local data with backup restore, updates, configurable global shortcuts, about.
+### Kitchen (migration 7)
 
-`PccApp` owns paths/config, current module, workspace services, per-module caches, modal state, toast state, background jobs (backup, integrity, restore, Git inspection, AI chat), startup service/status and installed-layout detection. Module views call actions that delegate to services; they do not issue SQL.
+`ingredients(id, name, category, stock_quantity, stock_unit, reorder_threshold, notes, aliases, location, expires_on, created_at, updated_at)`
+`recipes(id, name, description, base_servings, prep_minutes, cook_minutes, notes, created_at, updated_at)`
+`recipe_ingredients(id, recipe_id, ingredient_id, quantity, unit, note)`
+`meal_slots(id, name, position, created_at, updated_at)`
+`meal_plan_entries(id, plan_date, slot_id, recipe_id, servings, note, created_at, updated_at)`
+`supplements(id, name, dosage, unit, schedule, notes, active, created_at, updated_at)`
+`shopping_items(id, name, quantity, unit, checked, ingredient_id, created_at, updated_at)`
+`supplement_intakes(id, supplement_id, taken_on, note, created_at)`
 
-Background jobs use `std::thread` + `mpsc` and request repaints. Backup/integrity/restore workers are joined on exit because they may write data. While a restore owns the live SQLite lock, the app renders only a blocked progress screen and ignores close requests; restored data invalidates all caches and returns to Home. Read-only Git and AI jobs are dropped rather than delaying exit. The update/restart helper waits for the old process before launching the new binary.
+Key constraints:
 
-## 3. UI and interaction rules
+- Ingredient quantity/threshold must be non-negative; units are free text and non-empty.
+- Deleting an ingredient still referenced by a recipe is refused by foreign key (`ON DELETE RESTRICT`); deleting a shopping item's ingredient sets the link null.
+- Recipes replace their ingredient rows transactionally. Recipe lines allow duplicate ingredients; the service aggregates requirements.
+- Unit conversion is implemented for common mass/volume/count units. Incompatible units are a reported plan error, never silently converted.
+- A stock deduction uses one transaction and fails if current stock changed/unavailable. The UI requires confirmation first; there is no automatic consumption.
+- `meal_plan_entries` has a unique `(plan_date, slot_id)` and cascades with the recipe/slot.
+- Default slots are inserted structurally; users may add/rename/delete slots. Deleting a slot removes its planned entries after confirmation.
+- Ingredient aliases are a comma-separated normalized list (trimmed, deduplicated case-insensitively, sorted) with a 20-alias cap. Location and expiry are optional; expiry is a local date.
+- `supplement_intakes` has a unique `(supplement_id, taken_on)` and cascades with the supplement. Intake notes are trimmed. One mark per supplement/date is intentional in this version.
+- There is no stock-movement ledger in migration 7; stock is the current quantity plus explicit deduction operations. Ingredient stock editing also does not create an audit row in this version.
 
-- Dark theme default; colors come from `theme.rs`/`ui.rs` (except model-level priority/status semantics).
-- All destructive actions use `confirm.rs` dialogs showing the record name where practical.
-- Unavailable widgets/modules are honest about their state; planned pages do not pretend to store data.
-- Home layout is responsive; full-width widgets flush rows.
-- AI panel is optional and can be toggled from the top bar or Ctrl+J.
-- No code in this workspace uses a WebView, React, Electron or JavaScript.
+### Inventory (migration 8)
 
-## 4. Data flow
+`inventory_items(id, name, kind, category, description, quantity, unit, location, min_quantity, notes, manufacturer, model, part_number, package, purchase_date, purchase_price, purchase_source, datasheet_url, created_at, updated_at)`
+`inventory_maintenance(id, item_id, performed_on, description, cost, next_due_on, created_at)`
 
-```text
-UI view/editor
-  → PccApp action/cache
-    → pcc-life / pcc-tasks service
-      → repository trait
-        → pcc-storage SQLite repository
-          → SQLite
+- Kind: tool/equipment/component/consumable/other.
+- Quantity/threshold non-negative; cost non-negative; next maintenance date not before performed date.
+- Purchase price is non-negative when present; purchase date is optional local date. Datasheet URL must be http(s) when present.
+- Maintenance cascades with its item. Low stock is derived, not stored.
+- Part/purchase fields are stored on the item. The item QR payload is derived from id, name, part number, location, quantity and unit; no QR data is stored.
+
+## 5. Task filter semantics
+
+`TaskFilter` supports:
+
+- status: open/completed/all;
+- due: any/today/this Monday–Sunday week/upcoming/overdue/no-date;
+- optional list, category, priority, tag;
+- case-insensitive search over title/notes;
+- optional SQL limit.
+
+Open tasks order by nulls-last due date, priority, then creation. Completed history orders by completion time descending. Saved views store a base kind plus optional search/category/priority/tag; the app applies the resulting filter.
+
+## 6. Configuration file
+
+Default path: `~/.config/personal-command-center/config.toml`.
+
+Abridged current shape:
+
+```toml
+schema_version = 2
+
+[appearance]
+theme = "dark"
+accent = "teal"
+density = "comfortable"
+
+[window]
+width = 1440.0
+height = 900.0
+start_maximized = true
+
+[navigation]
+last_module = "home"
+
+[[navigation.modules]]
+id = "home"
+visible = true
+# every registered module, in order
+
+[[dashboard.widgets]]
+id = "quick_capture"
+enabled = true
+size = "full"
+# every registered widget, in order
+
+[ai]
+panel_open = false
+provider = "deepseek"
+endpoint = "https://api.deepseek.com"
+model = "deepseek-chat"
+
+[backup]
+auto_backup = true
+interval_hours = 24
+
+[startup]
+launch_at_login = false
+
+[journal]
+prompts = ["What did I accomplish today?", "What did I learn?", "What problems did I encounter?", "What should I do tomorrow?", "Additional notes"]
+
+[shortcuts]
+search = "Ctrl+K"
+new_task = "Ctrl+Shift+N"
+ai_panel = "Ctrl+J"
+settings = "Ctrl+Comma"
+modules = ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", "Ctrl+7", "Ctrl+8", "Ctrl+9"]
 ```
 
-- `data_version` increments after mutations; module caches reload against it.
-- Some caches also key on selected item/settings (e.g., selected project detail, visible calendar range, recipe plan).
-- Journal autosave updates its own entry cache and does not require a global `data_version` bump on every keystroke.
-- The AI chat is in memory only; it does not touch SQLite.
-- Saved views reload through the task repository when `data_version` changes.
+Properties:
 
-## 5. Schema and module extension recipe
+- Every field has a serde default; sections can be missing.
+- Unknown module/widget ids are preserved; missing built-ins are appended.
+- Essential modules are always visible. Unavailable widgets are forced disabled.
+- Schema 2 upgrades from schema 1 by enabling newly available Home widgets (goal progress, journal, active projects, active timer, upcoming events, daily routines, meal plan, stock alerts) once, preserving order/width. Unknown ids remain preserved.
+- Schema 3 adds `[shortcuts]` with global binding defaults; a schema-2 config receives the defaults on normalization. Missing/empty module bindings are filled to nine entries. Invalid or duplicate bindings are reported in Settings and fall back/first-match at runtime.
+- Schema 4 enables the Wellness rhythm and Recent activity Home widgets once for configs older than schema 4. Later user choices are respected. Both widgets are derived from existing local records; no recent-activity table is stored.
+- A schema newer than this build is refused.
+- Malformed files are not overwritten; the app uses in-memory defaults, disables saving and shows a warning.
+- Saves are atomic (temp → sync → rename), mode 0600 on Unix, debounced and flushed on exit.
+- AI keys are not part of this file. `external_requests_enabled` remains in the schema for compatibility but is not used to trigger requests; the app always requires an explicit Send.
+- The endpoint must be an `http://` or `https://` URL. A key-like value is masked in Settings and rejected as an endpoint; the app offers an explicit move-to-session-key action and resets the endpoint to the provider default.
+- Session API keys live only in memory in `SessionCredentialStore`.
 
-1. Define acceptance cases and the user-visible behavior.
-2. Add domain models/validation and a repository trait in the owning domain crate.
-3. Add an append-only migration and test migration/upgrade behavior.
-4. Implement the repository with transactions and FK handling.
-5. Implement service methods and tests.
-6. Add cache state and load keys in `pcc-app`.
-7. Add views/dialogs, empty/loading/error states, and deletion confirmations.
-8. Add Home widget/registry entry only if a real data-backed widget exists.
-9. Update module READMEs, `DATA_MODEL.md`, `IMPLEMENTATION_STATUS.md`, `AI_CONTEXT.md` and registry docs.
-10. Run format/check/clippy/tests and a launch smoke test.
+## 7. Backup and recovery
 
-## 6. Security boundaries
+- Backups are standalone SQLite files: `pcc-backup-YYYYMMDD-HHMMSS.sqlite3` with collision suffix.
+- Process: refuse overwrite → write to `.partial` → close → `PRAGMA integrity_check` → publish only on `ok` → atomic rename.
+- Automatic backups run at startup when enabled and older than the interval (default 24 hours).
+- Manual backup runs from Settings. There is no retention UI yet.
+- WAL contents are included through SQLite's backup API.
+- Settings lists backups and offers a confirmed restore. Restore validates the source with an integrity check and a schema-version check, creates a safety backup of the current database, copies the source into the live connection, runs pending migrations, and verifies integrity. A failed final check attempts to restore the safety copy.
+- Restore refuses in-memory databases, non-PCC SQLite files, newer-schema backups, the live database path, and while a backup or integrity worker is active. The app shows a blocked restore screen until it finishes.
+- Manual restore while the app is closed remains possible by replacing the database with a verified backup.
 
-- API keys: session memory only; no TOML, logs, source, errors; no background AI requests.
-- Git: read-only, root-only, no network/auth prompts; no remote management.
-- Updates: explicit check/download, required checksums, confirmation before install; source builds cannot self-replace.
-- Filesystem: user-owned XDG directories, mode-0600 config, no sudo, no system package installs.
-- Distribution uninstall preserves databases/config/backups/attachments.
+## 8. Eframe state
+
+`window-state.ron` is owned by eframe and stores window geometry, scale, maximized/fullscreen and egui memory. First launch can maximize once when no state exists. This is not a data backup.
+
+## 9. Autostart entry
+
+`$XDG_CONFIG_HOME/autostart/personal-command-center.desktop` contains standard desktop-entry fields and the marker `X-PCC-Managed=true`. The service refuses to overwrite/delete unmanaged files. Disabling removes only its own entry. Hyprland support is a copyable snippet; the app never edits Hyprland configuration.
+
+## 10. Integrity and limitations
+
+- `PRAGMA integrity_check` runs in the background from Settings.
+- Backup creation verifies integrity before publish.
+- Migration failures roll back.
+- Invalid config files are protected from overwrite.
+- No encryption at rest. Protect the filesystem account and backups.
+- API keys are not written to the database or configuration; the AI chat transcript is in memory only.

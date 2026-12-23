@@ -32,7 +32,7 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | Module | Intended role | Current state |
 | --- | --- | --- |
 | Home | Configurable overview of tasks, goals, projects, routines, meals, stock and derived activity | Available for all implemented data-backed widgets |
-| Planning | Tasks, goals, lists, priorities, deadlines, history and saved views | Available |
+| Planning | Tasks, goals, lists, priorities, deadlines, history, saved views, bulk actions and shared tags | Available |
 | Calendar | Local events, recurrence, in-app reminders, task due dates and navigation | Available for the in-app scope; external sync missing |
 | Wellness | Custom daily/weekly routines and completion history | Available |
 | Kitchen | Ingredients with aliases/location/expiry, recipes/scaling, meal plans, supplements/history and shopping | Available for documented scope; no photos |

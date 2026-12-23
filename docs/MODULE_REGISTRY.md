@@ -28,7 +28,7 @@ Current registry (default order):
 | Id | Name | Icon | Default visible | Essential | Status | Phase | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `home` | Home | ⌂ | yes | yes | Available | Phase 1 | Implemented data-backed widgets. |
-| `planning` | Planning | ✓ | yes | no | Available | Phase 2 | Tasks, goals, milestones and saved views. |
+| `planning` | Planning | ✓ | yes | no | Available | Phase 2 | Tasks, goals, milestones, saved views, bulk actions and shared tags. |
 | `calendar` | Calendar | ▦ | yes | no | Available | Phase 4 | Events, recurrence, views, task due dates and in-app reminders; no external sync. |
 | `wellness` | Wellness | ♡ | yes | no | Available | Phase 4 | Daily/weekly routines and completion history. |
 | `kitchen` | Kitchen | ◉ | yes | no | Available | Phase 5 | Pantry with aliases/expiry, recipes/scaling, meal plan, supplements/history and shopping. |

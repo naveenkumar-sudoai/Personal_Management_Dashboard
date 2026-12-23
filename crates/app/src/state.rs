@@ -23,8 +23,8 @@ use pcc_storage::{
     SqliteTaskRepository, SqliteWellnessRepository,
 };
 use pcc_tasks::{
-    DueFilter, SavedTaskView, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList,
-    TaskListId, TaskPriority, TaskService, TaskStatusFilter,
+    DueFilter, SavedTaskView, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskId,
+    TaskList, TaskListId, TaskPriority, TaskService, TaskStatusFilter,
 };
 
 /// Runtime services available once the database has opened successfully.
@@ -74,6 +74,7 @@ pub(crate) struct TaskSummary {
     pub(crate) lists: Vec<TaskList>,
     pub(crate) categories: Vec<TaskCategory>,
     pub(crate) tags: Vec<String>,
+    pub(crate) all_tags: Vec<String>,
     pub(crate) counts: TaskCounts,
     pub(crate) today_tasks: Vec<Task>,
     pub(crate) upcoming_tasks: Vec<Task>,
@@ -94,6 +95,7 @@ impl TaskSummary {
             .map(|list| list.id);
         let categories = tasks.categories()?;
         let tags = tasks.tags()?;
+        let all_tags = tasks.all_tags()?;
         let counts = tasks.counts(today)?;
         let today_tasks = tasks.tasks(
             &TaskFilter {
@@ -125,6 +127,7 @@ impl TaskSummary {
             lists,
             categories,
             tags,
+            all_tags,
             counts,
             today_tasks,
             upcoming_tasks,
@@ -241,6 +244,8 @@ pub(crate) struct PlanningState {
     pub(crate) loaded_key: Option<PlanningLoadedKey>,
     pub(crate) saved_views: Vec<SavedTaskView>,
     pub(crate) saved_views_version: Option<u64>,
+    pub(crate) bulk_mode: bool,
+    pub(crate) bulk_selected: HashSet<TaskId>,
 }
 
 impl Default for PlanningState {
@@ -256,6 +261,8 @@ impl Default for PlanningState {
             loaded_key: None,
             saved_views: Vec::new(),
             saved_views_version: None,
+            bulk_mode: false,
+            bulk_selected: HashSet::new(),
         }
     }
 }
@@ -285,6 +292,12 @@ impl PlanningState {
         self.category_filter = None;
         self.priority_filter = None;
         self.tag_filter = None;
+    }
+
+    /// Drop bulk selections that are no longer visible in the current task list.
+    pub(crate) fn prune_selection(&mut self) {
+        let visible: HashSet<_> = self.tasks.iter().map(|task| task.id).collect();
+        self.bulk_selected.retain(|id| visible.contains(id));
     }
 
     /// Drop filters that refer to records which no longer exist.

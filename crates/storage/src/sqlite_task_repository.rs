@@ -339,7 +339,8 @@ fn remove_unused_tags(transaction: &Transaction<'_>) -> Result<()> {
     transaction
         .execute(
             "DELETE FROM tags
-             WHERE NOT EXISTS (SELECT 1 FROM task_tags WHERE task_tags.tag_id = tags.id)",
+             WHERE NOT EXISTS (SELECT 1 FROM task_tags WHERE task_tags.tag_id = tags.id)
+               AND NOT EXISTS (SELECT 1 FROM journal_entry_tags WHERE journal_entry_tags.tag_id = tags.id)",
             [],
         )
         .map_err(|error| db_error("remove unused tags", error))?;
@@ -623,7 +624,11 @@ impl TaskRepository for SqliteTaskRepository {
     fn tags(&self) -> Result<Vec<String>> {
         self.database.with_connection(|connection| {
             let mut statement = connection
-                .prepare("SELECT name FROM tags ORDER BY name COLLATE NOCASE ASC")
+                .prepare(
+                    "SELECT DISTINCT tags.name FROM tags
+                     INNER JOIN task_tags ON task_tags.tag_id = tags.id
+                     ORDER BY tags.name COLLATE NOCASE ASC",
+                )
                 .map_err(|error| db_error("prepare tag list", error))?;
             let tags = statement
                 .query_map([], |row| row.get::<_, String>(0))
@@ -631,6 +636,135 @@ impl TaskRepository for SqliteTaskRepository {
                 .collect::<rusqlite::Result<Vec<_>>>()
                 .map_err(|error| db_error("read tags", error))?;
             Ok(tags)
+        })
+    }
+
+    fn all_tags(&self) -> Result<Vec<String>> {
+        self.database.with_connection(|connection| {
+            let mut statement = connection
+                .prepare("SELECT name FROM tags ORDER BY name COLLATE NOCASE ASC")
+                .map_err(|error| db_error("prepare all tag list", error))?;
+            let tags = statement
+                .query_map([], |row| row.get::<_, String>(0))
+                .map_err(|error| db_error("query all tags", error))?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(|error| db_error("read all tags", error))?;
+            Ok(tags)
+        })
+    }
+
+    fn rename_tag(&self, old: &str, new: &str) -> Result<()> {
+        self.database.with_connection(|connection| {
+            let transaction = connection
+                .transaction()
+                .map_err(|error| db_error("start tag rename", error))?;
+            let old_id: Option<String> = transaction
+                .query_row(
+                    "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
+                    params![old],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|error| db_error("find tag to rename", error))?;
+            let Some(old_id) = old_id else {
+                return Err(PccError::not_found("That tag no longer exists."));
+            };
+            let new_id: Option<String> = transaction
+                .query_row(
+                    "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
+                    params![new],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|error| db_error("find target tag", error))?;
+            match new_id {
+                Some(new_id) if new_id == old_id => {
+                    transaction
+                        .execute(
+                            "UPDATE tags SET name = ?1 WHERE id = ?2",
+                            params![new, old_id],
+                        )
+                        .map_err(|error| db_error("rename tag case", error))?;
+                }
+                Some(new_id) => {
+                    transaction
+                        .execute(
+                            "INSERT OR IGNORE INTO task_tags (task_id, tag_id)
+                             SELECT task_id, ?1 FROM task_tags WHERE tag_id = ?2",
+                            params![new_id, old_id],
+                        )
+                        .map_err(|error| db_error("merge task tags", error))?;
+                    transaction
+                        .execute("DELETE FROM task_tags WHERE tag_id = ?1", params![old_id])
+                        .map_err(|error| db_error("clear old task tags", error))?;
+                    transaction
+                        .execute(
+                            "INSERT OR IGNORE INTO journal_entry_tags (entry_id, tag_id)
+                             SELECT entry_id, ?1 FROM journal_entry_tags WHERE tag_id = ?2",
+                            params![new_id, old_id],
+                        )
+                        .map_err(|error| db_error("merge journal tags", error))?;
+                    transaction
+                        .execute(
+                            "DELETE FROM journal_entry_tags WHERE tag_id = ?1",
+                            params![old_id],
+                        )
+                        .map_err(|error| db_error("clear old journal tags", error))?;
+                    transaction
+                        .execute("DELETE FROM tags WHERE id = ?1", params![old_id])
+                        .map_err(|error| db_error("delete merged tag", error))?;
+                }
+                None => {
+                    transaction
+                        .execute(
+                            "UPDATE tags SET name = ?1 WHERE id = ?2",
+                            params![new, old_id],
+                        )
+                        .map_err(|error| db_error("rename tag", error))?;
+                }
+            }
+            transaction
+                .execute(
+                    "UPDATE saved_task_views SET tag = ?1 WHERE tag = ?2 COLLATE NOCASE",
+                    params![new, old],
+                )
+                .map_err(|error| db_error("update saved view tag", error))?;
+            transaction
+                .commit()
+                .map_err(|error| db_error("commit tag rename", error))?;
+            Ok(())
+        })
+    }
+
+    fn delete_tag(&self, name: &str) -> Result<()> {
+        self.database.with_connection(|connection| {
+            let transaction = connection
+                .transaction()
+                .map_err(|error| db_error("start tag delete", error))?;
+            let tag_id: Option<String> = transaction
+                .query_row(
+                    "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
+                    params![name],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|error| db_error("find tag to delete", error))?;
+            let Some(tag_id) = tag_id else {
+                return Err(PccError::not_found("That tag no longer exists."));
+            };
+            transaction
+                .execute(
+                    "UPDATE saved_task_views SET tag = NULL WHERE tag = ?1 COLLATE NOCASE",
+                    params![name],
+                )
+                .map_err(|error| db_error("clear saved view tag", error))?;
+            transaction
+                .execute("DELETE FROM tags WHERE id = ?1", params![tag_id])
+                .map_err(|error| db_error("delete tag", error))?;
+            transaction
+                .commit()
+                .map_err(|error| db_error("commit tag delete", error))?;
+            Ok(())
         })
     }
 

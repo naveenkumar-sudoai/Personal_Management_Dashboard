@@ -12,6 +12,7 @@ use crate::ui;
 pub(super) enum TaskRowAction {
     None,
     Toggle { id: TaskId, completed: bool },
+    Select { id: TaskId, selected: bool },
     Open(Task),
     Delete(Task),
 }
@@ -22,11 +23,22 @@ pub(super) fn task_row(
     palette: &Palette,
     categories: &[TaskCategory],
     today: NaiveDate,
+    selectable: bool,
+    selected: bool,
 ) -> TaskRowAction {
     let mut action = TaskRowAction::None;
     let completed = task.is_completed();
 
     ui.horizontal(|ui| {
+        if selectable {
+            let mut checked = selected;
+            if ui.checkbox(&mut checked, "").changed() {
+                action = TaskRowAction::Select {
+                    id: task.id,
+                    selected: checked,
+                };
+            }
+        }
         if ui::task_checkbox(ui, completed, palette).clicked() {
             action = TaskRowAction::Toggle {
                 id: task.id,
