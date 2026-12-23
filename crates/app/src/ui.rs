@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use eframe::egui::{
     self, Align, Align2, Button, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Frame,
-    Layout, Margin, Response, RichText, Sense, Shadow, Stroke, Ui,
+    Label, Layout, Margin, Response, RichText, Sense, Shadow, Stroke, Ui,
 };
 use pcc_core::ModuleStatus;
 
@@ -220,7 +220,7 @@ pub fn section_label(ui: &mut Ui, palette: &Palette, label: &str) {
     ui.label(
         RichText::new(label.to_ascii_uppercase())
             .size(9.5)
-            .color(palette.muted)
+            .color(palette.faint)
             .family(FontFamily::Monospace)
             .strong(),
     );
@@ -228,12 +228,138 @@ pub fn section_label(ui: &mut Ui, palette: &Palette, label: &str) {
 
 /// One-line card title with optional glyph.
 pub fn card_title(ui: &mut Ui, palette: &Palette, icon: &str, title: &str) {
-    ui.label(
-        RichText::new(format!("{icon}  {title}"))
-            .size(15.0)
-            .color(palette.text)
-            .strong(),
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.label(RichText::new(icon).size(13.0).color(palette.muted));
+        ui.label(
+            RichText::new(title)
+                .size(13.0)
+                .color(palette.title)
+                .strong(),
+        );
+    });
+}
+
+/// Card title where the title label is itself a click target for the card's primary action.
+pub fn card_title_clickable(ui: &mut Ui, palette: &Palette, icon: &str, title: &str) -> Response {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.label(RichText::new(icon).size(13.0).color(palette.muted));
+        ui.add(
+            Label::new(
+                RichText::new(title)
+                    .size(13.0)
+                    .color(palette.title)
+                    .strong(),
+            )
+            .sense(Sense::click()),
+        )
+        .on_hover_cursor(CursorIcon::PointingHand)
+    })
+    .inner
+}
+
+/// Compact, low-contrast text action. The arrow sits muted and brightens on hover.
+pub fn text_link(ui: &mut Ui, palette: &Palette, label: &str) -> Response {
+    let font = FontId::proportional(11.0);
+    let text_width = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font.clone(), palette.muted)
+        .size()
+        .x;
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(text_width + 18.0, 20.0), Sense::click());
+    let hover =
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.15);
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        painter.text(
+            rect.left_center(),
+            Align2::LEFT_CENTER,
+            label,
+            font,
+            mix_color(palette.muted, palette.text, hover),
+        );
+        painter.text(
+            rect.right_center(),
+            Align2::RIGHT_CENTER,
+            "→",
+            FontId::proportional(11.0),
+            with_alpha(palette.faint, (150.0 + 95.0 * hover) as u8),
+        );
+    }
+    response.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+/// Small neutral action chip used for lightweight create/open actions.
+pub fn chip_button(ui: &mut Ui, palette: &Palette, label: &str) -> Response {
+    ui.add(
+        Button::new(RichText::new(label).size(10.5).color(palette.muted))
+            .fill(palette.elevated)
+            .stroke(Stroke::new(1.0, palette.border))
+            .corner_radius(CornerRadius::same(6))
+            .min_size(egui::vec2(0.0, 24.0)),
+    )
+}
+
+/// Square icon action for the assistant composer.
+pub fn icon_button(
+    ui: &mut Ui,
+    palette: &Palette,
+    icon: &str,
+    tooltip: &str,
+    active: bool,
+    enabled: bool,
+) -> Response {
+    let text = RichText::new(icon).size(14.0).color(if active {
+        palette.on_accent
+    } else {
+        palette.muted
+    });
+    ui.add_enabled(
+        enabled,
+        Button::new(text)
+            .fill(if active {
+                palette.accent
+            } else {
+                palette.elevated
+            })
+            .stroke(Stroke::new(
+                1.0,
+                if active {
+                    palette.accent
+                } else {
+                    palette.border
+                },
+            ))
+            .corner_radius(CornerRadius::same(8))
+            .min_size(egui::vec2(28.0, 28.0)),
+    )
+    .on_hover_text(tooltip)
+}
+
+/// Show a standard card and add a quiet animated accent border while hovered.
+pub fn hover_card<R>(
+    ui: &mut Ui,
+    palette: &Palette,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let response = card(palette).show(ui, add_contents);
+    let hover = ui.ctx().animate_bool_with_time(
+        response.response.id.with("card_hover"),
+        response.response.hovered(),
+        0.15,
     );
+    if hover > 0.01 {
+        ui.painter().rect_stroke(
+            response.response.rect,
+            CornerRadius::same(14),
+            Stroke::new(1.0, with_alpha(palette.accent, (88.0 * hover) as u8)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    response
 }
 
 /// Small rounded metadata pill.
@@ -243,8 +369,30 @@ pub fn pill(ui: &mut Ui, text: &str, foreground: Color32, background: Color32) {
         .corner_radius(CornerRadius::same(5))
         .inner_margin(Margin::symmetric(7, 2))
         .show(ui, |ui| {
-            ui.label(RichText::new(text).size(10.5).color(foreground));
+            ui.label(RichText::new(text).size(10.0).color(foreground));
         });
+}
+
+/// Add a whole-card click target on top of a hover card. Used only where every
+/// inner action already has the same destination.
+pub fn card_click(ui: &mut Ui, response: &Response, palette: &Palette) -> bool {
+    let click = ui.interact(
+        response.rect,
+        response.id.with("card_click"),
+        Sense::click(),
+    );
+    let hover =
+        ui.ctx()
+            .animate_bool_with_time(click.id.with("card_hover_click"), click.hovered(), 0.15);
+    if hover > 0.01 {
+        ui.painter().rect_stroke(
+            response.rect,
+            CornerRadius::same(14),
+            Stroke::new(1.0, with_alpha(palette.accent, (88.0 * hover) as u8)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    click.clicked()
 }
 
 /// Parse a stored `#RRGGBB` list color, returning a safe fallback on bad data.
@@ -360,11 +508,6 @@ pub fn nav_item(
 
         let shift = 1.2 * hover_t;
         let icon_center = rect.left_center() + egui::vec2(16.0 + shift, 0.0);
-        painter.circle_filled(
-            icon_center,
-            14.0,
-            with_alpha(palette.accent, (24.0 * selected_t) as u8),
-        );
         let icon_color = mix_color(
             mix_color(palette.muted, palette.text, hover_t),
             palette.accent,

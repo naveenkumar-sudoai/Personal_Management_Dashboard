@@ -1,6 +1,6 @@
 //! Home dashboard with configurable, data-backed widgets.
 
-use chrono::{DateTime, Timelike, Utc};
+use chrono::{DateTime, Utc};
 use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Sense, Ui};
 use pcc_core::{
     INVENTORY_MODULE, JOURNAL_MODULE, KITCHEN_MODULE, PLANNING_MODULE, PROJECTS_MODULE,
@@ -18,6 +18,7 @@ struct RecentActivity {
     when: DateTime<Utc>,
     icon: &'static str,
     label: String,
+    category: &'static str,
     module: &'static str,
 }
 
@@ -36,95 +37,225 @@ impl PccApp {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 let mut customize = false;
-                let hour = chrono::Local::now().hour();
-                let greeting = match hour {
-                    0..=11 => "Good morning",
-                    12..=16 => "Good afternoon",
-                    _ => "Good evening",
-                };
-
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(
-                            RichText::new(greeting)
-                                .size(25.0)
-                                .color(palette.text)
-                                .strong(),
-                        );
-                        ui.label(
-                            RichText::new("Your day, at a glance.")
-                                .size(12.5)
-                                .color(palette.muted),
-                        );
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui::secondary_button(ui, "Customize dashboard").clicked() {
-                            customize = true;
-                        }
-                    });
-                });
-
-                ui.add_space(14.0);
-
-                if widgets.is_empty() {
-                    egui::Frame::new()
-                        .fill(palette.card)
-                        .stroke(egui::Stroke::new(1.0, palette.border))
-                        .corner_radius(egui::CornerRadius::same(12))
-                        .inner_margin(egui::Margin::symmetric(18, 18))
-                        .show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            ui::empty_state(
-                                ui,
-                                &palette,
-                                "▦",
-                                "Your dashboard is empty",
-                                "Enable a widget in Settings to bring useful information back to Home.",
-                            );
-                        });
-                    if ui::secondary_button(ui, "Open dashboard settings").clicked() {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui::text_link(ui, &palette, "Customize").clicked() {
                         customize = true;
                     }
+                });
+                ui.add_space(10.0);
+
+                if widgets.is_empty() {
+                    ui::hover_card(ui, &palette, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new("No widgets enabled")
+                                    .size(12.0)
+                                    .color(palette.muted),
+                            );
+                            if ui::chip_button(ui, &palette, "Customize").clicked() {
+                                customize = true;
+                            }
+                        });
+                    });
                 } else {
-                    self.render_dashboard_widgets(ui, &widgets, &palette);
+                    self.render_bento_home(ui, &widgets, &palette);
                 }
 
                 ui.add_space(18.0);
-
                 if customize {
                     self.navigate_to(SETTINGS_MODULE);
                 }
             });
     }
 
-    fn render_dashboard_widgets(
+    fn render_bento_home(
         &mut self,
         ui: &mut Ui,
         widgets: &[(String, WidgetSize)],
         palette: &Palette,
     ) {
-        let narrow = ui.available_width() < 820.0;
-        let mut index = 0;
-        while index < widgets.len() {
-            let (id, size) = &widgets[index];
-            if narrow || *size == WidgetSize::Full {
-                self.render_dashboard_widget(ui, id, palette);
-                index += 1;
+        let enabled = |id: &str| widgets.iter().any(|(candidate, _)| candidate == id);
+        let size_of = |id: &str| {
+            widgets
+                .iter()
+                .find(|(candidate, _)| candidate == id)
+                .map(|(_, size)| *size)
+        };
+        let order = |ids: &[&'static str]| -> Vec<&'static str> {
+            widgets
+                .iter()
+                .filter_map(|(id, _)| {
+                    ids.iter()
+                        .find(|candidate| **candidate == id.as_str())
+                        .copied()
+                })
+                .collect()
+        };
+
+        // Primary bento row: a large active-project hero with timer/journal stacked beside it.
+        let hero_right: Vec<&str> = ["active_timer", "journal_entry"]
+            .into_iter()
+            .filter(|id| enabled(id))
+            .collect();
+        if enabled("active_projects") && !hero_right.is_empty() {
+            let total = ui.available_width();
+            if total < 820.0 {
+                self.home_active_projects(ui, palette);
+                ui.add_space(12.0);
+                for id in &hero_right {
+                    self.render_dashboard_widget(ui, id, palette);
+                    ui.add_space(12.0);
+                }
             } else {
-                let first = id.clone();
-                let second = widgets
-                    .get(index + 1)
-                    .filter(|(_, second_size)| *second_size == WidgetSize::Half)
-                    .map(|(second_id, _)| second_id.clone());
-                ui.columns(2, |columns| {
-                    self.render_dashboard_widget(&mut columns[0], &first, palette);
-                    if let Some(second) = &second {
-                        self.render_dashboard_widget(&mut columns[1], second, palette);
+                let gap = 12.0;
+                let left_width = ((total - gap) * 0.64).max(340.0);
+                let right_width = (total - gap - left_width).max(240.0);
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    ui.vertical(|ui| {
+                        ui.set_width(left_width);
+                        self.home_active_projects(ui, palette);
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(right_width);
+                        for (index, id) in hero_right.iter().enumerate() {
+                            if index > 0 {
+                                ui.add_space(12.0);
+                            }
+                            self.render_dashboard_widget(ui, id, palette);
+                        }
+                    });
+                });
+                ui.add_space(12.0);
+            }
+        } else if enabled("active_projects") {
+            self.home_active_projects(ui, palette);
+            ui.add_space(12.0);
+        } else if !hero_right.is_empty() {
+            self.render_widget_row(ui, palette, &hero_right);
+            ui.add_space(12.0);
+        }
+
+        // Secondary compact row: goal progress and the next events.
+        let secondary = order(&["goal_progress", "upcoming_events"]);
+        if !secondary.is_empty() {
+            if secondary
+                .iter()
+                .any(|id| size_of(id) == Some(WidgetSize::Full))
+            {
+                for id in &secondary {
+                    self.render_dashboard_widget(ui, id, palette);
+                    ui.add_space(12.0);
+                }
+            } else {
+                self.render_widget_row(ui, palette, &secondary);
+                ui.add_space(12.0);
+            }
+        }
+
+        // Task focus: compact overview then today/upcoming task columns.
+        if enabled("task_summary") {
+            self.render_dashboard_widget(ui, "task_summary", palette);
+            ui.add_space(12.0);
+        }
+        let task_row = order(&["today_tasks", "upcoming_tasks"]);
+        if !task_row.is_empty() {
+            if task_row
+                .iter()
+                .any(|id| size_of(id) == Some(WidgetSize::Full))
+            {
+                for id in &task_row {
+                    self.render_dashboard_widget(ui, id, palette);
+                    ui.add_space(12.0);
+                }
+            } else {
+                self.render_widget_row(ui, palette, &task_row);
+                ui.add_space(12.0);
+            }
+        }
+
+        // Life modules: four dense metric tiles when space allows, otherwise 2x2/stacked.
+        let life = order(&[
+            "daily_routines",
+            "wellness_ritual",
+            "meal_plan",
+            "stock_alerts",
+        ]);
+        if !life.is_empty() {
+            if life.iter().any(|id| size_of(id) == Some(WidgetSize::Full)) {
+                for id in &life {
+                    self.render_dashboard_widget(ui, id, palette);
+                    ui.add_space(12.0);
+                }
+            } else if ui.available_width() >= 880.0 {
+                ui.columns(life.len(), |columns| {
+                    for (index, id) in life.iter().enumerate() {
+                        self.render_dashboard_widget(&mut columns[index], id, palette);
                     }
                 });
-                index += if second.is_some() { 2 } else { 1 };
+                ui.add_space(12.0);
+            } else {
+                for chunk in life.chunks(2) {
+                    if chunk.len() == 2 {
+                        ui.columns(2, |columns| {
+                            self.render_dashboard_widget(&mut columns[0], chunk[0], palette);
+                            self.render_dashboard_widget(&mut columns[1], chunk[1], palette);
+                        });
+                    } else {
+                        self.render_dashboard_widget(ui, chunk[0], palette);
+                    }
+                    ui.add_space(12.0);
+                }
             }
-            ui.add_space(12.0);
+        }
+
+        // Bottom strip: quick capture beside a compact recent-activity table.
+        let bottom_left = enabled("quick_capture");
+        let bottom_right = enabled("recent_activity");
+        if bottom_left && bottom_right {
+            let total = ui.available_width();
+            if total < 760.0 {
+                self.home_quick_capture(ui, palette);
+                ui.add_space(12.0);
+                self.home_recent_activity(ui, palette);
+            } else {
+                let gap = 12.0;
+                let left_width = ((total - gap) * 0.32).max(240.0);
+                let right_width = (total - gap - left_width).max(360.0);
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    ui.vertical(|ui| {
+                        ui.set_width(left_width);
+                        self.home_quick_capture(ui, palette);
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(right_width);
+                        self.home_recent_activity(ui, palette);
+                    });
+                });
+            }
+        } else if bottom_left {
+            self.home_quick_capture(ui, palette);
+        } else if bottom_right {
+            self.home_recent_activity(ui, palette);
+        }
+    }
+
+    fn render_widget_row(&mut self, ui: &mut Ui, palette: &Palette, ids: &[&'static str]) {
+        match ids {
+            [only] => self.render_dashboard_widget(ui, only, palette),
+            [left, right] => {
+                ui.columns(2, |columns| {
+                    self.render_dashboard_widget(&mut columns[0], left, palette);
+                    self.render_dashboard_widget(&mut columns[1], right, palette);
+                });
+            }
+            _ => {
+                for id in ids {
+                    self.render_dashboard_widget(ui, id, palette);
+                }
+            }
         }
     }
 
@@ -153,27 +284,22 @@ impl PccApp {
 
     fn home_quick_capture(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut submit = false;
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             card_header(ui, palette, "✎", "Quick capture", None);
-            ui.label(
-                RichText::new("Capture a task into Inbox. You can add dates and details later.")
-                    .size(11.5)
-                    .color(palette.muted),
-            );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let button_width = 112.0;
-                let field_width = (ui.available_width() - button_width - 8.0).max(160.0);
+                let button_width = 58.0;
+                let field_width = (ui.available_width() - button_width - 8.0).max(120.0);
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut self.home.quick_capture)
-                        .hint_text("What needs doing?")
+                        .hint_text("Capture a task…")
                         .desired_width(field_width),
                 );
                 if response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
                     submit = true;
                 }
-                if ui::primary_button(ui, palette, "Add to Inbox").clicked() {
+                if ui::chip_button(ui, palette, "+ Add").clicked() {
                     submit = true;
                 }
             });
@@ -192,32 +318,23 @@ impl PccApp {
         let mut open_today = false;
         let mut new_task = false;
 
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "◉", "Today's tasks", Some("View all")) {
                 open_today = true;
             }
             if tasks.is_empty() {
                 ui.add_space(6.0);
-                ui.label(
-                    RichText::new("Nothing is due today. That is a good place to be.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
-                ui.add_space(6.0);
-                if ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new("+ Add a task")
-                                .size(12.0)
-                                .color(palette.accent),
-                        )
-                        .frame(false),
-                    )
-                    .clicked()
-                {
-                    new_task = true;
-                }
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("No tasks due today")
+                            .size(11.5)
+                            .color(palette.muted),
+                    );
+                    if ui::chip_button(ui, palette, "+ Add task").clicked() {
+                        new_task = true;
+                    }
+                });
             } else {
                 for task in &tasks {
                     ui.add_space(6.0);
@@ -242,20 +359,8 @@ impl PccApp {
             }
             if overdue > 0 {
                 ui.add_space(8.0);
-                if ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new(format!(
-                                "{overdue} overdue task{} · review",
-                                if overdue == 1 { "" } else { "s" }
-                            ))
-                            .size(11.5)
-                            .color(palette.warning),
-                        )
-                        .frame(false),
-                    )
-                    .clicked()
-                {
+                let label = format!("{} overdue", overdue);
+                if ui::chip_button(ui, palette, &label).clicked() {
                     open_overdue = true;
                 }
             }
@@ -284,19 +389,25 @@ impl PccApp {
         let mut open_task: Option<Task> = None;
         let mut toggle: Option<TaskId> = None;
         let mut open_upcoming = false;
+        let mut open_new_task = false;
 
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "→", "Upcoming", Some("View all")) {
                 open_upcoming = true;
             }
             if tasks.is_empty() {
                 ui.add_space(6.0);
-                ui.label(
-                    RichText::new("No future dated tasks yet.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("No upcoming tasks")
+                            .size(11.5)
+                            .color(palette.muted),
+                    );
+                    if ui::chip_button(ui, palette, "+ Add task").clicked() {
+                        open_new_task = true;
+                    }
+                });
             } else {
                 for task in &tasks {
                     ui.add_space(6.0);
@@ -336,115 +447,144 @@ impl PccApp {
         if open_upcoming {
             self.go_to_planning(PlanningView::Upcoming);
         }
+        if open_new_task {
+            self.open_new_task();
+        }
     }
 
     fn home_goal_progress(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut open_goals = false;
+        let mut new_goal = false;
         let goals: Vec<_> = self
             .goal_state
             .goals
             .iter()
             .filter(|goal| goal.status == pcc_life::GoalStatus::Active)
-            .take(4)
+            .take(1)
             .cloned()
             .collect();
+        let active_count = self
+            .goal_state
+            .goals
+            .iter()
+            .filter(|goal| goal.status == pcc_life::GoalStatus::Active)
+            .count();
         let progress = self.goal_state.progress.clone();
         let today = self.current_date;
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "◎", "Goal progress", Some("View goals")) {
                 open_goals = true;
             }
-            if goals.is_empty() {
+            if let Some(goal) = goals.first() {
+                let goal_progress = progress.get(&goal.id).copied().unwrap_or_default();
                 ui.add_space(6.0);
-                ui.label(
-                    RichText::new("No active goals yet. Create one in Planning → Goals.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
-            } else {
-                for goal in &goals {
-                    let goal_progress = progress.get(&goal.id).copied().unwrap_or_default();
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(&goal.title)
-                                .size(12.5)
-                                .color(palette.text)
-                                .strong(),
-                        );
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if let Some(target) = goal.target_date {
-                                let (label, overdue) = formatting::due_text(target, today);
-                                ui.label(
-                                    RichText::new(format!("Target {label}")).size(10.5).color(
-                                        if overdue {
-                                            palette.warning
-                                        } else {
-                                            palette.muted
-                                        },
-                                    ),
-                                );
-                            }
-                        });
-                    });
-                    ui.add_space(3.0);
-                    ui.add(
-                        egui::ProgressBar::new(goal_progress.percent() as f32 / 100.0)
-                            .show_percentage()
-                            .desired_width(260.0)
-                            .fill(palette.accent),
-                    );
+                ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new(format!(
-                            "{}/{} milestones · {}/{} linked tasks",
-                            goal_progress.milestone_completed,
-                            goal_progress.milestone_total,
-                            goal_progress.task_completed,
-                            goal_progress.task_total
-                        ))
-                        .size(10.5)
-                        .color(palette.muted),
+                        RichText::new(&goal.title)
+                            .size(12.5)
+                            .color(palette.text)
+                            .strong(),
                     );
-                }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if active_count > 1 {
+                            ui::pill(
+                                ui,
+                                &format!("+{} active", active_count - 1),
+                                palette.muted,
+                                palette.elevated,
+                            );
+                        }
+                        if let Some(target) = goal.target_date {
+                            let (label, overdue) = formatting::due_text(target, today);
+                            ui::pill(
+                                ui,
+                                &format!("Target {label}"),
+                                if overdue {
+                                    palette.warning
+                                } else {
+                                    palette.muted
+                                },
+                                palette.elevated,
+                            );
+                        }
+                    });
+                });
+                ui.add_space(6.0);
+                ui.add(
+                    egui::ProgressBar::new(goal_progress.percent() as f32 / 100.0)
+                        .desired_width(ui.available_width())
+                        .fill(palette.accent),
+                );
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui::pill(
+                        ui,
+                        &format!(
+                            "{}/{} milestones",
+                            goal_progress.milestone_completed, goal_progress.milestone_total
+                        ),
+                        palette.muted,
+                        palette.elevated,
+                    );
+                    ui::pill(
+                        ui,
+                        &format!(
+                            "{}/{} linked",
+                            goal_progress.task_completed, goal_progress.task_total
+                        ),
+                        palette.muted,
+                        palette.elevated,
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui::chip_button(ui, palette, "+ Set goal").clicked() {
+                            new_goal = true;
+                        }
+                    });
+                });
+            } else {
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui::pill(ui, "0 active", palette.muted, palette.elevated);
+                    if ui::chip_button(ui, palette, "+ Set goal").clicked() {
+                        new_goal = true;
+                    }
+                });
             }
         });
         if open_goals {
             self.go_to_goals();
+        }
+        if new_goal {
+            self.open_new_goal();
         }
     }
 
     fn home_upcoming_events(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut open_calendar = false;
         let mut open_event = None;
+        let mut new_event = false;
         let today = self.current_date;
         let events: Vec<_> = self.calendar.upcoming.iter().take(4).cloned().collect();
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "▦", "Upcoming events", Some("View calendar")) {
                 open_calendar = true;
             }
-            if events.is_empty() {
+            if let Some(occurrence) = events.first() {
+                let (day_label, _) = formatting::due_text(occurrence.date, today);
+                let time = occurrence
+                    .event
+                    .start_minute
+                    .map(|minute| format!("{:02}:{:02} ", minute / 60, minute % 60))
+                    .unwrap_or_default();
+                let reminder = if occurrence.event.reminder_minutes_before.is_some() {
+                    "⏰ "
+                } else {
+                    ""
+                };
                 ui.add_space(6.0);
-                ui.label(
-                    RichText::new("No events in the next week. Create one in Calendar.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
-            } else {
-                for occurrence in &events {
-                    let (day_label, _) = formatting::due_text(occurrence.date, today);
-                    let time = occurrence
-                        .event
-                        .start_minute
-                        .map(|minute| format!("{:02}:{:02} ", minute / 60, minute % 60))
-                        .unwrap_or_default();
-                    ui.add_space(6.0);
-                    let reminder = if occurrence.event.reminder_minutes_before.is_some() {
-                        "⏰ "
-                    } else {
-                        ""
-                    };
+                ui.horizontal(|ui| {
                     let label = format!("{day_label} · {time}{reminder}{}", occurrence.event.title);
                     if ui
                         .add(
@@ -457,7 +597,29 @@ impl PccApp {
                     {
                         open_event = Some(occurrence.event.clone());
                     }
-                }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if events.len() > 1 {
+                            ui::pill(
+                                ui,
+                                &format!("+{} more", events.len() - 1),
+                                palette.muted,
+                                palette.elevated,
+                            );
+                        }
+                    });
+                });
+            } else {
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("No events this week")
+                            .size(11.5)
+                            .color(palette.muted),
+                    );
+                    if ui::chip_button(ui, palette, "+ Add event").clicked() {
+                        new_event = true;
+                    }
+                });
             }
         });
         if open_calendar {
@@ -465,6 +627,9 @@ impl PccApp {
         }
         if let Some(event) = open_event {
             self.open_event_editor(&event);
+        }
+        if new_event {
+            self.open_new_event(today);
         }
     }
 
@@ -477,7 +642,7 @@ impl PccApp {
             .iter()
             .find(|entry| entry.entry_date == today)
             .cloned();
-        ui::card(palette).show(ui, |ui| {
+        let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "✎", "Journal", Some("Open journal")) {
                 open = true;
@@ -488,7 +653,7 @@ impl PccApp {
                     if !entry.title.trim().is_empty() {
                         ui.label(
                             RichText::new(entry.title.trim())
-                                .size(13.0)
+                                .size(12.5)
                                 .color(palette.text)
                                 .strong(),
                         );
@@ -499,22 +664,26 @@ impl PccApp {
                         .find(|line| !line.trim().is_empty())
                         .unwrap_or("")
                         .chars()
-                        .take(160)
+                        .take(110)
                         .collect();
                     if !preview.is_empty() {
-                        ui.label(RichText::new(preview).size(11.5).color(palette.muted));
+                        ui.label(RichText::new(preview).size(11.0).color(palette.muted));
                     }
                 }
                 _ => {
-                    ui.add_space(5.0);
-                    ui.label(
-                        RichText::new("Today's journal is still blank. Capture the day.")
-                            .size(12.0)
-                            .color(palette.muted),
-                    );
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui::pill(ui, "Not logged today", palette.muted, palette.elevated);
+                        if ui::chip_button(ui, palette, "Open journal").clicked() {
+                            open = true;
+                        }
+                    });
                 }
             }
         });
+        if ui::card_click(ui, &card.response, palette) {
+            open = true;
+        }
         if open {
             self.go_to_journal(today);
         }
@@ -523,6 +692,8 @@ impl PccApp {
     fn home_active_projects(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut open_projects = false;
         let mut open_project = None;
+        let mut start_timer = None;
+        let mut new_project = false;
         let projects: Vec<_> = self
             .projects
             .projects
@@ -531,45 +702,130 @@ impl PccApp {
             .take(4)
             .cloned()
             .collect();
-        ui::card(palette).show(ui, |ui| {
+        let running_id = self
+            .projects
+            .active_session
+            .as_ref()
+            .map(|session| session.project_id);
+        let paused_id = self
+            .projects
+            .paused_timer
+            .as_ref()
+            .map(|paused| paused.project_id);
+        let timer_busy = running_id.is_some() || paused_id.is_some();
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "◈", "Active projects", Some("View projects")) {
                 open_projects = true;
             }
             if projects.is_empty() {
-                ui.add_space(5.0);
-                ui.label(
-                    RichText::new("No active projects. Create one in Projects.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
-                return;
-            }
-            for project in &projects {
                 ui.add_space(6.0);
-                let title = format!(
-                    "{} · {}/{} milestones",
-                    project.name,
-                    project.completed_milestones(),
-                    project.milestones.len()
-                );
-                if ui
-                    .add(
-                        Label::new(RichText::new(title).size(12.0).color(palette.text))
-                            .sense(Sense::click())
-                            .truncate(),
-                    )
-                    .on_hover_text("Open project")
-                    .clicked()
-                {
-                    open_project = Some(project.id);
-                }
-                if let Some(target) = project.target_date {
+                ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new(format!("Target {}", target.format("%d %b %Y")))
-                            .size(10.5)
+                        RichText::new("No active projects")
+                            .size(11.5)
                             .color(palette.muted),
                     );
+                    if ui::chip_button(ui, palette, "+ New project").clicked() {
+                        new_project = true;
+                    }
+                });
+                return;
+            }
+            if let Some(project) = projects.first() {
+                let completed = project.completed_milestones();
+                let total = project.milestones.len();
+                let ratio = if total == 0 {
+                    0.0
+                } else {
+                    completed as f32 / total as f32
+                };
+                ui.add_space(8.0);
+                let title = ui.add(
+                    Label::new(
+                        RichText::new(&project.name)
+                            .size(20.0)
+                            .color(palette.strong)
+                            .strong(),
+                    )
+                    .sense(Sense::click())
+                    .wrap(),
+                );
+                if title.on_hover_text("Open project").clicked() {
+                    open_project = Some(project.id);
+                }
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui::pill(
+                        ui,
+                        &format!("{completed}/{total} milestones"),
+                        palette.muted,
+                        palette.elevated,
+                    );
+                    if let Some(target) = project.target_date {
+                        ui::pill(
+                            ui,
+                            &format!("Target {}", target.format("%d %b %Y")),
+                            palette.muted,
+                            palette.elevated,
+                        );
+                    }
+                    if running_id == Some(project.id) {
+                        ui::pill(ui, "Timer running", palette.accent, palette.accent_soft);
+                    } else if paused_id == Some(project.id) {
+                        ui::pill(ui, "Paused", palette.warning, palette.elevated);
+                    }
+                });
+                ui.add_space(8.0);
+                ui.add(
+                    egui::ProgressBar::new(ratio)
+                        .desired_width(ui.available_width())
+                        .fill(palette.accent),
+                );
+                ui.add_space(8.0);
+                if !timer_busy && ui::chip_button(ui, palette, "Start timer").clicked() {
+                    start_timer = Some(project.id);
+                }
+                if projects.len() > 1 {
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.add_space(2.0);
+                    for extra in projects.iter().skip(1) {
+                        ui.add_space(2.0);
+                        let extra_title = format!(
+                            "{} · {}/{} milestones",
+                            extra.name,
+                            extra.completed_milestones(),
+                            extra.milestones.len()
+                        );
+                        if ui
+                            .add(
+                                Label::new(
+                                    RichText::new(extra_title).size(11.0).color(palette.muted),
+                                )
+                                .sense(Sense::click())
+                                .truncate(),
+                            )
+                            .on_hover_text("Open project")
+                            .clicked()
+                        {
+                            open_project = Some(extra.id);
+                        }
+                    }
+                    if self
+                        .projects
+                        .projects
+                        .iter()
+                        .filter(|project| project.status == pcc_life::ProjectStatus::Active)
+                        .count()
+                        > projects.len()
+                    {
+                        ui.label(
+                            RichText::new("More active projects in Projects")
+                                .size(10.0)
+                                .color(palette.faint),
+                        );
+                    }
                 }
             }
         });
@@ -579,11 +835,18 @@ impl PccApp {
         if let Some(project) = open_project {
             self.go_to_projects(Some(project));
         }
+        if let Some(project) = start_timer {
+            self.start_project_timer(project);
+        }
+        if new_project {
+            self.open_new_project();
+        }
     }
 
     fn home_wellness(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut open_wellness = false;
         let mut toggle = None;
+        let mut new_routine = false;
         let today = self.current_date;
         let routines: Vec<_> = self
             .wellness
@@ -594,29 +857,61 @@ impl PccApp {
             .cloned()
             .collect();
         let logs = self.wellness.today_logs.clone();
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "♡", "Wellness", Some("View routines")) {
+            if card_header(ui, palette, "♡", "Wellness", Some("View")) {
                 open_wellness = true;
             }
             if routines.is_empty() {
-                ui.add_space(5.0);
-                ui.label(
-                    RichText::new("No routines scheduled for today.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("No routines today")
+                            .size(11.5)
+                            .color(palette.muted),
+                    );
+                    if ui::chip_button(ui, palette, "+ Routine").clicked() {
+                        new_routine = true;
+                    }
+                });
                 return;
             }
-            for routine in &routines {
+            let done = routines
+                .iter()
+                .filter(|routine| logs.iter().any(|log| log.routine_id == routine.id))
+                .count();
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("{done}/{}", routines.len()))
+                        .size(18.0)
+                        .color(palette.strong)
+                        .strong(),
+                );
+                ui.label(RichText::new("done").size(10.0).color(palette.faint));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui::chip_button(ui, palette, "+ Routine").clicked() {
+                        new_routine = true;
+                    }
+                });
+            });
+            ui.add_space(2.0);
+            for routine in routines.iter().take(3) {
                 let mut completed = logs.iter().any(|log| log.routine_id == routine.id);
-                ui.add_space(4.0);
+                ui.add_space(2.0);
                 if ui
-                    .checkbox(&mut completed, RichText::new(&routine.name).size(12.0))
+                    .checkbox(&mut completed, RichText::new(&routine.name).size(11.5))
                     .changed()
                 {
                     toggle = Some((routine.id, completed));
                 }
+            }
+            if routines.len() > 3 {
+                ui.label(
+                    RichText::new(format!("+{} more", routines.len() - 3))
+                        .size(10.0)
+                        .color(palette.faint),
+                );
             }
         });
         if open_wellness {
@@ -624,6 +919,9 @@ impl PccApp {
         }
         if let Some((routine_id, completed)) = toggle {
             self.set_routine_completed_today(routine_id, completed);
+        }
+        if new_routine {
+            self.open_new_routine();
         }
     }
 
@@ -639,9 +937,9 @@ impl PccApp {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_secs(1));
         }
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "◷", "Active timer", Some("View projects")) {
+            if card_header(ui, palette, "◷", "Timer", Some("View projects")) {
                 open_projects = true;
             }
             match session {
@@ -661,27 +959,38 @@ impl PccApp {
                     let hours = elapsed / 3600;
                     let minutes = (elapsed % 3600) / 60;
                     let seconds = elapsed % 60;
-                    ui.add_space(5.0);
+                    ui.add_space(6.0);
                     if ui
                         .add(
-                            Label::new(RichText::new(name).size(13.0).color(palette.text).strong())
-                                .sense(Sense::click()),
+                            Label::new(RichText::new(name).size(12.5).color(palette.text).strong())
+                                .sense(Sense::click())
+                                .truncate(),
                         )
                         .on_hover_text("Open project")
                         .clicked()
                     {
                         open_project = Some(session.project_id);
                     }
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
+                        let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), Sense::hover());
+                        let pulse = 0.5 + 0.5 * (ui.input(|input| input.time) as f32 * 3.0).sin();
+                        ui.painter().circle_filled(
+                            dot.center(),
+                            3.5,
+                            ui::with_alpha(palette.accent, (28.0 + 50.0 * pulse) as u8),
+                        );
+                        ui.painter()
+                            .circle_filled(dot.center(), 1.8, palette.accent);
                         ui.label(
                             RichText::new(format!("{hours:02}:{minutes:02}:{seconds:02}"))
-                                .size(18.0)
-                                .color(palette.accent)
+                                .size(20.0)
+                                .color(palette.strong)
                                 .strong()
                                 .monospace(),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.small_button("Stop timer").clicked() {
+                            if ui::chip_button(ui, palette, "Stop").clicked() {
                                 stop = Some(session.id);
                             }
                         });
@@ -697,48 +1006,41 @@ impl PccApp {
                         let name = project
                             .map(|project| project.name.as_str())
                             .unwrap_or("Deleted project");
-                        ui.add_space(5.0);
+                        ui.add_space(6.0);
                         if ui
                             .add(
                                 Label::new(
-                                    RichText::new(name).size(13.0).color(palette.text).strong(),
+                                    RichText::new(name).size(12.5).color(palette.text).strong(),
                                 )
-                                .sense(Sense::click()),
+                                .sense(Sense::click())
+                                .truncate(),
                             )
                             .on_hover_text("Open project")
                             .clicked()
                         {
                             open_project = Some(paused.project_id);
                         }
+                        ui.add_space(5.0);
                         ui.horizontal(|ui| {
-                            ui.label(
-                                RichText::new(format!(
-                                    "Paused · {}",
-                                    paused
-                                        .paused_at
-                                        .with_timezone(&chrono::Local)
-                                        .format("%d %b, %H:%M")
-                                ))
-                                .size(12.0)
-                                .color(palette.warning),
-                            );
+                            ui::pill(ui, "Paused", palette.warning, palette.elevated);
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if ui.small_button("Discard").clicked() {
+                                if ui::chip_button(ui, palette, "Discard").clicked() {
                                     discard = true;
                                 }
-                                if ui.small_button("Resume").clicked() {
+                                if ui::chip_button(ui, palette, "Resume").clicked() {
                                     resume = true;
                                 }
                             });
                         });
                     }
                     None => {
-                        ui.add_space(5.0);
-                        ui.label(
-                            RichText::new("No timer running. Start one from a project.")
-                                .size(12.0)
-                                .color(palette.muted),
-                        );
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui::pill(ui, "Stopped", palette.muted, palette.elevated);
+                            if ui::chip_button(ui, palette, "Start from project").clicked() {
+                                open_projects = true;
+                            }
+                        });
                     }
                 },
             }
@@ -762,6 +1064,7 @@ impl PccApp {
 
     fn home_wellness_ritual(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut open_wellness = false;
+        let mut new_routine = false;
         let routines = self.wellness.routines.clone();
         let logs = self.wellness.recent_logs.clone();
         let today = self.current_date;
@@ -769,58 +1072,81 @@ impl PccApp {
             .rev()
             .map(|offset| today - chrono::Duration::days(offset))
             .collect();
-        ui::card(palette).show(ui, |ui| {
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "♡", "Wellness rhythm", Some("View routines")) {
+            if card_header(ui, palette, "♡", "Rhythm", Some("View")) {
                 open_wellness = true;
             }
-            if !routines.iter().any(|routine| !routine.archived) {
-                ui.add_space(5.0);
-                ui.label(
-                    RichText::new("Add a routine to start a seven-day rhythm.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
-                return;
+            let has_routines = routines.iter().any(|routine| !routine.archived);
+            let mut rows: Vec<(chrono::NaiveDate, f32, usize, usize)> = Vec::new();
+            for date in &dates {
+                let due: Vec<_> = routines
+                    .iter()
+                    .filter(|routine| routine.is_due(*date))
+                    .map(|routine| routine.id)
+                    .collect();
+                let done = logs
+                    .iter()
+                    .filter(|log| log.log_date == *date && due.contains(&log.routine_id))
+                    .count();
+                let ratio = if due.is_empty() {
+                    0.0
+                } else {
+                    done as f32 / due.len() as f32
+                };
+                rows.push((*date, ratio, done, due.len()));
             }
+            let active_days = rows.iter().filter(|(_, _, done, _)| *done > 0).count();
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                for date in &dates {
-                    let due: Vec<_> = routines
-                        .iter()
-                        .filter(|routine| routine.is_due(*date))
-                        .map(|routine| routine.id)
-                        .collect();
-                    let done = logs
-                        .iter()
-                        .filter(|log| log.log_date == *date && due.contains(&log.routine_id))
-                        .count();
-                    let ratio = if due.is_empty() {
-                        0.0
-                    } else {
-                        done as f32 / due.len() as f32
-                    };
+                ui::pill(
+                    ui,
+                    &format!("{active_days}/7 days"),
+                    palette.muted,
+                    palette.elevated,
+                );
+                if !has_routines {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui::chip_button(ui, palette, "+ Routine").clicked() {
+                            new_routine = true;
+                        }
+                    });
+                }
+            });
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (date, ratio, done, due) in &rows {
                     ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        let (bar, response) =
+                            ui.allocate_exact_size(egui::vec2(14.0, 36.0), Sense::hover());
+                        let painter = ui.painter();
+                        painter.rect_filled(bar, egui::CornerRadius::same(4), palette.elevated);
+                        if *ratio > 0.0 {
+                            let fill_height = (bar.height() * ratio).max(3.0);
+                            let fill = egui::Rect::from_min_max(
+                                egui::pos2(bar.left(), bar.bottom() - fill_height),
+                                bar.right_bottom(),
+                            );
+                            painter.rect_filled(fill, egui::CornerRadius::same(4), palette.accent);
+                        }
+                        response.on_hover_text(format!(
+                            "{} · {}/{} done",
+                            date.format("%a %d %b"),
+                            done,
+                            due
+                        ));
                         ui.label(
-                            RichText::new(date.format("%a").to_string())
-                                .size(10.5)
-                                .color(palette.muted),
-                        );
-                        ui.add(
-                            egui::ProgressBar::new(ratio)
-                                .desired_width(30.0)
-                                .show_percentage(),
-                        );
-                        ui.label(
-                            RichText::new(format!("{done}/{}", due.len()))
-                                .size(10.0)
-                                .color(if due.is_empty() {
-                                    palette.muted
-                                } else if done == due.len() {
-                                    palette.success
-                                } else {
-                                    palette.text
-                                }),
+                            RichText::new(
+                                date.format("%a")
+                                    .to_string()
+                                    .chars()
+                                    .take(1)
+                                    .collect::<String>(),
+                            )
+                            .size(9.0)
+                            .color(palette.faint),
                         );
                     });
                 }
@@ -828,6 +1154,9 @@ impl PccApp {
         });
         if open_wellness {
             self.navigate_to(WELLNESS_MODULE);
+        }
+        if new_routine {
+            self.open_new_routine();
         }
     }
 
@@ -838,20 +1167,21 @@ impl PccApp {
             entries.push(RecentActivity {
                 when: task.completed_at.unwrap_or(task.updated_at),
                 icon: "✓",
-                label: format!("Completed: {}", task.title),
+                label: task.title.clone(),
+                category: "Task",
                 module: PLANNING_MODULE,
             });
         }
         for goal in &self.goal_state.goals {
-            let label = if goal.completed_at.is_some() {
-                format!("Completed goal: {}", goal.title)
-            } else {
-                format!("Goal updated: {}", goal.title)
-            };
             entries.push(RecentActivity {
                 when: goal.completed_at.unwrap_or(goal.updated_at),
-                icon: "◎",
-                label,
+                icon: if goal.completed_at.is_some() {
+                    "✓"
+                } else {
+                    "◎"
+                },
+                label: goal.title.clone(),
+                category: "Goal",
                 module: PLANNING_MODULE,
             });
         }
@@ -864,7 +1194,8 @@ impl PccApp {
             entries.push(RecentActivity {
                 when: entry.updated_at,
                 icon: "✎",
-                label: format!("Journal: {title}"),
+                label: title,
+                category: "Journal",
                 module: JOURNAL_MODULE,
             });
         }
@@ -872,7 +1203,8 @@ impl PccApp {
             entries.push(RecentActivity {
                 when: project.updated_at,
                 icon: "◈",
-                label: format!("Project: {}", project.name),
+                label: project.name.clone(),
+                category: "Project",
                 module: PROJECTS_MODULE,
             });
         }
@@ -880,7 +1212,8 @@ impl PccApp {
             entries.push(RecentActivity {
                 when: ingredient.updated_at,
                 icon: "◉",
-                label: format!("Ingredient: {}", ingredient.name),
+                label: ingredient.name.clone(),
+                category: "Kitchen",
                 module: KITCHEN_MODULE,
             });
         }
@@ -888,7 +1221,8 @@ impl PccApp {
             entries.push(RecentActivity {
                 when: recipe.updated_at,
                 icon: "◉",
-                label: format!("Recipe: {}", recipe.name),
+                label: recipe.name.clone(),
+                category: "Kitchen",
                 module: KITCHEN_MODULE,
             });
         }
@@ -896,7 +1230,8 @@ impl PccApp {
             entries.push(RecentActivity {
                 when: supplement.updated_at,
                 icon: "◉",
-                label: format!("Supplement: {}", supplement.name),
+                label: supplement.name.clone(),
+                category: "Kitchen",
                 module: KITCHEN_MODULE,
             });
         }
@@ -904,7 +1239,8 @@ impl PccApp {
             entries.push(RecentActivity {
                 when: item.updated_at,
                 icon: "▣",
-                label: format!("Inventory: {}", item.name),
+                label: item.name.clone(),
+                category: "Inventory",
                 module: INVENTORY_MODULE,
             });
         }
@@ -918,32 +1254,33 @@ impl PccApp {
                 entries.push(RecentActivity {
                     when: log.completed_at,
                     icon: "♡",
-                    label: format!("Routine: {}", routine.name),
+                    label: routine.name.clone(),
+                    category: "Wellness",
                     module: WELLNESS_MODULE,
                 });
             }
         }
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.when));
-        entries.truncate(8);
-        ui::card(palette).show(ui, |ui| {
+        entries.truncate(6);
+        ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             card_header(ui, palette, "≡", "Recent activity", None);
             if entries.is_empty() {
                 ui.add_space(5.0);
                 ui.label(
                     RichText::new("No local activity yet.")
-                        .size(12.0)
+                        .size(11.5)
                         .color(palette.muted),
                 );
                 return;
             }
             for entry in entries {
-                ui.add_space(4.0);
+                ui.add_space(5.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(entry.icon).size(12.0).color(palette.accent));
+                    ui.label(RichText::new(entry.icon).size(11.0).color(palette.faint));
                     if ui
                         .add(
-                            Label::new(RichText::new(entry.label).size(12.0).color(palette.text))
+                            Label::new(RichText::new(entry.label).size(11.5).color(palette.text))
                                 .sense(Sense::click())
                                 .truncate(),
                         )
@@ -960,9 +1297,10 @@ impl PccApp {
                                     .format("%d %b %H:%M")
                                     .to_string(),
                             )
-                            .size(10.0)
-                            .color(palette.muted),
+                            .size(9.5)
+                            .color(palette.faint),
                         );
+                        ui::pill(ui, entry.category, palette.muted, palette.elevated);
                     });
                 });
             }
@@ -977,18 +1315,19 @@ impl PccApp {
         let entries = self.kitchen.today_meal_entries.clone();
         let slots = self.kitchen.meal_slots.clone();
         let recipes = self.kitchen.recipes.clone();
-        ui::card(palette).show(ui, |ui| {
+        let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "◉", "Meal plan", Some("Open kitchen")) {
                 open = true;
             }
             if entries.is_empty() {
-                ui.add_space(5.0);
-                ui.label(
-                    RichText::new("Nothing planned for today.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui::pill(ui, "Unplanned", palette.muted, palette.elevated);
+                    if ui::chip_button(ui, palette, "Open kitchen").clicked() {
+                        open = true;
+                    }
+                });
                 return;
             }
             let mut rows: Vec<_> = entries
@@ -996,15 +1335,28 @@ impl PccApp {
                 .filter_map(|entry| {
                     let recipe = recipes.iter().find(|recipe| recipe.id == entry.recipe_id)?;
                     let slot = slots.iter().find(|slot| slot.id == entry.slot_id)?;
-                    Some(format!("{} · {}", slot.name, recipe.name))
+                    Some((slot.name.clone(), recipe.name.clone()))
                 })
                 .collect();
             rows.sort();
-            for row in rows.into_iter().take(5) {
-                ui.add_space(4.0);
-                ui.label(RichText::new(row).size(12.0).color(palette.text));
+            ui.add_space(5.0);
+            for (slot, recipe) in rows.iter().take(2) {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(slot).size(10.0).color(palette.faint));
+                    ui.label(RichText::new(recipe).size(11.5).color(palette.text));
+                });
+            }
+            if rows.len() > 2 {
+                ui.label(
+                    RichText::new(format!("+{} more", rows.len() - 2))
+                        .size(10.0)
+                        .color(palette.faint),
+                );
             }
         });
+        if ui::card_click(ui, &card.response, palette) {
+            open = true;
+        }
         if open {
             self.go_to_kitchen(KitchenTab::MealPlan);
         }
@@ -1013,32 +1365,52 @@ impl PccApp {
     fn home_stock_alerts(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut open = false;
         let today = self.current_date;
+        let is_alert = |ingredient: &pcc_life::Ingredient| {
+            ingredient.is_low_stock()
+                || ingredient.is_expired(today)
+                || ingredient.is_expiring_soon(today, 7)
+        };
+        let alert_count = self
+            .kitchen
+            .ingredients
+            .iter()
+            .filter(|ingredient| is_alert(ingredient))
+            .count();
         let low: Vec<_> = self
             .kitchen
             .ingredients
             .iter()
-            .filter(|ingredient| {
-                ingredient.is_low_stock()
-                    || ingredient.is_expired(today)
-                    || ingredient.is_expiring_soon(today, 7)
-            })
-            .take(5)
+            .filter(|ingredient| is_alert(ingredient))
+            .take(2)
             .cloned()
             .collect();
-        ui::card(palette).show(ui, |ui| {
+        let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "!", "Ingredient alerts", Some("View pantry")) {
+            if card_header(ui, palette, "!", "Pantry", Some("View pantry")) {
                 open = true;
             }
             if low.is_empty() {
-                ui.add_space(5.0);
-                ui.label(
-                    RichText::new("No low-stock or expiring ingredients.")
-                        .size(12.0)
-                        .color(palette.muted),
-                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui::pill(ui, "All good", palette.muted, palette.elevated);
+                    if ui::chip_button(ui, palette, "View pantry").clicked() {
+                        open = true;
+                    }
+                });
                 return;
             }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui::pill(
+                    ui,
+                    &format!(
+                        "{alert_count} alert{}",
+                        if alert_count == 1 { "" } else { "s" }
+                    ),
+                    palette.warning,
+                    palette.elevated,
+                );
+            });
             for ingredient in low {
                 let mut flags = Vec::new();
                 if ingredient.is_low_stock() {
@@ -1049,7 +1421,6 @@ impl PccApp {
                 } else if ingredient.is_expiring_soon(today, 7) {
                     flags.push("expires soon");
                 }
-                ui.add_space(4.0);
                 ui.label(
                     RichText::new(format!(
                         "{} · {} {} · {}",
@@ -1058,7 +1429,7 @@ impl PccApp {
                         ingredient.stock_unit,
                         flags.join(", ")
                     ))
-                    .size(12.0)
+                    .size(10.5)
                     .color(if ingredient.is_expired(today) {
                         palette.danger
                     } else {
@@ -1066,7 +1437,17 @@ impl PccApp {
                     }),
                 );
             }
+            if alert_count > 2 {
+                ui.label(
+                    RichText::new(format!("+{} more", alert_count - 2))
+                        .size(10.0)
+                        .color(palette.faint),
+                );
+            }
         });
+        if ui::card_click(ui, &card.response, palette) {
+            open = true;
+        }
         if open {
             self.go_to_kitchen(KitchenTab::Pantry);
         }
@@ -1074,19 +1455,19 @@ impl PccApp {
 
     fn home_task_summary(&mut self, ui: &mut Ui, palette: &Palette, summary: &TaskSummary) {
         let mut open_planning = false;
-        ui::card(palette).show(ui, |ui| {
+        let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
             if card_header(ui, palette, "▤", "Task overview", Some("Open Planning")) {
                 open_planning = true;
             }
-            ui.add_space(10.0);
+            ui.add_space(6.0);
             ui.columns(4, |columns| {
-                stat(&mut columns[0], "Open", summary.counts.open, palette.text);
+                stat(&mut columns[0], "Open", summary.counts.open, palette.strong);
                 stat(
                     &mut columns[1],
                     "Due today",
                     summary.counts.due_today,
-                    palette.accent,
+                    palette.text,
                 );
                 stat(
                     &mut columns[2],
@@ -1095,7 +1476,7 @@ impl PccApp {
                     if summary.counts.overdue > 0 {
                         palette.danger
                     } else {
-                        palette.muted
+                        palette.faint
                     },
                 );
                 stat(
@@ -1106,6 +1487,9 @@ impl PccApp {
                 );
             });
         });
+        if ui::card_click(ui, &card.response, palette) {
+            open_planning = true;
+        }
         if open_planning {
             self.go_to_planning(PlanningView::AllOpen);
         }
@@ -1121,19 +1505,12 @@ fn card_header(
 ) -> bool {
     let mut clicked = false;
     ui.horizontal(|ui| {
-        ui::card_title(ui, palette, icon, title);
+        if ui::card_title_clickable(ui, palette, icon, title).clicked() {
+            clicked = true;
+        }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if let Some(action) = action
-                && ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new(format!("{action} →"))
-                                .size(11.5)
-                                .color(palette.accent),
-                        )
-                        .frame(false),
-                    )
-                    .clicked()
+                && ui::text_link(ui, palette, action).clicked()
             {
                 clicked = true;
             }
@@ -1146,13 +1523,13 @@ fn stat(ui: &mut Ui, label: &str, value: u32, color: egui::Color32) {
     ui.vertical(|ui| {
         ui.label(
             RichText::new(value.to_string())
-                .size(22.0)
+                .size(20.0)
                 .color(color)
                 .strong(),
         );
         ui.label(
             RichText::new(label)
-                .size(10.5)
+                .size(10.0)
                 .color(ui.visuals().weak_text_color()),
         );
     });

@@ -29,10 +29,16 @@ pub struct Palette {
     pub border: Color32,
     /// Stronger border or focus-adjacent border.
     pub border_strong: Color32,
-    /// Primary text.
+    /// Primary body text.
     pub text: Color32,
+    /// Card-title text.
+    pub title: Color32,
+    /// Strong hero and numeric values.
+    pub strong: Color32,
     /// Secondary text.
     pub muted: Color32,
+    /// Micro-label and eyebrow text.
+    pub faint: Color32,
     /// Selected accent used for primary buttons and text on the active theme.
     pub accent: Color32,
     /// Translucent accent for selected backgrounds.
@@ -61,20 +67,23 @@ impl Palette {
         let (r, g, b) = dark_accent(accent);
         Self {
             dark: true,
-            bg: Color32::from_rgb(6, 10, 15),
+            bg: Color32::from_rgb(7, 11, 15),
             sidebar: Color32::from_rgb(8, 13, 20),
-            card: Color32::from_rgb(13, 21, 31),
-            elevated: Color32::from_rgb(19, 30, 44),
-            hover: Color32::from_rgb(26, 40, 57),
-            input_bg: Color32::from_rgb(7, 13, 21),
-            border: Color32::from_rgb(25, 37, 52),
-            border_strong: Color32::from_rgb(39, 56, 77),
-            text: Color32::from_rgb(232, 240, 249),
-            muted: Color32::from_rgb(126, 145, 168),
+            card: Color32::from_rgb(14, 20, 27),
+            elevated: Color32::from_rgb(20, 29, 39),
+            hover: Color32::from_rgb(27, 39, 52),
+            input_bg: Color32::from_rgb(8, 14, 21),
+            border: Color32::from_rgba_unmultiplied(255, 255, 255, 18),
+            border_strong: Color32::from_rgba_unmultiplied(255, 255, 255, 38),
+            text: Color32::from_rgb(230, 237, 243),
+            title: Color32::from_rgb(203, 213, 225),
+            strong: Color32::from_rgb(248, 250, 252),
+            muted: Color32::from_rgb(148, 163, 184),
+            faint: Color32::from_rgb(100, 116, 139),
             accent: Color32::from_rgb(r, g, b),
             accent_soft: Color32::from_rgba_unmultiplied(r, g, b, 34),
             on_accent: Color32::from_rgb(4, 17, 15),
-            success: Color32::from_rgb(52, 211, 153),
+            success: Color32::from_rgb(16, 185, 129),
             warning: Color32::from_rgb(251, 191, 36),
             danger: Color32::from_rgb(248, 113, 113),
         }
@@ -93,8 +102,11 @@ impl Palette {
             input_bg: Color32::WHITE,
             border: Color32::from_rgb(217, 226, 236),
             border_strong: Color32::from_rgb(188, 202, 217),
-            text: Color32::from_rgb(23, 33, 43),
-            muted: Color32::from_rgb(92, 110, 129),
+            text: Color32::from_rgb(31, 41, 55),
+            title: Color32::from_rgb(30, 41, 59),
+            strong: Color32::from_rgb(15, 23, 42),
+            muted: Color32::from_rgb(100, 116, 139),
+            faint: Color32::from_rgb(100, 116, 139),
             accent: Color32::from_rgb(r, g, b),
             accent_soft: Color32::from_rgba_unmultiplied(r, g, b, 24),
             on_accent: Color32::WHITE,

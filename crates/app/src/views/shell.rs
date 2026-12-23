@@ -1,6 +1,10 @@
 //! Persistent sidebar and top bar.
 
 use eframe::egui::{self, Align, CornerRadius, FontFamily, Layout, RichText, Sense, Stroke, Ui};
+use pcc_core::{
+    AI_MODULE, CALENDAR_MODULE, HOME_MODULE, INVENTORY_MODULE, JOURNAL_MODULE, KITCHEN_MODULE,
+    PLANNING_MODULE, PROJECTS_MODULE, SETTINGS_MODULE, WELLNESS_MODULE,
+};
 
 use crate::app::PccApp;
 use crate::formatting;
@@ -25,7 +29,7 @@ impl PccApp {
                         ui.label(
                             RichText::new("PERSONAL")
                                 .size(9.5)
-                                .color(palette.accent)
+                                .color(palette.faint)
                                 .family(FontFamily::Monospace)
                                 .strong(),
                         );
@@ -39,7 +43,6 @@ impl PccApp {
                 });
 
                 ui.add_space(14.0);
-                ui::section_label(ui, &palette, "Workspace");
 
                 let footer_height = 50.0;
                 let scroll_height = (ui.available_height() - footer_height).max(120.0);
@@ -48,8 +51,21 @@ impl PccApp {
                     .auto_shrink([false, false])
                     .max_height(scroll_height)
                     .show(ui, |ui| {
+                        let mut last_group = "";
                         for module_definition in &modules {
-                            let marker = status_marker_color(module_definition.status, &palette);
+                            let group = module_group(module_definition.id);
+                            if group != last_group {
+                                if !last_group.is_empty() {
+                                    ui.add_space(10.0);
+                                }
+                                ui::section_label(ui, &palette, group);
+                                last_group = group;
+                            }
+                            let marker = if module_definition.id == AI_MODULE {
+                                None
+                            } else {
+                                status_marker_color(module_definition.status, &palette)
+                            };
                             let response = ui::nav_item(
                                 ui,
                                 &palette,
@@ -120,31 +136,13 @@ impl PccApp {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.horizontal(|ui| {
-                            let (marker, _) =
-                                ui.allocate_exact_size(egui::vec2(7.0, 7.0), Sense::hover());
-                            ui.painter()
-                                .circle_filled(marker.center(), 2.2, palette.accent);
-                            ui.label(
-                                RichText::new("COMMAND DECK")
-                                    .size(9.0)
-                                    .color(palette.accent)
-                                    .family(FontFamily::Monospace)
-                                    .strong(),
-                            );
-                        });
                         ui.label(
                             RichText::new(module_name)
                                 .size(21.0)
-                                .color(palette.text)
+                                .color(palette.strong)
                                 .strong(),
                         );
-                        ui.label(
-                            RichText::new(date)
-                                .size(11.0)
-                                .color(palette.muted)
-                                .family(FontFamily::Monospace),
-                        );
+                        ui.label(RichText::new(date).size(11.0).color(palette.muted));
                     });
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -163,14 +161,11 @@ impl PccApp {
                             } else {
                                 palette.elevated
                             })
-                            .stroke(Stroke::new(
-                                1.0,
-                                if ai_open {
-                                    palette.accent
-                                } else {
-                                    palette.border
-                                },
-                            ))
+                            .stroke(if ai_open {
+                                Stroke::new(1.0, palette.accent)
+                            } else {
+                                Stroke::NONE
+                            })
                             .corner_radius(CornerRadius::same(8))
                             .min_size(egui::vec2(0.0, 34.0));
                         if ui
@@ -186,8 +181,8 @@ impl PccApp {
                                 .size(12.0)
                                 .color(palette.muted),
                         )
-                        .fill(palette.card)
-                        .stroke(Stroke::new(1.0, palette.border))
+                        .fill(palette.elevated)
+                        .stroke(Stroke::NONE)
                         .corner_radius(CornerRadius::same(8))
                         .min_size(egui::vec2(0.0, 34.0));
                         if ui
@@ -198,23 +193,33 @@ impl PccApp {
                             open_search = true;
                         }
 
-                        ui.horizontal(|ui| {
-                            let (marker, _) =
-                                ui.allocate_exact_size(egui::vec2(8.0, 8.0), Sense::hover());
-                            ui.painter().circle_filled(
-                                marker.center(),
-                                3.5,
-                                ui::with_alpha(palette.success, 38),
-                            );
-                            ui.painter()
-                                .circle_filled(marker.center(), 1.8, palette.success);
-                            ui.label(
-                                RichText::new("LOCAL")
-                                    .size(9.0)
-                                    .color(palette.muted)
-                                    .family(FontFamily::Monospace),
-                            );
-                        });
+                        egui::Frame::new()
+                            .fill(palette.elevated)
+                            .stroke(Stroke::new(1.0, palette.border))
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(egui::Margin::symmetric(9, 5))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    let (marker, _) = ui
+                                        .allocate_exact_size(egui::vec2(8.0, 8.0), Sense::hover());
+                                    ui.painter().circle_filled(
+                                        marker.center(),
+                                        3.5,
+                                        ui::with_alpha(palette.success, 38),
+                                    );
+                                    ui.painter().circle_filled(
+                                        marker.center(),
+                                        1.8,
+                                        palette.success,
+                                    );
+                                    ui.label(
+                                        RichText::new("LOCAL")
+                                            .size(9.0)
+                                            .color(palette.muted)
+                                            .family(FontFamily::Monospace),
+                                    );
+                                });
+                            });
                     });
                 });
 
@@ -225,13 +230,6 @@ impl PccApp {
                         egui::pos2(rect.right(), rect.bottom()),
                     ],
                     Stroke::new(1.0, palette.border),
-                );
-                ui.painter().line_segment(
-                    [
-                        egui::pos2(rect.left(), rect.bottom()),
-                        egui::pos2(rect.left() + 148.0, rect.bottom()),
-                    ],
-                    Stroke::new(1.0, palette.accent),
                 );
             });
 
@@ -244,5 +242,16 @@ impl PccApp {
         if open_new_task {
             self.open_new_task();
         }
+    }
+}
+
+fn module_group(module_id: &str) -> &'static str {
+    match module_id {
+        HOME_MODULE | PLANNING_MODULE | CALENDAR_MODULE => "Daily",
+        WELLNESS_MODULE | KITCHEN_MODULE | PROJECTS_MODULE | INVENTORY_MODULE | JOURNAL_MODULE => {
+            "Life"
+        }
+        AI_MODULE | SETTINGS_MODULE => "System",
+        _ => "Other",
     }
 }
