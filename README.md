@@ -70,6 +70,7 @@ Release build and Linux package:
 ```bash
 ./scripts/local-cargo build --release -p pcc-app
 ./scripts/package-linux.sh
+(cd dist && sha256sum -c SHA256SUMS)
 tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 /tmp/pcc-0.2.1/install.sh
 ```

@@ -140,6 +140,24 @@ Package:
 ./scripts/smoke-linux-package.sh
 ```
 
+Install, update and uninstall are user-level and never need `sudo`:
+
+```bash
+# Verify the built package, then install/upgrade it.
+(cd dist && sha256sum -c SHA256SUMS)
+tar -xzf dist/pcc-0.2.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.2.1/install.sh
+
+# Launch the installed app.
+~/.local/bin/personal-command-center
+
+# Roll back through Settings → Updates when a previous version is retained.
+# Uninstall only the application integration; data/config/backups stay.
+~/.local/opt/pcc/current/uninstall.sh
+```
+
+The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
+
 Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **106 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
