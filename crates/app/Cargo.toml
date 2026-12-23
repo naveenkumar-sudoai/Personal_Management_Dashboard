@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 chrono.workspace = true
 eframe.workspace = true
+flate2.workspace = true
 pcc-core.workspace = true
 pcc-life.workspace = true
 pcc-integrations.workspace = true
@@ -24,6 +25,7 @@ pcc-updates.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tar.workspace = true
 qrcode = { version = "0.15.0", default-features = false, features = ["std"] }
 
 [dev-dependencies]

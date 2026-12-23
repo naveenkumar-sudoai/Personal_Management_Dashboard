@@ -12,17 +12,19 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.5.0**. SQLite schema **14**. Configuration schema **6**. Current automated tests: **154 passing**.
+Target version **0.6.0**. SQLite schema **15**. Configuration schema **7**. Current automated tests: **172 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
 - Navigation is registry-driven. Module visibility/order, Home widgets and global keyboard shortcuts are configurable.
-- Older configs normalize forward to schema 6 with defaults for shortcuts, Home widgets, AI/backup fields, Obsidian journal settings and sound effects; unknown module/widget ids are preserved.
+- Older configs normalize forward to schema 7 with defaults for shortcuts, Home widgets, AI/backup fields, Obsidian journal settings, sound effects and GitHub backup; unknown module/widget ids are preserved.
 - Schema migrations are append-only and run in transactions.
 - Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
 - UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
 - Sound effects are locally synthesized WAV chimes (no audio crate or network) played through the first available system player on a dedicated worker. Settings exposes on/off, volume and previews. Config schema 6 adds `[sounds]`; old configs gain the defaults.
+- Projects can be completed with a frozen wrap-up: completing stops the project timer, clears the paused timer and captures tracked time, sessions, active days, average/longest session, first/last worked, milestone and linked-task stats plus a closing note. A modal opens on completion; detail, export and `app_read` expose it. Existing completed projects get a lazy snapshot.
+- Settings → GitHub backup commits the full export plus an attachments archive to the user's own GitHub repository under `pcc-backup/`. The token is kept in the OS keyring, schedules are manual/hourly/daily/weekly while PCC is open, and the last success/commit/error is shown. Empty repos are bootstrapped; unrelated repo files are preserved. Restore from GitHub is not automated.
 - Kitchen meal-plan slots can hold multiple recipes; the planner lists each entry with Add recipe and per-entry removal, and Home shows the combined day.
 - Reminders are an independent module (one-time/daily/weekly/monthly, target module, one completion per local date, history). The top-bar bell and sidebar dot show the due count; in-app toasts and best-effort `notify-send` notifications fire while PCC is running.
 - Settings → Data → Export all data writes a complete local JSON bundle of all records, reminders, sanitized settings and an attachments manifest. API keys are not exported. The export runs in a background worker with its own SQLite connection.
@@ -51,9 +53,10 @@ Supporting modules:
 
 - `crates/life/src/ids.rs` — typed UUIDs for life records (goals, events, journal, projects, routines, kitchen, inventory).
 - `crates/integrations/src/git.rs` — read-only Git inspection.
+- `crates/integrations/src/github_backup.rs` — opt-in GitHub backup transport and keyring token store.
 - `crates/integrations/src/ai_http.rs` — explicit OpenAI-compatible chat client and in-memory credential fallback.
 - `crates/integrations/src/ai_credentials.rs` — OS-keyring credential store via `secret-tool`, with in-memory fallback.
-- `crates/storage/src/migrations.rs` — migrations 1–14.
+- `crates/storage/src/migrations.rs` — migrations 1–15.
 - `crates/app/src/app.rs` — state construction, module dispatch, caches, startup/exit.
 - `crates/app/src/state.rs` — workspace services and all module caches.
 
@@ -83,16 +86,16 @@ pcc-updates → external crates only
 - Endpoint is a provider URL (`https://…`), not an API key. A key-like endpoint is masked, warned about and rejected as a URL.
 - API keys are stored in the OS keyring via `secret-tool` and cached in memory. `SessionCredentialStore` remains the fallback if the keyring is unavailable. Keys must not be written to TOML, logs, errors or source.
 - Read-only AI tools: tasks_search, goals_list, calendar_upcoming, projects_list, journal_recent and inventory_low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit sent-message path, with at most thirty-two rounds.
-- Full-app control tools: `app_catalog` discovers resources/operations, `app_read` returns current records and ids, and `app_apply` plans creates, updates, logs, completions, links and deletes across tasks, goals, calendar, journal, projects/timer, wellness, kitchen/meal plan/supplements/shopping, inventory and reminders. Meal-plan `set` replaces a slot and `kitchen.meal_plan.add` appends another recipe. Plans are previewed and executed only after **Apply changes**; deletes are marked destructive. A separate confirmation-gated `data_export` tool starts the full local JSON export in the background; its result reports `export_started` and the export directory.
+- Full-app control tools: `app_catalog` discovers resources/operations, `app_read` returns current records and ids, and `app_apply` plans creates, updates, logs, completions, links and deletes across tasks, goals, calendar, journal, projects/timer, wellness, kitchen/meal plan/supplements/shopping, inventory and reminders. Project reads include `project_wrapups`; completing a project captures its wrap-up and `projects.wrapup.note` updates the closing note. Meal-plan `set` replaces a slot and `kitchen.meal_plan.add` appends another recipe. Plans are previewed and executed only after **Apply changes**; deletes are marked destructive. A separate confirmation-gated `data_export` tool starts the full local JSON export in the background; its result reports `export_started` and the export directory. GitHub backup settings/token are not AI-controlled.
 - Voice uses `arecord` locally and DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key. Stopping sends the WAV; the transcript is appended to the input and automatically sent as the next user message. Voice currently requires the DeepSeek provider.
 - Task notes and journal bodies are available through `app_read` when the user asks; prompts, API keys, backups and unrelated records are not exposed.
 - No streaming and no background/ambient requests. The current assistant sends the visible conversation, current module name, system prompt and selected tool results (bounded and data-minimised).
 - Requests are spawned on a worker thread. If the user exits while a read-only AI or Git job is in flight, the process terminates it rather than delaying shutdown.
-- The GitHub release updater is separate from AI and uses its own explicit network path.
+- The GitHub release updater and opt-in GitHub backup are separate from AI and use their own explicit network paths. The backup token and repository settings are managed manually in Settings; the AI can read wrap-ups but not the backup token.
 
 ## 6. Git boundary
 
-`pcc-integrations::git` is read-only. It runs only local inspection commands (`rev-parse`, `status`, `symbolic-ref`, `log`), requires the supplied path to be the repository root, disables fsmonitor and optional locks, and sets no-prompt env vars. It never fetches, commits, pushes, checks out, resets or modifies files. No GitHub API integration exists.
+`pcc-integrations::git` is read-only. It runs only local inspection commands (`rev-parse`, `status`, `symbolic-ref`, `log`), requires the supplied path to be the repository root, disables fsmonitor and optional locks, and sets no-prompt env vars. It never fetches, commits, pushes, checks out, resets or modifies files. The separate GitHub backup adapter writes only to the user-configured backup repository under `pcc-backup/`; it never touches the inspected project repositories or the PCC source repository.
 
 ## 7. Current schema summary
 
@@ -112,6 +115,7 @@ Migrations are append-only:
 12. `kitchen_aliases_expiry_and_intakes` — ingredient aliases/location/expiry and supplement intake history.
 13. `project_paused_timers` — single persisted paused project timer; resume creates the next session segment.
 14. `multi_recipe_meals_and_reminders` — multi-recipe meal-plan rows (uniqueness removed) plus reminder and completion-log tables.
+15. `project_wrapups` — one frozen completion snapshot per project.
 
 Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released migration.
 
@@ -119,11 +123,12 @@ Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released mi
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the full truthful list. Highest-priority next tasks:
 
-1. AI coverage of system operations (appearance/navigation settings, backups/restores, updates and API-key management) with a separate audit model.
+1. AI coverage of system operations (appearance/navigation settings, backups/restores, GitHub backup settings/token, updates and API-key management) with a separate audit model.
 2. Project activity feed and commit-to-session correlation.
 3. Ingredient/recipe photo attachments and recipe categories/tags.
 4. Inventory photo attachments, purchase history and label-printer integration.
-5. Reminder/calendar delivery while PCC is closed (daemon or startup missed-reminder policy); current desktop notifications require the app to be running.
+5. Reminder/calendar delivery and GitHub backup scheduling while PCC is closed (daemon or startup policy); current desktop notifications and backup schedules require the app to be running.
+6. Project wrap-up history across multiple completion cycles; one current snapshot is stored per project.
 
 Do not describe these as implemented.
 
@@ -161,8 +166,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.5.0/install.sh
+tar -xzf dist/pcc-0.6.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.6.0/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center
@@ -174,7 +179,7 @@ tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **154 tests passed, 0 failed**. GitHub releases **v0.4.0** and **v0.5.0** are published; v0.5.0 is the current release. Do not claim a live in-app update/restart against a published release was exercised; the update workflow is covered by tests and the release assets are published.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **172 tests passed, 0 failed**. GitHub releases **v0.4.0**, **v0.5.0** and **v0.6.0** are published; v0.6.0 is the current release. Do not claim a live in-app update/restart against a published release was exercised; the update workflow is covered by tests and the release assets are published.
 
 ## 10. Working agreements
 

@@ -116,7 +116,11 @@ fn export_to_file(paths: &AppPaths, config: &AppConfig) -> Result<PathBuf> {
     Ok(path)
 }
 
-fn build_bundle(workspace: &Workspace, config: &AppConfig, paths: &AppPaths) -> Result<Value> {
+pub(crate) fn build_bundle(
+    workspace: &Workspace,
+    config: &AppConfig,
+    paths: &AppPaths,
+) -> Result<Value> {
     let today = chrono::Local::now().date_naive();
     let tasks = workspace.tasks.tasks(
         &TaskFilter {
@@ -137,8 +141,12 @@ fn build_bundle(workspace: &Workspace, config: &AppConfig, paths: &AppPaths) -> 
     let journal_entries = workspace.journal.entries(&JournalFilter::default())?;
     let projects = workspace.projects.projects(&ProjectFilter::default())?;
     let mut project_sessions = Vec::new();
+    let mut project_wrapups = Vec::new();
     for project in &projects {
         project_sessions.extend(workspace.projects.sessions(project.id)?);
+        if let Some(wrapup) = workspace.projects.wrapup(project.id)? {
+            project_wrapups.push(wrapup);
+        }
     }
     let routines = workspace.wellness.routines(&WellnessFilter {
         include_archived: true,
@@ -204,6 +212,7 @@ fn build_bundle(workspace: &Workspace, config: &AppConfig, paths: &AppPaths) -> 
             "projects": {
                 "projects": projects,
                 "sessions": project_sessions,
+                "wrapups": project_wrapups,
             },
             "wellness": {
                 "routines": routines,
@@ -236,6 +245,37 @@ fn build_bundle(workspace: &Workspace, config: &AppConfig, paths: &AppPaths) -> 
     }))
 }
 
+/// Build a gzip-compressed tar of the managed attachments, or `None` when there
+/// are no files. Archive paths are rooted at `attachments/`.
+pub(crate) fn attachments_archive(paths: &AppPaths) -> Result<Option<Vec<u8>>> {
+    use flate2::Compression;
+    use flate2::write::GzEncoder;
+
+    let root = paths.attachments_dir();
+    let files = attachment_paths(&root);
+    if files.is_empty() {
+        return Ok(None);
+    }
+    let encoder = GzEncoder::new(Vec::new(), Compression::default());
+    let mut archive = tar::Builder::new(encoder);
+    for relative in files {
+        let source = root.join(&relative);
+        let mut file = fs::File::open(&source)
+            .map_err(|error| pcc_core::PccError::io("read attachment", source.display(), error))?;
+        let name = Path::new("attachments").join(&relative);
+        archive.append_file(&name, &mut file).map_err(|error| {
+            pcc_core::PccError::io("archive attachment", source.display(), error)
+        })?;
+    }
+    let encoder = archive.into_inner().map_err(|error| {
+        pcc_core::PccError::Database(format!("Finalize attachment archive: {error}"))
+    })?;
+    let bytes = encoder.finish().map_err(|error| {
+        pcc_core::PccError::Database(format!("Compress attachment archive: {error}"))
+    })?;
+    Ok(Some(bytes))
+}
+
 fn attachment_paths(root: &Path) -> Vec<String> {
     fn walk(root: &Path, current: &Path, out: &mut Vec<String>) {
         let Ok(entries) = fs::read_dir(current) else {
@@ -261,7 +301,7 @@ mod tests {
     use std::fs;
 
     use pcc_core::AppPaths;
-    use pcc_life::{ReminderDraft, ReminderSchedule};
+    use pcc_life::{ProjectDraft, ProjectStatus, ReminderDraft, ReminderSchedule};
 
     use super::*;
 
@@ -286,6 +326,27 @@ mod tests {
                 Utc::now(),
             )
             .expect("reminder");
+        let project = workspace
+            .projects
+            .create_project(
+                ProjectDraft {
+                    name: "Export wrap-up".to_owned(),
+                    ..ProjectDraft::new()
+                },
+                Utc::now(),
+            )
+            .expect("project");
+        workspace
+            .projects
+            .set_status(project.id, ProjectStatus::Completed, Utc::now())
+            .expect("complete project");
+        fs::create_dir_all(paths.attachments_dir()).expect("attachments dir");
+        fs::write(paths.attachments_dir().join("note.txt"), b"attachment body")
+            .expect("attachment");
+        let archive = attachments_archive(&paths)
+            .expect("archive")
+            .expect("attachments archive");
+        assert_eq!(&archive[..2], &[0x1f, 0x8b], "gzip magic");
         let mut config = AppConfig::default();
         config.ai.endpoint = "sk-secret-value".to_owned();
         let bundle = build_bundle(&workspace, &config, &paths).expect("bundle");
@@ -313,8 +374,29 @@ mod tests {
                 .len(),
             1
         );
+        assert_eq!(
+            bundle["data"]["projects"]["wrapups"]
+                .as_array()
+                .expect("project wrapups")
+                .len(),
+            1
+        );
         assert_eq!(bundle["settings"]["ai"]["endpoint"], "");
         assert!(!bundle.to_string().contains("sk-secret-value"));
+        assert_eq!(
+            bundle["data"]["projects"]["wrapups"]
+                .as_array()
+                .expect("project wrapups")
+                .len(),
+            1
+        );
+        assert!(
+            bundle["attachments"]
+                .as_array()
+                .expect("attachments")
+                .iter()
+                .any(|item| item == "note.txt")
+        );
         let _ = fs::remove_dir_all(root);
     }
 }

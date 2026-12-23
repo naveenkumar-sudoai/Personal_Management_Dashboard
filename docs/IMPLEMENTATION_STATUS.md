@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.5.0**. Configuration schema: **6**. SQLite schema: **14**.
+Target version: **0.6.0**. Configuration schema: **7**. SQLite schema: **15**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -17,13 +17,15 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Saved custom task views | Done |
 | Journal | Done; optional Obsidian vault write/open included |
 | Calendar | Done for the implemented scope; in-app and desktop reminders while running, no external sync |
-| Projects, timer, sessions, read-only Git | Done for local Git; pause/resume and session correction; no GitHub remote API |
+| Projects, timer, sessions, read-only Git | Done for local Git; pause/resume, session correction and frozen completion wrap-ups; no GitHub remote API |
 | Wellness routines | Done |
 | Kitchen | Done for the implemented scope; multi-recipe meal slots, aliases, location, expiry and supplement intake history; no photos/tags |
 | Inventory | Done for the implemented scope; part/purchase fields, datasheets and QR label export, no photo attachments |
-| AI networking | Partial — explicit chat with OS-keyring credentials, full-app read/write tools (including reminders and multi-recipe meal-plan add) with confirmation-gated writes and deletes, and DeepSeek ASR voice; system operations remain manual |
+| AI networking | Partial — explicit chat with OS-keyring credentials, full-app read/write tools (including reminders, multi-recipe meal-plan add and project wrap-ups) with confirmation-gated writes and deletes, and DeepSeek ASR voice; system operations remain manual |
 | Reminders | Done — independent one-time/daily/weekly/monthly check-ins, target modules, completion history, due indicators and notifications while PCC is running |
 | Full local data export | Done — background JSON export of all records, reminders, sanitized settings and attachments manifest |
+| Project wrap-ups | Done — frozen completion snapshot, auto-stopped timer, modal/detail view, closing note, AI read, export |
+| GitHub backup | Done — opt-in scheduled GitHub upload of full export/attachments with OS-keyring token and fake-API tests; no automatic restore |
 | Gamification | Intentionally deferred |
 | Cloud/mobile sync | Not implemented; intentionally out of scope |
 
@@ -36,10 +38,10 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Bento Home presentation over the same widget IDs: a 56px Command Focus Strip, Active Projects hero with a 6px milestone track, timer/journal stack, goal/events row, four life tiles and a quick-capture/recent-activity strip. Empty states are compact. Native vector icons in tinted 24px badges, semantic multi-accent colors, 24px dot grid, top-left aurora, 7-dot wellness rhythm and a recent-activity timeline rail. The AI drawer uses a provider/key badge, gear popover, quick prompts and inline composer; all chat, voice, tool and credential handlers remain wired.
 - Dark default, light theme, five accent choices and comfortable/compact density.
 - Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
-- Config schema 6 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; schema-4 configs gain Obsidian defaults; schema-5 configs gain sound defaults; unknown ids remain preserved.
+- Config schema 7 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; schema-4 configs gain Obsidian defaults; schema-5 configs gain sound defaults; schema-6 configs gain GitHub backup defaults; unknown ids remain preserved.
 - Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
 - Global search, configurable global keyboard shortcuts, toasts and inline validation errors.
-- Background workers for backup, integrity, restore, read-only Git inspection, full data export and explicit AI requests.
+- Background workers for backup, integrity, restore, read-only Git inspection, full data export, GitHub backup and explicit AI requests.
 - Full journal autosave/date switching flush and config flush on exit.
 
 ### Planning and tasks
@@ -103,6 +105,14 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
   - uses `GIT_OPTIONAL_LOCKS=0`, disables fsmonitor, disables redirects/network prompts and never runs mutating Git commands.
 - **Not implemented:** project-specific notes/history feed, GitHub API, commit-to-session correlations, and remote activity.
 
+### Project wrap-ups
+
+- Completing a project stops its running timer via the normal session-stop path, clears its paused timer if present and stores a frozen wrap-up: project name, start/target dates, completion time, total tracked time, session count, active days, first/last worked, longest session, milestone counts, linked-task counts and a closing note.
+- One current snapshot per project; reopening keeps it and re-completing replaces it. Later session, task or milestone edits do not rewrite the snapshot. Legacy completed projects get a lazy snapshot on first detail view.
+- A wrap-up modal opens on completion from the project status control; project detail shows a Wrap-up card with View. The closing note is editable and a text summary can be copied.
+- `project_wrapups` is included in the full export; AI can read `project_wrapups` and update the note through `projects.wrapup.note`.
+- **Not implemented:** wrap-up history across multiple completion cycles, task/milestone detail lists in the snapshot, or automatic completion when all tasks/milestones are done.
+
 ### Wellness
 
 - Custom routines with daily or selected-weekday schedules, notes and archive/restore.
@@ -153,6 +163,14 @@ All registered home widgets are now available.
 - Hooks cover task completion/creation/update, wellness routine completion, goals/milestones, project timers/milestones, reminders and calendar reminders, meal-plan adds, backups, exports, AI-approved changes and error toasts.
 - **Not implemented:** custom sound packs, per-event selection, notification sounds while the app is closed, or sound mixing/ducking against the voice recorder. If no system player/audio server is available, effects are silent.
 
+### GitHub backup
+
+- Settings → GitHub backup: repository (`owner/repo` or URL), branch, enable switch, manual/hourly/daily/weekly schedule, local time, weekday, token, Back up now, last success, commit link and last error.
+- Token is stored in the OS keyring under a dedicated purpose with a session fallback; never in config, SQLite, logs, commit messages or the export. If the keyring is unavailable, the card says the token is session-only.
+- The background worker opens its own SQLite connection, builds the full export plus an attachments tar (when attachments exist) and commits only `pcc-backup/` through the GitHub Git Data API in one commit. Unrelated repo files survive `base_tree`; an empty repo is bootstrapped via the Contents API; a missing branch is created. Each run is a commit in GitHub history.
+- Schedules run while PCC is open, anchored to the last success; failures wait a backoff. The app never force-pushes or deletes the repo. Private repos are strongly recommended.
+- **Not implemented:** automatic restore from GitHub, background/daemon scheduling while PCC is closed, Git LFS, retention/pruning, or AI management of the repository/token. Local SQLite backup remains the recovery mechanism.
+
 ### Full data export
 
 - Settings → Data → Export all data writes `exports/full/pcc-full-export-<timestamp>.json`.
@@ -179,7 +197,7 @@ All registered home widgets are now available.
 ### Storage and reliability
 
 - SQLite with bundled engine, WAL, `foreign_keys=ON`, 5-second busy timeout and transactions for multi-table writes.
-- Migrations 1–14 applied append-only.
+- Migrations 1–15 applied append-only.
 - Backup naming/creation, `.partial` staging, integrity verification, automatic startup backup and manual backup.
 - Integrity check in a background worker.
 - Confirmed restore from a backup list in Settings: the selected file is integrity-checked and schema-checked, a current-database safety backup is created first, the pages are copied into the live connection, pending migrations run, and a final integrity check runs. The app shows a blocking restore screen and returns to Home on success.
@@ -189,10 +207,10 @@ All registered home widgets are now available.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.6.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
-- GitHub releases **v0.4.0** and **v0.5.0** are published with the Linux package and `SHA256SUMS`. The tags/releases are maintainer-authorized; a live in-app update/restart against a published release has not been exercised in this session.
+- GitHub releases **v0.4.0**, **v0.5.0** and **v0.6.0** are published with the Linux package and `SHA256SUMS`. The tags/releases are maintainer-authorized; a live in-app update/restart against a published release has not been exercised in this session.
 
 ## Automated verification
 
@@ -204,13 +222,13 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **154 tests**, 0 failed.
+Current suite: **172 tests**, 0 failed.
 
-- `pcc-app`: 35 (local sound-engine WAV/volume tests, AI tool-loop cap, backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, full-app AI catalog/read/write tests including reminders and multi-recipe meals, full-export bundle tests, voice WAV tests, UI color/easing tests plus app state)
-- `pcc-core`: 16 (including sound config upgrade)
-- `pcc-integrations`: 23 (AI/config/Git/autostart, AI tool wire protocol, provider-safe tool-name validation, DeepSeek ASR client, keyring credential persistence and Git inspection integration)
+- `pcc-app`: 38 (local sound-engine WAV/volume tests, AI tool-loop cap, AI wrap-up, GitHub backup schedule helpers, backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, full-app AI catalog/read/write tests including reminders, multi-recipe meals and project wrap-ups, full-export bundle/attachments tests, voice WAV tests, UI color/easing tests plus app state)
+- `pcc-core`: 17 (including sound and GitHub-backup config upgrades)
+- `pcc-integrations`: 36 (AI/config/Git/autostart, AI tool wire protocol, provider-safe tool-name validation, DeepSeek ASR client, keyring credential persistence, Git inspection and GitHub backup fake-API/token tests)
 - `pcc-life`: 22 (including reminder timing/validation)
-- `pcc-storage`: 35 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
+- `pcc-storage`: 36 (task, goal, calendar, journal, project/wrap-up, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
 - `pcc-updates`: 13
 
@@ -221,18 +239,20 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 ## Known limitations and unfinished requirements
 
 1. Calendar/reminder desktop notifications require PCC to be running; offline delivery and external calendar sync are still missing.
-2. AI now covers all data modules with confirmation-gated writes and deletes. AI control of system settings/backups/updates/API keys, streaming and provider-specific history are missing.
+2. AI now covers all data modules with confirmation-gated writes and deletes. AI control of system settings/backups/updates/API keys, GitHub backup settings/token, streaming and provider-specific history are missing.
 3. GitHub remote activity, commit-to-session correlation and a project activity feed are missing.
 4. Kitchen photos, recipe categories/tags, nutrition calculations and a stock-movement ledger are missing.
 5. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
 6. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Task drag ordering is missing.
 7. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
-8. The full JSON export includes an attachments manifest but does not copy attachment binaries; encryption at rest and an attachment upload workflow are still missing.
+8. The local JSON export includes an attachments manifest but does not copy attachment binaries (the GitHub backup does include an attachments archive); encryption at rest and an attachment upload workflow are still missing.
 9. No gamification is implemented; that work was deferred at the user's request.
-10. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
+10. GitHub releases exist, but a live in-app update/restart against a published release was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
 11. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
-12. If the OS keyring (`secret-tool`) is unavailable or locked, AI keys are session-only and must be re-entered on the next run.
-13. Debug builds are large; use release builds for daily use.
+12. If the OS keyring (`secret-tool`) is unavailable or locked, AI keys and the GitHub backup token are session-only and must be re-entered on the next run.
+13. GitHub backup schedules only run while PCC is open; there is no daemon. Restore from GitHub is not automated, and the API path is covered by fake-server tests only (no real token/repo was used).
+14. A project stores one current wrap-up; reopening and re-completing replaces it. The snapshot does not store individual session/milestone rows, and legacy completed projects get their snapshot lazily on first detail view.
+15. Debug builds are large; use release builds for daily use.
 
 ## Parked ideas (not implemented)
 
@@ -243,8 +263,9 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 1. Add a separate, confirmed AI surface for settings/backups/updates/API keys if that risk is worth accepting; otherwise keep those manual.
 2. Add a project activity feed and commit-to-session correlation.
 3. Add recipe/ingredient photo attachments and recipe categories/tags.
-4. Add offline reminder/calendar delivery if a daemon or startup missed-reminder policy is worth the platform surface.
+4. Add offline reminder/calendar and GitHub backup delivery if a daemon or startup scheduler is worth the platform surface.
 5. Add inventory photo attachments and purchase-history entries if they are worth the data footprint.
+6. Add project wrap-up history across completion cycles and automatic restore from GitHub backups if users need it.
 6. Prepare the next version and release when the maintainer chooses; do not push or release autonomously.
 
 ## Build and run
@@ -268,16 +289,16 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.5.0/install.sh
+tar -xzf dist/pcc-0.6.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.6.0/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main`. The 0.5.0 sound-effects release is committed and pushed; GitHub release **v0.5.0** is the current release with the Linux package and `SHA256SUMS`.
+- The repository is on `main`. The 0.6.0 project wrap-up and GitHub backup release is committed and pushed; GitHub release **v0.6.0** is the current release with the Linux package and `SHA256SUMS`.
 - All post-V1 implementation commits, including calendar reminders, safe restore, AI tools and voice input, are pushed.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
-- The current user's installation is updated to 0.5.0; the previous 0.4.0 package is retained. User config, database, backups and attachments are preserved. Old configs normalize to schema 6 in memory and gain the sound defaults on load; the new `[sounds]` section is written when settings are next changed. Development builds and installers must still use disposable homes.
+- The current user's installation is updated to 0.6.0; the previous 0.5.0 package is retained. User config, database, backups and attachments are preserved. Old configs normalize to schema 7 in memory; `[sounds]` and `[github_backup]` sections are written when settings are next changed. Development builds and installers must still use disposable homes.
 - OS-keyring persistence is covered by in-memory-vault tests and a manual `secret-tool` store/lookup/clear smoke check; a full app restart with a real user key was not exercised in this session.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

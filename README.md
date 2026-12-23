@@ -4,7 +4,17 @@ A native, local-first desktop environment for daily life and engineering work. I
 
 Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
-**Latest release:** [v0.5.0](https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard/releases/tag/v0.5.0) — Linux x86_64 package and `SHA256SUMS` asset.
+**Latest release:** [v0.6.0](https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard/releases/tag/v0.6.0) — Linux x86_64 package and `SHA256SUMS` asset.
+
+## Patch notes — 0.6.0
+
+- Added **project wrap-ups**: marking a project Completed now stops its running timer (and clears its paused timer) and captures a frozen snapshot with total tracked time, session count, active days, average/longest session, first/last worked, milestones, linked-task completion and a closing note. A wrap-up modal opens on completion; project detail shows a Wrap-up card with View, and the note can be edited later. Later session/task/milestone edits do not rewrite the captured stats.
+- Existing completed projects get a lazy wrap-up snapshot on first project-detail view. The full export and AI reads include `projects.wrapups`; AI can update the closing note through the confirmation-gated surface.
+- Added **Settings → GitHub backup**: provide your own GitHub repo (`owner/repo` or URL), branch, manual/hourly/daily/weekly schedule and a token. Each run commits the complete local export plus an attachments tar to a managed `pcc-backup/` folder in one commit, preserving unrelated repo files. Empty repositories are bootstrapped; history lives in GitHub commits.
+- The GitHub token is stored in the OS keyring (separate from AI keys) with a session-only fallback; it is never written to config, SQLite, logs, commits or the export. The backup worker opens its own SQLite connection and runs off the UI thread.
+- GitHub backup schedules run while PCC is open; failed attempts back off. Restore from GitHub is not automated yet. Private repositories are strongly recommended.
+- Configuration schema 7 adds `[github_backup]`; schema 15 adds `project_wrapups`. Existing configs pick up GitHub backup defaults on load.
+- Added wrap-up, AI wrap-up, export/attachments, GitHub API fake-server, schedule, config-upgrade and token-redaction tests.
 
 ## Patch notes — 0.5.0
 
@@ -48,9 +58,9 @@ Personal Command Center is **not** a generic dashboard, a Notion clone or a web 
 - Added the 7-dot wellness rhythm, amber timer pulse, recent-activity timeline rail and monospaced numbers.
 - Collapsed the AI drawer by default, added `Plan today`, `Summarize journal` and `Pantry check` quick prompts, and retained the gear/chat/voice/credential controls.
 
-## Current state — 0.5.0
+## Current state — 0.6.0
 
-This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **14**; configuration schema version is **6**.
+This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **15**; configuration schema version is **7**.
 
 Implemented and tested:
 
@@ -66,17 +76,21 @@ Implemented and tested:
 - **Home** — configurable widgets for quick capture, tasks, task counts, goals, journal, projects, active project timer, upcoming events, daily routines, a seven-day wellness rhythm, today's meal plan, ingredient stock/expiry alerts and a derived recent-activity feed.
 - **Reminders** — one-time, daily, weekly and monthly check-ins with local times, optional target modules, one completion per local date, full history, enable/disable/edit/delete and a top-bar due indicator. Notifications use in-app toasts and `notify-send` while the app is running.
 - **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are stored in your OS keyring and never written to configuration. The assistant has full read/write control over local data modules through `app_catalog`, `app_read` and `app_apply`: tasks, lists/categories/tags/saved views, goals/milestones, calendar, journal entries (including bodies), projects/milestones/timer/sessions, wellness routines/logs, kitchen ingredients/recipes/meal plan/supplements/shopping, and inventory/maintenance. Reminder CRUD/completion and multi-recipe meal-plan add are included. A separate confirmation-gated `data_export` tool starts the same background full-data export. Every write or delete is previewed and requires **Apply changes**; deletes are clearly marked destructive. System settings, backups/restores, app updates and API-key management remain manual. Voice input records locally with `arecord`, transcribes through DeepSeek ASR on Stop, and automatically sends the transcript.
-- **Storage and operations** — versioned append-only migrations (schema 14), foreign keys, transactions, local SQLite backups with integrity verification, confirmed safe restore with an automatic pre-restore safety copy, background backup/integrity/restore/export workers, config corruption protection and explicit update checks.
+- **Storage and operations** — versioned append-only migrations (schema 15), foreign keys, transactions, local SQLite backups with integrity verification, confirmed safe restore with an automatic pre-restore safety copy, background backup/integrity/restore/export workers, config corruption protection and explicit update checks.
 - **Data export** — Settings → Data writes a complete local JSON bundle of all records, module data, reminders, sanitized settings and an attachments manifest. API keys stay in the OS keyring and are not included.
+- **Project wrap-ups** — completion auto-stops the project timer, clears its paused timer and freezes a wrap-up with tracked-time/active-day/session/milestone/task stats plus a closing note. A modal opens on completion; detail and export retain the snapshot.
+- **GitHub backup** — settings for a user-owned repository, branch, schedule, OS-keyring token, background upload, last success/commit link and error status. Commits `pcc-backup/backup.json`, `pcc-backup/attachments.tar.gz` when present and `pcc-backup/README.md` to one commit, preserving other repo files.
 - **Sound effects** — locally synthesized WAV chimes for task completion/creation, reminders, success, timer start/pause/stop and errors, plus Settings on/off, volume and per-effect previews. Uses the system audio player on a background worker; no audio download or network.
 - **Linux distribution** — versioned user-level tarball plus `SHA256SUMS`, no-sudo installer, stable launcher, managed desktop entry/icon, opt-in autostart, data-preserving uninstall, explicit update/rollback flow and tag-driven release workflow.
 
 Known gaps, stated plainly:
 
 - Reminder and calendar desktop notifications use `notify-send` and require PCC to be running; offline/background delivery is not implemented.
-- AI manages all data modules, but system settings, backups/restores, app updates and API-key management remain explicit manual operations. AI requests are available only through explicit chat. Reminder desktop notifications fire only while PCC is running; offline/background delivery is not implemented.
-- Task drag ordering, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
-- Releases **v0.4.0** and **v0.5.0** are published with the Linux package and `SHA256SUMS`. The update path is implemented and locally tested; a live in-app update/restart against a published release has not been exercised in this session.
+- GitHub backup schedules run while PCC is open (no daemon), and restore from GitHub is not automated. A project keeps one current wrap-up snapshot; reopening and re-completing replaces it.
+- AI manages all data modules, but system settings, backups/restores, app updates, API keys and GitHub backup settings/token remain explicit manual operations. AI requests are available only through explicit chat. Reminder/calendar notifications and GitHub backup schedules run only while PCC is running; offline/background delivery is not implemented.
+- Task drag ordering, ingredient photos, recipe photos/tags, inventory photo attachments, GitHub remote activity and automatic restore from a GitHub backup are not implemented.
+- A project keeps one current wrap-up snapshot; reopening and re-completing replaces it. Legacy completed projects get a lazy snapshot on first detail view.
+- Releases **v0.4.0**, **v0.5.0** and **v0.6.0** are published with the Linux package and `SHA256SUMS`. The update path is implemented and locally tested; a live in-app update/restart against a published release has not been exercised in this session.
 - Gamification was deliberately deferred at the user's request.
 
 The complete checklist is [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
@@ -119,8 +133,8 @@ Release build and Linux package:
 ./scripts/local-cargo build --release -p pcc-app
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.5.0/install.sh
+tar -xzf dist/pcc-0.6.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.6.0/install.sh
 ```
 
 The installer uses `~/.local/opt/pcc` and the stable launcher does not require `sudo`. It is a user-level installation and preserves application data. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for verification, updates, rollback, custom paths and uninstall.
@@ -188,7 +202,7 @@ These are the defaults. Global bindings are configurable under Settings → Keyb
 - **Update:** Settings → Updates, explicit check, review notes, download, SHA-256 verification, confirm, atomic switch, retain previous version and rollback support.
 - **Rollback:** when a previous version is retained, use the confirmation-gated restore action in Settings → Updates.
 - **Uninstall:** run `~/.local/opt/pcc/current/uninstall.sh`. Managed launcher/menu/icon/autostart integration is removed; database, config, backups and attachments remain.
-- **Published release:** `v0.5.0` is the current GitHub release. The Updates card checks the real repository and offers a newer stable release when one exists; it never invents an update.
+- **Published release:** `v0.6.0` is the current GitHub release. The Updates card checks the real repository and offers a newer stable release when one exists; it never invents an update.
 
 ## Documentation
 
@@ -207,7 +221,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **154 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **172 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

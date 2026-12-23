@@ -67,6 +67,7 @@ impl PccApp {
             self.projects.active_session = None;
             self.projects.paused_timer = None;
             self.projects.linked_tasks.clear();
+            self.projects.wrapup = None;
             self.projects.detail_key = None;
             return;
         };
@@ -75,6 +76,9 @@ impl PccApp {
         }
         let result = if let Ok(workspace) = &self.workspace {
             (|| -> pcc_core::Result<_> {
+                // Old completed projects predate migration 15: capture a
+                // wrap-up on first view, before reading the session list.
+                let wrapup = workspace.projects.ensure_wrapup(selected, now_utc())?;
                 let sessions = workspace.projects.sessions(selected)?;
                 let active_session = workspace.projects.active_session()?;
                 let paused_timer = workspace.projects.paused_timer()?;
@@ -85,17 +89,18 @@ impl PccApp {
                         linked_tasks.push(task);
                     }
                 }
-                Ok((sessions, active_session, paused_timer, linked_tasks))
+                Ok((sessions, active_session, paused_timer, linked_tasks, wrapup))
             })()
         } else {
             return;
         };
         match result {
-            Ok((sessions, active_session, paused_timer, linked_tasks)) => {
+            Ok((sessions, active_session, paused_timer, linked_tasks, wrapup)) => {
                 self.projects.sessions = sessions;
                 self.projects.active_session = active_session;
                 self.projects.paused_timer = paused_timer;
                 self.projects.linked_tasks = linked_tasks;
+                self.projects.wrapup = wrapup;
                 self.projects.detail_key = Some((selected, self.data_version));
             }
             Err(error) => self.toast(
@@ -211,10 +216,15 @@ impl PccApp {
             workspace.projects.set_status(id, status, now_utc())
         };
         match result {
-            Ok(_) => {
+            Ok(project) => {
                 self.invalidate_data();
                 if status == ProjectStatus::Completed {
                     self.play_sound(SoundEffect::TaskComplete);
+                    if let Ok(workspace) = &self.workspace
+                        && let Ok(Some(wrapup)) = workspace.projects.wrapup(project.id)
+                    {
+                        self.open_project_wrapup(wrapup);
+                    }
                 } else {
                     self.play_sound(SoundEffect::Success);
                 }

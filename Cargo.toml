@@ -12,7 +12,7 @@ members = [
 default-members = ["crates/app"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -20,6 +20,7 @@ authors = ["Personal Command Center contributors"]
 repository = "https://github.com/naveenkumar-sudoai/Personal_Management_Dashboard"
 
 [workspace.dependencies]
+base64 = "0.22.1"
 chrono = { version = "0.4.42", default-features = false, features = ["clock", "serde", "std"] }
 directories = "6.0.0"
 flate2 = "1.1.11"

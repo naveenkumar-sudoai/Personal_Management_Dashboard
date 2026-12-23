@@ -1,6 +1,7 @@
 //! Settings module. All changes are applied to the in-memory configuration and
 //! written via the debounced, atomic TOML store.
 
+mod github_backup;
 mod system;
 mod updates;
 
@@ -49,6 +50,7 @@ impl PccApp {
                         self.settings_journal(ui, &palette);
                         self.settings_startup(ui, &palette);
                         self.settings_data(ui, &palette);
+                        self.settings_github_backup(ui, &palette);
                         self.settings_updates(ui, &palette);
                         self.settings_shortcuts(ui, &palette);
                         settings_about(ui, &palette);

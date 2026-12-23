@@ -17,7 +17,7 @@ use crate::modules::{
 };
 
 /// Highest configuration schema understood by this build.
-pub const CONFIG_SCHEMA_VERSION: u32 = 6;
+pub const CONFIG_SCHEMA_VERSION: u32 = 7;
 
 /// Widgets that became available after schema 1. Enabling them once on upgrade
 /// gives existing users the new capabilities without touching their order or size.
@@ -543,6 +543,87 @@ impl SoundConfig {
     }
 }
 
+/// When the optional GitHub backup runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GitHubBackupSchedule {
+    /// Only explicit "Back up now" actions.
+    #[default]
+    Manual,
+    /// Every hour, anchored to the last successful backup.
+    Hourly,
+    /// Once a day at the configured local time.
+    Daily,
+    /// Once a week on the configured weekday and local time.
+    Weekly,
+}
+
+impl GitHubBackupSchedule {
+    /// Human label for settings.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Manual => "Manual only",
+            Self::Hourly => "Hourly",
+            Self::Daily => "Daily",
+            Self::Weekly => "Weekly",
+        }
+    }
+
+    /// Every choice in display order.
+    pub const ALL: [Self; 4] = [Self::Manual, Self::Hourly, Self::Daily, Self::Weekly];
+}
+
+/// Optional off-site copy of the full local export to the user's own GitHub repo.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GitHubBackupConfig {
+    /// Run the scheduled backup while PCC is open.
+    pub enabled: bool,
+    /// `owner/repo` or a GitHub repository URL.
+    pub repository: String,
+    /// Target branch; created when absent.
+    pub branch: String,
+    /// Schedule while the app is open.
+    pub schedule: GitHubBackupSchedule,
+    /// Local time of day for daily/weekly backups, minutes after midnight.
+    pub time_minute: u16,
+    /// Monday=0 … Sunday=6 for weekly backups.
+    pub weekday: u8,
+    /// Last successful backup, RFC3339 UTC; empty when never.
+    pub last_success_at: String,
+    /// Last backup commit SHA, for the Settings link.
+    pub last_commit_sha: String,
+}
+
+impl Default for GitHubBackupConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            repository: String::new(),
+            branch: "main".to_owned(),
+            schedule: GitHubBackupSchedule::Manual,
+            time_minute: 21 * 60,
+            weekday: 0,
+            last_success_at: String::new(),
+            last_commit_sha: String::new(),
+        }
+    }
+}
+
+impl GitHubBackupConfig {
+    fn normalize(&mut self) {
+        self.repository = self.repository.trim().to_owned();
+        self.branch = self.branch.trim().to_owned();
+        if self.branch.is_empty() {
+            self.branch = "main".to_owned();
+        }
+        self.time_minute = self.time_minute.min(1439);
+        self.weekday = self.weekday.min(6);
+        self.last_success_at = self.last_success_at.trim().to_owned();
+        self.last_commit_sha = self.last_commit_sha.trim().to_owned();
+    }
+}
+
 /// Complete user configuration.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -569,6 +650,8 @@ pub struct AppConfig {
     pub shortcuts: ShortcutConfig,
     /// Optional synthesized sound effects.
     pub sounds: SoundConfig,
+    /// Optional GitHub backup settings (token lives in the OS keyring).
+    pub github_backup: GitHubBackupConfig,
 }
 
 impl Default for AppConfig {
@@ -585,6 +668,7 @@ impl Default for AppConfig {
             journal: JournalConfig::default(),
             shortcuts: ShortcutConfig::default(),
             sounds: SoundConfig::default(),
+            github_backup: GitHubBackupConfig::default(),
         }
     }
 }
@@ -622,6 +706,7 @@ impl AppConfig {
         self.shortcuts.normalize();
         self.journal.normalize();
         self.sounds.normalize();
+        self.github_backup.normalize();
     }
 
     /// Determine whether a module is currently visible.
@@ -921,6 +1006,20 @@ mod tests {
                 "expected {id} to be enabled after the schema-three upgrade"
             );
         }
+    }
+
+    #[test]
+    fn schema_six_upgrade_adds_github_backup_defaults() {
+        let directory = test_directory("config-schema-six");
+        let store = ConfigStore::new(directory.join("config.toml"));
+        fs::write(store.path(), "schema_version = 6\n").expect("write schema-6 config");
+        let config = store.load().expect("load").expect("config");
+        assert_eq!(config.schema_version, CONFIG_SCHEMA_VERSION);
+        assert!(!config.github_backup.enabled);
+        assert_eq!(config.github_backup.branch, "main");
+        assert_eq!(config.github_backup.schedule, GitHubBackupSchedule::Manual);
+        assert_eq!(config.github_backup.time_minute, 21 * 60);
+        let _ = fs::remove_dir_all(directory);
     }
 
     #[test]

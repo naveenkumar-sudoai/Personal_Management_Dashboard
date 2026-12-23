@@ -9,14 +9,14 @@ use std::time::{Instant, SystemTime};
 
 use chrono::{Datelike, Duration, NaiveDate, Utc};
 use pcc_core::{AppPaths, PccError, Result};
-use pcc_integrations::{AiCompletionResponse, AiMessage, GitInspection};
+use pcc_integrations::{AiCompletionResponse, AiMessage, GitInspection, GithubBackupOutcome};
 use pcc_life::{
     CalendarEventId, CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId,
     GoalProgress, GoalService, GoalStatusFilter, Ingredient, InventoryItem, InventoryItemId,
     InventoryKind, InventoryMaintenance, InventoryService, JournalEntry, JournalEntryId,
     JournalLinkTarget, JournalService, KitchenService, MealPlanEntry, MealSlot, PausedProjectTimer,
-    Project, ProjectId, ProjectService, ProjectSession, ProjectStatus, Recipe, RecipeId,
-    RecipePlan, Reminder, ReminderLog, ReminderService, Routine, RoutineId, ShoppingItem,
+    Project, ProjectId, ProjectService, ProjectSession, ProjectStatus, ProjectWrapUp, Recipe,
+    RecipeId, RecipePlan, Reminder, ReminderLog, ReminderService, Routine, RoutineId, ShoppingItem,
     Supplement, SupplementIntake, WellnessLog, WellnessService,
 };
 use pcc_storage::{
@@ -596,6 +596,7 @@ pub(crate) struct ProjectState {
     pub(crate) active_session: Option<ProjectSession>,
     pub(crate) paused_timer: Option<PausedProjectTimer>,
     pub(crate) linked_tasks: Vec<Task>,
+    pub(crate) wrapup: Option<ProjectWrapUp>,
     pub(crate) detail_key: Option<(ProjectId, u64)>,
     pub(crate) git: Option<ProjectGitState>,
     pub(crate) git_job: Option<GitJob>,
@@ -613,6 +614,7 @@ impl ProjectState {
             active_session: None,
             paused_timer: None,
             linked_tasks: Vec::new(),
+            wrapup: None,
             detail_key: None,
             git: None,
             git_job: None,
@@ -753,6 +755,25 @@ impl InventoryState {
             detail_key: None,
         }
     }
+}
+
+/// Runtime state for the opt-in GitHub backup worker and keyring token.
+#[derive(Default)]
+pub(crate) struct GithubBackupState {
+    pub(crate) token: Option<String>,
+    pub(crate) token_input: String,
+    pub(crate) token_in_keyring: bool,
+    pub(crate) token_checked: bool,
+    pub(crate) job: Option<GithubBackupJob>,
+    pub(crate) last_error: Option<String>,
+    pub(crate) last_attempt: Option<Instant>,
+    pub(crate) last_check: Option<Instant>,
+}
+
+/// Background GitHub backup job.
+pub(crate) struct GithubBackupJob {
+    pub(crate) receiver: Receiver<std::result::Result<GithubBackupOutcome, String>>,
+    pub(crate) handle: Option<JoinHandle<()>>,
 }
 
 /// Reminder cache and the last notification sweep.

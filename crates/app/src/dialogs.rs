@@ -14,6 +14,7 @@ use crate::organizer;
 use crate::project_editor::{
     self, MilestoneEditorAction as ProjectMilestoneAction, ProjectEditorAction,
 };
+use crate::project_wrapup::{self, ProjectWrapUpAction};
 use crate::reminder_editor::{self, ReminderEditorAction};
 use crate::routine_editor::{self, RoutineEditorAction};
 use crate::saved_view_editor::{self, SavedViewEditorAction};
@@ -319,6 +320,21 @@ impl PccApp {
                 ReminderEditorAction::None => {}
                 ReminderEditorAction::Cancel => self.reminder_editor = None,
                 ReminderEditorAction::Save(draft) => self.save_reminder_from_editor(draft),
+            }
+        }
+
+        if self.project_wrapup.is_some() {
+            let action = {
+                let wrapup = self
+                    .project_wrapup
+                    .as_mut()
+                    .expect("project wrap-up presence was checked");
+                project_wrapup::show(ctx, wrapup, &palette)
+            };
+            match action {
+                ProjectWrapUpAction::None => {}
+                ProjectWrapUpAction::Close => self.project_wrapup = None,
+                ProjectWrapUpAction::SaveNote(note) => self.save_project_wrapup_note(note),
             }
         }
 

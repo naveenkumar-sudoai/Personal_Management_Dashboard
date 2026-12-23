@@ -679,6 +679,37 @@ CREATE INDEX idx_reminder_logs_reminder_date
     ON reminder_logs (reminder_id, log_date DESC);
 "#,
     },
+    Migration {
+        version: 15,
+        name: "project_wrapups",
+        sql: r#"
+CREATE TABLE project_wrapups (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    project_name TEXT NOT NULL,
+    start_date TEXT CHECK (start_date IS NULL OR start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    target_date TEXT CHECK (target_date IS NULL OR target_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    completed_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    total_seconds INTEGER NOT NULL CHECK (total_seconds >= 0),
+    session_count INTEGER NOT NULL CHECK (session_count >= 0),
+    active_days INTEGER NOT NULL CHECK (active_days >= 0),
+    first_session_at TEXT,
+    last_session_at TEXT,
+    longest_session_seconds INTEGER NOT NULL DEFAULT 0 CHECK (longest_session_seconds >= 0),
+    milestones_total INTEGER NOT NULL CHECK (milestones_total >= 0),
+    milestones_completed INTEGER NOT NULL CHECK (milestones_completed >= 0),
+    tasks_total INTEGER NOT NULL CHECK (tasks_total >= 0),
+    tasks_completed INTEGER NOT NULL CHECK (tasks_completed >= 0),
+    note TEXT NOT NULL DEFAULT '',
+    CHECK (milestones_completed <= milestones_total),
+    CHECK (tasks_completed <= tasks_total),
+    FOREIGN KEY (project_id) REFERENCES projects (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

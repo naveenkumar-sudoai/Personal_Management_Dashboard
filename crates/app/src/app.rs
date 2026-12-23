@@ -27,6 +27,7 @@ use crate::kitchen_editors::{
 };
 use crate::organizer::OrganizerState;
 use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
+use crate::project_wrapup::ProjectWrapUpState;
 use crate::reminder_editor::ReminderEditorState;
 use crate::routine_editor::RoutineEditorState;
 use crate::saved_view_editor::SavedViewEditorState;
@@ -34,10 +35,10 @@ use crate::search::SearchState;
 use crate::session_editor::SessionEditorState;
 use crate::sound::SoundPlayer;
 use crate::state::{
-    AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, DataExportJob, GoalState,
-    IntegrityJob, InventoryState, JournalState, KitchenState, PlanningState, ProjectState,
-    RemindersState, RestoreJob, TaskSummary, Toast, ToastKind, VoiceState, WellnessState,
-    Workspace, error_text, today_local,
+    AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, DataExportJob, GithubBackupState,
+    GoalState, IntegrityJob, InventoryState, JournalState, KitchenState, PlanningState,
+    ProjectState, RemindersState, RestoreJob, TaskSummary, Toast, ToastKind, VoiceState,
+    WellnessState, Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -89,6 +90,7 @@ pub(crate) struct PccApp {
     pub(crate) projects: ProjectState,
     pub(crate) project_editor: Option<ProjectEditorState>,
     pub(crate) project_milestone_editor: Option<ProjectMilestoneEditorState>,
+    pub(crate) project_wrapup: Option<ProjectWrapUpState>,
     pub(crate) session_editor: Option<SessionEditorState>,
     pub(crate) wellness: WellnessState,
     pub(crate) routine_editor: Option<RoutineEditorState>,
@@ -105,6 +107,7 @@ pub(crate) struct PccApp {
     pub(crate) inventory: InventoryState,
     pub(crate) inventory_editor: Option<InventoryItemEditorState>,
     pub(crate) reminders: RemindersState,
+    pub(crate) github_backup: GithubBackupState,
     pub(crate) reminder_editor: Option<ReminderEditorState>,
     pub(crate) sounds: SoundPlayer,
     pub(crate) maintenance_editor: Option<InventoryMaintenanceEditorState>,
@@ -186,6 +189,7 @@ impl PccApp {
             projects: ProjectState::new(),
             project_editor: None,
             project_milestone_editor: None,
+            project_wrapup: None,
             session_editor: None,
             wellness: WellnessState::new(),
             routine_editor: None,
@@ -203,6 +207,7 @@ impl PccApp {
             inventory_editor: None,
             reminders: RemindersState::default(),
             reminder_editor: None,
+            github_backup: GithubBackupState::default(),
             sounds,
             maintenance_editor: None,
             home: HomeState::default(),
@@ -310,6 +315,7 @@ impl PccApp {
             || self.event_editor.is_some()
             || self.project_editor.is_some()
             || self.project_milestone_editor.is_some()
+            || self.project_wrapup.is_some()
             || self.session_editor.is_some()
             || self.routine_editor.is_some()
             || self.saved_view_editor.is_some()
@@ -668,6 +674,7 @@ impl eframe::App for PccApp {
         self.tick_toast(&ctx);
         self.poll_background_jobs(&ctx);
         self.poll_data_export(&ctx);
+        self.poll_github_backup(&ctx);
         self.poll_update_job(&ctx);
         self.poll_git_job(&ctx);
         self.poll_ai_job(&ctx);
@@ -710,6 +717,7 @@ impl eframe::App for PccApp {
         self.tick_journal_save(&ctx);
         self.check_calendar_reminders(&ctx);
         self.check_reminders(&ctx);
+        self.check_github_backup(&ctx);
         let palette = self.palette();
 
         self.show_sidebar(ui);
@@ -755,6 +763,11 @@ impl eframe::App for PccApp {
             let _ = handle.join();
         }
         if let Some(job) = self.data_export_job.take()
+            && let Some(handle) = job.handle
+        {
+            let _ = handle.join();
+        }
+        if let Some(job) = self.github_backup.job.take()
             && let Some(handle) = job.handle
         {
             let _ = handle.join();

@@ -1,6 +1,8 @@
 //! Local projects, milestones, read-only Git subject paths, timers and task links.
 
-use chrono::{DateTime, Duration, NaiveDate, Utc};
+use std::collections::HashSet;
+
+use chrono::{DateTime, Duration, Local, NaiveDate, Utc};
 use pcc_core::{PccError, Result};
 use pcc_tasks::TaskId;
 use serde::{Deserialize, Serialize};
@@ -189,6 +191,79 @@ impl Project {
     }
 }
 
+/// A frozen snapshot of a finished project. Stats are captured when the project
+/// moves to `Completed`, so later session, task or milestone edits do not rewrite
+/// the report.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectWrapUp {
+    /// Owning project; one current wrap-up per project.
+    pub project_id: ProjectId,
+    /// Project name at completion time.
+    pub project_name: String,
+    /// Optional project start date.
+    pub start_date: Option<NaiveDate>,
+    /// Optional target date.
+    pub target_date: Option<NaiveDate>,
+    /// When the project was marked complete.
+    pub completed_at: DateTime<Utc>,
+    /// When this snapshot was captured.
+    pub created_at: DateTime<Utc>,
+    /// Last note/timestamp edit.
+    pub updated_at: DateTime<Utc>,
+    /// Total tracked seconds across closed sessions.
+    pub total_seconds: i64,
+    /// Number of tracked sessions.
+    pub session_count: u32,
+    /// Number of local dates with tracked time.
+    pub active_days: u32,
+    /// First tracked session start.
+    pub first_session_at: Option<DateTime<Utc>>,
+    /// Most recent tracked session end (or start for invalid/zero sessions).
+    pub last_session_at: Option<DateTime<Utc>>,
+    /// Longest single session.
+    pub longest_session_seconds: i64,
+    /// Total milestones at completion.
+    pub milestones_total: u32,
+    /// Completed milestones at completion.
+    pub milestones_completed: u32,
+    /// Linked tasks at completion.
+    pub tasks_total: u32,
+    /// Completed linked tasks at completion.
+    pub tasks_completed: u32,
+    /// User's closing note.
+    pub note: String,
+}
+
+impl ProjectWrapUp {
+    /// Mean tracked seconds per session, or zero.
+    pub fn average_session_seconds(&self) -> i64 {
+        if self.session_count == 0 {
+            0
+        } else {
+            self.total_seconds / i64::from(self.session_count)
+        }
+    }
+
+    /// Calendar days from the project start (or first tracked day) to completion.
+    pub fn calendar_span_days(&self) -> Option<i64> {
+        let start = self.start_date.or_else(|| {
+            self.first_session_at
+                .map(|at| at.with_timezone(&Local).date_naive())
+        })?;
+        let end = self.completed_at.with_timezone(&Local).date_naive();
+        Some((end - start).num_days().max(0))
+    }
+
+    /// Task completion percentage, 0–100.
+    pub fn task_completion_percent(&self) -> u8 {
+        if self.tasks_total == 0 {
+            0
+        } else {
+            ((u64::from(self.tasks_completed) * 100) / u64::from(self.tasks_total)) as u8
+        }
+    }
+}
+
 /// User-entered project fields.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectDraft {
@@ -279,6 +354,12 @@ pub trait ProjectRepository: Send + Sync {
     ) -> Result<()>;
     /// Projects linked to a task.
     fn projects_for_task(&self, task_id: TaskId) -> Result<Vec<Project>>;
+    /// Total and completed linked-task counts for a project.
+    fn linked_task_stats(&self, project_id: ProjectId) -> Result<(u32, u32)>;
+    /// Current frozen wrap-up, if any.
+    fn wrapup(&self, project_id: ProjectId) -> Result<Option<ProjectWrapUp>>;
+    /// Insert or replace the frozen wrap-up.
+    fn save_wrapup(&self, wrapup: &ProjectWrapUp) -> Result<()>;
 }
 
 /// Project validation, lifecycle, milestone, timer and task-link operations.
@@ -340,6 +421,9 @@ impl<R: ProjectRepository> ProjectService<R> {
             completed_at: (draft.status == ProjectStatus::Completed).then_some(now),
         };
         self.repository.save_project(&project)?;
+        if project.status == ProjectStatus::Completed {
+            self.capture_wrapup(&project, now)?;
+        }
         Ok(project)
     }
 
@@ -368,6 +452,10 @@ impl<R: ProjectRepository> ProjectService<R> {
             ..existing
         };
         self.repository.save_project(&updated)?;
+        if existing.status != ProjectStatus::Completed && updated.status == ProjectStatus::Completed
+        {
+            self.capture_wrapup(&updated, now)?;
+        }
         Ok(updated)
     }
 
@@ -389,7 +477,77 @@ impl<R: ProjectRepository> ProjectService<R> {
             ..existing
         };
         self.repository.save_project(&updated)?;
+        if existing.status != ProjectStatus::Completed && status == ProjectStatus::Completed {
+            self.capture_wrapup(&updated, now)?;
+        }
         Ok(updated)
+    }
+
+    /// The current frozen wrap-up, if one has been captured.
+    pub fn wrapup(&self, project_id: ProjectId) -> Result<Option<ProjectWrapUp>> {
+        self.repository.wrapup(project_id)
+    }
+
+    /// Load the wrap-up, creating one for a legacy completed project that has
+    /// none yet (for example a project completed before migration 15).
+    pub fn ensure_wrapup(
+        &self,
+        project_id: ProjectId,
+        now: DateTime<Utc>,
+    ) -> Result<Option<ProjectWrapUp>> {
+        if let Some(wrapup) = self.repository.wrapup(project_id)? {
+            return Ok(Some(wrapup));
+        }
+        let Some(project) = self.project(project_id)? else {
+            return Ok(None);
+        };
+        if project.status != ProjectStatus::Completed {
+            return Ok(None);
+        }
+        self.capture_wrapup(&project, now)?;
+        self.repository.wrapup(project_id)
+    }
+
+    /// Replace the closing note on the frozen wrap-up.
+    pub fn set_wrapup_note(
+        &self,
+        project_id: ProjectId,
+        note: &str,
+        now: DateTime<Utc>,
+    ) -> Result<ProjectWrapUp> {
+        let mut wrapup = self
+            .repository
+            .wrapup(project_id)?
+            .ok_or_else(|| PccError::not_found("This project has no wrap-up yet."))?;
+        let note = note.trim();
+        if note.chars().count() > 20_000 {
+            return Err(PccError::validation(
+                "The wrap-up note must be 20,000 characters or fewer.",
+            ));
+        }
+        wrapup.note = note.to_owned();
+        wrapup.updated_at = now;
+        self.repository.save_wrapup(&wrapup)?;
+        Ok(wrapup)
+    }
+
+    /// Stop the project's timer, freeze its statistics and store the snapshot.
+    fn capture_wrapup(&self, project: &Project, now: DateTime<Utc>) -> Result<()> {
+        if let Some(active) = self.repository.active_session()?
+            && active.project_id == project.id
+        {
+            // Reuse the normal stop path so duration validation stays in one place.
+            let _ = self.stop_session(active.id, now)?;
+        }
+        if let Some(paused) = self.repository.paused_timer()?
+            && paused.project_id == project.id
+        {
+            self.repository.clear_paused_timer()?;
+        }
+        let sessions = self.repository.sessions(project.id)?;
+        let (tasks_total, tasks_completed) = self.repository.linked_task_stats(project.id)?;
+        let wrapup = build_wrapup(project, &sessions, tasks_total, tasks_completed, now);
+        self.repository.save_wrapup(&wrapup)
     }
 
     /// Delete a project.
@@ -674,6 +832,59 @@ fn status_order(status: ProjectStatus) -> u8 {
         ProjectStatus::Paused => 1,
         ProjectStatus::Completed => 2,
         ProjectStatus::Archived => 3,
+    }
+}
+
+fn build_wrapup(
+    project: &Project,
+    sessions: &[ProjectSession],
+    tasks_total: u32,
+    tasks_completed: u32,
+    now: DateTime<Utc>,
+) -> ProjectWrapUp {
+    let mut total_seconds = 0_i64;
+    let mut session_count = 0_u32;
+    let mut first_session_at: Option<DateTime<Utc>> = None;
+    let mut last_session_at: Option<DateTime<Utc>> = None;
+    let mut longest_session_seconds = 0_i64;
+    let mut active_days: HashSet<NaiveDate> = HashSet::new();
+    for session in sessions {
+        let Some(duration) = session.duration() else {
+            continue;
+        };
+        let seconds = duration.num_seconds().max(0);
+        total_seconds += seconds;
+        session_count += 1;
+        longest_session_seconds = longest_session_seconds.max(seconds);
+        first_session_at = Some(
+            first_session_at
+                .map(|first| first.min(session.started_at))
+                .unwrap_or(session.started_at),
+        );
+        let ended = session.ended_at.unwrap_or(session.started_at);
+        last_session_at = Some(last_session_at.map(|last| last.max(ended)).unwrap_or(ended));
+        active_days.insert(session.started_at.with_timezone(&Local).date_naive());
+    }
+    let completed_at = project.completed_at.unwrap_or(now);
+    ProjectWrapUp {
+        project_id: project.id,
+        project_name: project.name.clone(),
+        start_date: project.start_date,
+        target_date: project.target_date,
+        completed_at,
+        created_at: now,
+        updated_at: now,
+        total_seconds,
+        session_count,
+        active_days: u32::try_from(active_days.len()).unwrap_or(u32::MAX),
+        first_session_at,
+        last_session_at,
+        longest_session_seconds,
+        milestones_total: u32::try_from(project.milestones.len()).unwrap_or(u32::MAX),
+        milestones_completed: u32::try_from(project.completed_milestones()).unwrap_or(u32::MAX),
+        tasks_total,
+        tasks_completed,
+        note: String::new(),
     }
 }
 

@@ -47,6 +47,7 @@ pub use kitchen::{
 pub use projects::{
     PausedProjectTimer, Project, ProjectDraft, ProjectFilter, ProjectMilestone,
     ProjectMilestoneDraft, ProjectRepository, ProjectService, ProjectSession, ProjectStatus,
+    ProjectWrapUp,
 };
 pub use reminders::{
     Reminder, ReminderDraft, ReminderLog, ReminderLogDraft, ReminderRepository, ReminderSchedule,

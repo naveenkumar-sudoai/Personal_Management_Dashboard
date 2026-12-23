@@ -4,7 +4,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use pcc_core::{PccError, Result};
 use pcc_life::{
     PausedProjectTimer, Project, ProjectId, ProjectMilestone, ProjectMilestoneId,
-    ProjectRepository, ProjectSession, ProjectSessionId, ProjectStatus,
+    ProjectRepository, ProjectSession, ProjectSessionId, ProjectStatus, ProjectWrapUp,
 };
 use pcc_tasks::TaskId;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
@@ -19,6 +19,11 @@ const MILESTONE_SELECT: &str = "SELECT id, project_id, title, notes, due_date, c
                                 created_at, updated_at FROM project_milestones";
 const SESSION_SELECT: &str = "SELECT id, project_id, started_at, ended_at, note \
                               FROM project_sessions";
+const WRAPUP_SELECT: &str = "SELECT project_id, project_name, start_date, target_date, \
+                              completed_at, created_at, updated_at, total_seconds, session_count, \
+                              active_days, first_session_at, last_session_at, \
+                              longest_session_seconds, milestones_total, milestones_completed, \
+                              tasks_total, tasks_completed, note FROM project_wrapups";
 
 /// SQLite project repository.
 #[derive(Clone, Debug)]
@@ -420,6 +425,83 @@ impl ProjectRepository for SqliteProjectRepository {
         Ok(())
     }
 
+    fn linked_task_stats(&self, project_id: ProjectId) -> Result<(u32, u32)> {
+        let connection = self.database.lock()?;
+        let (total, completed): (i64, i64) = connection
+            .query_row(
+                "SELECT COUNT(*), COALESCE(SUM(CASE WHEN t.completed_at IS NOT NULL THEN 1 ELSE 0 END), 0) \
+                 FROM project_tasks pt JOIN tasks t ON t.id = pt.task_id \
+                 WHERE pt.project_id = ?1",
+                [project_id.to_string()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .map_err(|error| PccError::Database(format!("Count project tasks: {error}")))?;
+        Ok((
+            u32::try_from(total.max(0)).unwrap_or(u32::MAX),
+            u32::try_from(completed.max(0)).unwrap_or(u32::MAX),
+        ))
+    }
+
+    fn wrapup(&self, project_id: ProjectId) -> Result<Option<ProjectWrapUp>> {
+        let connection = self.database.lock()?;
+        let record = connection
+            .query_row(
+                &format!("{WRAPUP_SELECT} WHERE project_id = ?1"),
+                [project_id.to_string()],
+                wrapup_record,
+            )
+            .optional()
+            .map_err(|error| PccError::Database(format!("Read project wrap-up: {error}")))?;
+        record.map(hydrate_wrapup).transpose()
+    }
+
+    fn save_wrapup(&self, wrapup: &ProjectWrapUp) -> Result<()> {
+        let connection = self.database.lock()?;
+        connection
+            .execute(
+                "INSERT INTO project_wrapups \
+                    (project_id, project_name, start_date, target_date, completed_at, created_at, \
+                     updated_at, total_seconds, session_count, active_days, first_session_at, \
+                     last_session_at, longest_session_seconds, milestones_total, \
+                     milestones_completed, tasks_total, tasks_completed, note) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18) \
+                 ON CONFLICT(project_id) DO UPDATE SET \
+                    project_name = excluded.project_name, start_date = excluded.start_date, \
+                    target_date = excluded.target_date, completed_at = excluded.completed_at, \
+                    updated_at = excluded.updated_at, total_seconds = excluded.total_seconds, \
+                    session_count = excluded.session_count, active_days = excluded.active_days, \
+                    first_session_at = excluded.first_session_at, \
+                    last_session_at = excluded.last_session_at, \
+                    longest_session_seconds = excluded.longest_session_seconds, \
+                    milestones_total = excluded.milestones_total, \
+                    milestones_completed = excluded.milestones_completed, \
+                    tasks_total = excluded.tasks_total, tasks_completed = excluded.tasks_completed, \
+                    note = excluded.note",
+                params![
+                    wrapup.project_id.to_string(),
+                    wrapup.project_name,
+                    wrapup.start_date.map(|date| date.to_string()),
+                    wrapup.target_date.map(|date| date.to_string()),
+                    format_timestamp(&wrapup.completed_at),
+                    format_timestamp(&wrapup.created_at),
+                    format_timestamp(&wrapup.updated_at),
+                    wrapup.total_seconds,
+                    i64::from(wrapup.session_count),
+                    i64::from(wrapup.active_days),
+                    wrapup.first_session_at.map(|at| format_timestamp(&at)),
+                    wrapup.last_session_at.map(|at| format_timestamp(&at)),
+                    wrapup.longest_session_seconds,
+                    i64::from(wrapup.milestones_total),
+                    i64::from(wrapup.milestones_completed),
+                    i64::from(wrapup.tasks_total),
+                    i64::from(wrapup.tasks_completed),
+                    wrapup.note,
+                ],
+            )
+            .map_err(|error| PccError::Database(format!("Save project wrap-up: {error}")))?;
+        Ok(())
+    }
+
     fn projects_for_task(&self, task_id: TaskId) -> Result<Vec<Project>> {
         let connection = self.database.lock()?;
         let ids: Vec<String> = {
@@ -574,6 +656,91 @@ fn hydrate_session(record: SessionRecord) -> Result<ProjectSession> {
             .as_deref()
             .map(|value| parse_timestamp(value, "session end"))
             .transpose()?,
+        note: record.note,
+    })
+}
+
+struct WrapUpRecord {
+    project_id: String,
+    project_name: String,
+    start_date: Option<String>,
+    target_date: Option<String>,
+    completed_at: String,
+    created_at: String,
+    updated_at: String,
+    total_seconds: i64,
+    session_count: i64,
+    active_days: i64,
+    first_session_at: Option<String>,
+    last_session_at: Option<String>,
+    longest_session_seconds: i64,
+    milestones_total: i64,
+    milestones_completed: i64,
+    tasks_total: i64,
+    tasks_completed: i64,
+    note: String,
+}
+
+fn wrapup_record(row: &Row<'_>) -> rusqlite::Result<WrapUpRecord> {
+    Ok(WrapUpRecord {
+        project_id: row.get(0)?,
+        project_name: row.get(1)?,
+        start_date: row.get(2)?,
+        target_date: row.get(3)?,
+        completed_at: row.get(4)?,
+        created_at: row.get(5)?,
+        updated_at: row.get(6)?,
+        total_seconds: row.get(7)?,
+        session_count: row.get(8)?,
+        active_days: row.get(9)?,
+        first_session_at: row.get(10)?,
+        last_session_at: row.get(11)?,
+        longest_session_seconds: row.get(12)?,
+        milestones_total: row.get(13)?,
+        milestones_completed: row.get(14)?,
+        tasks_total: row.get(15)?,
+        tasks_completed: row.get(16)?,
+        note: row.get(17)?,
+    })
+}
+
+fn hydrate_wrapup(record: WrapUpRecord) -> Result<ProjectWrapUp> {
+    Ok(ProjectWrapUp {
+        project_id: record.project_id.parse().map_err(|error| {
+            PccError::Database(format!("Invalid wrap-up project identifier: {error}"))
+        })?,
+        project_name: record.project_name,
+        start_date: record
+            .start_date
+            .as_deref()
+            .map(|date| parse_date(date, "wrap-up start"))
+            .transpose()?,
+        target_date: record
+            .target_date
+            .as_deref()
+            .map(|date| parse_date(date, "wrap-up target"))
+            .transpose()?,
+        completed_at: parse_timestamp(&record.completed_at, "wrap-up completion")?,
+        created_at: parse_timestamp(&record.created_at, "wrap-up creation")?,
+        updated_at: parse_timestamp(&record.updated_at, "wrap-up update")?,
+        total_seconds: record.total_seconds,
+        session_count: u32::try_from(record.session_count).unwrap_or(u32::MAX),
+        active_days: u32::try_from(record.active_days).unwrap_or(u32::MAX),
+        first_session_at: record
+            .first_session_at
+            .as_deref()
+            .map(|value| parse_timestamp(value, "wrap-up first session"))
+            .transpose()?,
+        last_session_at: record
+            .last_session_at
+            .as_deref()
+            .map(|value| parse_timestamp(value, "wrap-up last session"))
+            .transpose()?,
+        longest_session_seconds: record.longest_session_seconds,
+        milestones_total: u32::try_from(record.milestones_total).unwrap_or(u32::MAX),
+        milestones_completed: u32::try_from(record.milestones_completed).unwrap_or(u32::MAX),
+        tasks_total: u32::try_from(record.tasks_total).unwrap_or(u32::MAX),
+        tasks_completed: u32::try_from(record.tasks_completed).unwrap_or(u32::MAX),
         note: record.note,
     })
 }

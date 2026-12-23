@@ -11,6 +11,7 @@ mod ai_credentials;
 mod ai_http;
 pub mod autostart;
 pub mod git;
+pub mod github_backup;
 
 pub use ai::{
     AiCompletionRequest, AiCompletionResponse, AiCredentialStore, AiMessage, AiProvider,
@@ -25,3 +26,8 @@ pub use ai_http::{
 };
 pub use autostart::{AUTOSTART_FILE_NAME, AutostartService, AutostartStatus};
 pub use git::{GitCommit, GitInspection, inspect};
+pub use github_backup::{
+    GITHUB_API_BASE, GithubBackupOutcome, GithubBackupRequest, clear_github_backup_token,
+    load_github_backup_token, parse_github_repository, store_github_backup_token,
+    upload_github_backup, upload_github_backup_to,
+};

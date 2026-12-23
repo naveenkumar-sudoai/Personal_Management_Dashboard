@@ -256,3 +256,176 @@ fn pause_resume_segments_and_manual_correction_round_trip() {
         "starting a timer must clear the single paused state"
     );
 }
+
+#[test]
+fn completion_stops_the_timer_and_freezes_wrapup_statistics() {
+    use pcc_tasks::TaskStatusFilter;
+
+    let (projects, tasks) = services();
+    let started = now();
+    let project = projects
+        .create_project(
+            ProjectDraft {
+                name: "Wrap-up project".to_owned(),
+                description: "A project with tracked work.".to_owned(),
+                status: ProjectStatus::Active,
+                start_date: Some(NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()),
+                target_date: Some(NaiveDate::from_ymd_opt(2026, 12, 31).unwrap()),
+                repo_path: String::new(),
+                notes: String::new(),
+            },
+            started,
+        )
+        .expect("create project");
+    projects
+        .add_milestone(
+            project.id,
+            ProjectMilestoneDraft {
+                title: "Research".to_owned(),
+                notes: String::new(),
+                due_date: None,
+            },
+            started,
+        )
+        .expect("milestone");
+    let done_milestone = projects
+        .add_milestone(
+            project.id,
+            ProjectMilestoneDraft {
+                title: "Build".to_owned(),
+                notes: String::new(),
+                due_date: None,
+            },
+            started,
+        )
+        .expect("milestone");
+    projects
+        .set_milestone_completed(done_milestone.id, true, started)
+        .expect("complete milestone");
+
+    let inbox = tasks.default_list().expect("inbox");
+    let first_task = tasks
+        .create_task(
+            TaskDraft {
+                title: "First linked task".to_owned(),
+                list_id: inbox.id,
+                ..TaskDraft::new(inbox.id)
+            },
+            started,
+        )
+        .expect("task one");
+    let second_task = tasks
+        .create_task(
+            TaskDraft {
+                title: "Second linked task".to_owned(),
+                list_id: inbox.id,
+                ..TaskDraft::new(inbox.id)
+            },
+            started,
+        )
+        .expect("task two");
+    for task in [&first_task, &second_task] {
+        projects
+            .set_task_project(task.id, Some(project.id), started)
+            .expect("link");
+    }
+    tasks
+        .set_completed(first_task.id, true, started, started.date_naive())
+        .expect("complete task");
+
+    let manual = projects
+        .log_session(
+            project.id,
+            started - chrono::Duration::minutes(60),
+            started - chrono::Duration::minutes(30),
+            "Research",
+        )
+        .expect("manual session");
+    let running = projects
+        .start_session(project.id, "Build", started)
+        .expect("start");
+    projects
+        .stop_session(running.id, started + chrono::Duration::hours(1))
+        .expect("stop");
+    let _active = projects
+        .start_session(
+            project.id,
+            "Polish",
+            started + chrono::Duration::minutes(90),
+        )
+        .expect("start again");
+    let completed_at = started + chrono::Duration::minutes(120);
+    let completed = projects
+        .set_status(project.id, ProjectStatus::Completed, completed_at)
+        .expect("complete project");
+    assert_eq!(completed.completed_at, Some(completed_at));
+    assert!(projects.active_session().expect("active").is_none());
+    assert!(projects.paused_timer().expect("paused").is_none());
+
+    let wrapup = projects
+        .wrapup(project.id)
+        .expect("wrapup")
+        .expect("wrapup captured");
+    assert_eq!(wrapup.project_name, "Wrap-up project");
+    assert_eq!(wrapup.completed_at, completed_at);
+    assert_eq!(wrapup.total_seconds, 7_200, "30m + 1h + 30m");
+    assert_eq!(wrapup.session_count, 3);
+    assert_eq!(wrapup.active_days, 1);
+    assert_eq!(wrapup.longest_session_seconds, 3_600);
+    assert_eq!(wrapup.milestones_total, 2);
+    assert_eq!(wrapup.milestones_completed, 1);
+    assert_eq!(wrapup.tasks_total, 2);
+    assert_eq!(wrapup.tasks_completed, 1);
+    assert_eq!(wrapup.task_completion_percent(), 50);
+    assert_eq!(wrapup.average_session_seconds(), 2_400);
+    assert_eq!(wrapup.calendar_span_days(), Some(22));
+    assert_eq!(
+        wrapup.first_session_at,
+        Some(started - chrono::Duration::minutes(60))
+    );
+    assert_eq!(wrapup.last_session_at, Some(completed_at));
+
+    // Later edits must not rewrite the frozen snapshot.
+    projects
+        .update_session(
+            project.id,
+            manual.id,
+            started - chrono::Duration::hours(2),
+            started - chrono::Duration::minutes(30),
+            "extended",
+        )
+        .expect("edit session");
+    let still = projects.wrapup(project.id).expect("read").expect("wrapup");
+    assert_eq!(still.total_seconds, 7_200);
+    let second_done = tasks
+        .set_completed(
+            second_task.id,
+            true,
+            started + chrono::Duration::hours(3),
+            started.date_naive(),
+        )
+        .expect("complete second task");
+    assert!(
+        tasks
+            .tasks(
+                &pcc_tasks::TaskFilter {
+                    status: TaskStatusFilter::All,
+                    ..pcc_tasks::TaskFilter::default()
+                },
+                started.date_naive()
+            )
+            .expect("tasks")
+            .iter()
+            .any(|task| task.id == second_done.task.id && task.completed_at.is_some())
+    );
+    let still = projects.wrapup(project.id).expect("read").expect("wrapup");
+    assert_eq!(still.tasks_completed, 1);
+
+    let noted = projects
+        .set_wrapup_note(project.id, " Shipped and learned a lot. ", completed_at)
+        .expect("note");
+    assert_eq!(noted.note, "Shipped and learned a lot.");
+
+    projects.delete_project(project.id).expect("delete project");
+    assert!(projects.wrapup(project.id).expect("read").is_none());
+}

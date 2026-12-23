@@ -34,6 +34,7 @@ struct ProjectActions {
     discard_paused_timer: bool,
     edit_session: Option<ProjectSession>,
     inspect_git: bool,
+    view_wrapup: bool,
 }
 
 impl PccApp {
@@ -186,6 +187,7 @@ impl PccApp {
                 let active_session = self.projects.active_session.clone();
                 let paused_timer = self.projects.paused_timer.clone();
                 let linked_tasks = self.projects.linked_tasks.clone();
+                let wrapup = self.projects.wrapup.clone();
                 let git = self.projects.git.clone();
                 if active_session.is_some() {
                     ctx.request_repaint_after(StdDuration::from_secs(1));
@@ -231,6 +233,19 @@ impl PccApp {
                             project.id,
                         ))),
                     );
+                    if let Some(completed_at) = project.completed_at {
+                        metadata(
+                            ui,
+                            &palette,
+                            "Completed",
+                            Some(
+                                completed_at
+                                    .with_timezone(&chrono::Local)
+                                    .format("%d %b %Y")
+                                    .to_string(),
+                            ),
+                        );
+                    }
                 });
                 ui.add_space(10.0);
 
@@ -252,6 +267,10 @@ impl PccApp {
                     self.projects.git_job.as_ref().map(|job| job.project_id),
                     &mut actions,
                 );
+                if let Some(wrapup) = &wrapup {
+                    ui.add_space(8.0);
+                    wrapup_card(ui, &palette, wrapup, &mut actions);
+                }
                 ui.add_space(8.0);
 
                 ui.columns(2, |columns| {
@@ -346,12 +365,88 @@ impl PccApp {
         if let Some(session) = actions.edit_session {
             self.open_session_editor(&session);
         }
+        if actions.view_wrapup
+            && let Some(wrapup) = self.projects.wrapup.clone()
+        {
+            self.open_project_wrapup(wrapup);
+        }
         if actions.inspect_git
             && let Some(project) = selected.as_ref()
         {
             self.start_git_inspection(&ctx, project.id);
         }
     }
+}
+
+fn wrapup_card(
+    ui: &mut Ui,
+    palette: &Palette,
+    wrapup: &pcc_life::ProjectWrapUp,
+    actions: &mut ProjectActions,
+) {
+    ui::card(palette).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new("Wrap-up")
+                        .size(12.0)
+                        .color(palette.text)
+                        .strong(),
+                );
+                ui.label(
+                    RichText::new(format!(
+                        "Frozen on {}. Later edits do not change this snapshot.",
+                        wrapup
+                            .completed_at
+                            .with_timezone(&chrono::Local)
+                            .format("%d %b %Y")
+                    ))
+                    .size(10.0)
+                    .color(palette.faint),
+                );
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui::chip_button(ui, palette, "View wrap-up").clicked() {
+                    actions.view_wrapup = true;
+                }
+            });
+        });
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            metric(
+                ui,
+                palette,
+                "Tracked",
+                &format_duration_short(chrono::Duration::seconds(wrapup.total_seconds)),
+            );
+            metric(ui, palette, "Sessions", &wrapup.session_count.to_string());
+            metric(ui, palette, "Active days", &wrapup.active_days.to_string());
+            metric(
+                ui,
+                palette,
+                "Milestones",
+                &format!(
+                    "{}/{}",
+                    wrapup.milestones_completed, wrapup.milestones_total
+                ),
+            );
+            metric(
+                ui,
+                palette,
+                "Tasks",
+                &format!("{}/{}", wrapup.tasks_completed, wrapup.tasks_total),
+            );
+        });
+    });
+}
+
+fn metric(ui: &mut Ui, palette: &Palette, label: &str, value: &str) {
+    ui.vertical(|ui| {
+        ui.label(RichText::new(label).size(9.5).color(palette.faint));
+        ui.label(RichText::new(value).size(11.5).color(palette.text).strong());
+    });
+    ui.add_space(12.0);
 }
 
 fn header(ui: &mut Ui, palette: &Palette, project: &Project, actions: &mut ProjectActions) {

@@ -37,3 +37,5 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.
 | [0030](0030-multi-recipe-reminders-and-export.md) | Multi-recipe meal slots, independent reminders with local notifications, and full local JSON export |
 | [0031](0031-local-synthesized-sound-effects.md) | Local synthesized sound effects with a background audio worker and system-player fallbacks |
+| [0032](0032-project-completion-wrapups.md) | Frozen project completion wrap-ups with auto-stopped timers and captured stats |
+| [0033](0033-scheduled-github-backup.md) | Opt-in scheduled GitHub backup of the full export with OS-keyring token and pcc-backup/ tree |

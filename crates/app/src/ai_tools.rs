@@ -1044,6 +1044,74 @@ mod tests {
     }
 
     #[test]
+    fn ai_completing_a_project_captures_a_wrapup_and_exposes_it() {
+        let (workspace, paths) = workspace();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let apply = |operations: Value| {
+            let pending =
+                plan_write("app_apply", &operations.to_string(), &workspace, today).expect("plan");
+            let result = pending
+                .plan
+                .execute(&workspace, Utc::now(), today)
+                .expect("execute");
+            let value: Value = serde_json::from_str(&result.content_json).expect("result json");
+            assert_eq!(value["changed"], true, "{value}");
+            value
+        };
+        let read = |resource: &str| -> Value {
+            let result = execute(
+                "app_read",
+                &json!({"resource": resource}).to_string(),
+                &workspace,
+                today,
+            )
+            .expect("read");
+            serde_json::from_str(&result.content_json).expect("read json")
+        };
+        let created = apply(json!({
+            "operations": [{
+                "type": "projects.create",
+                "arguments": {"name": "AI wrap-up project", "status": "active"}
+            }]
+        }));
+        let project_id = created["results"][0]["result"]["id"]
+            .as_str()
+            .expect("project id")
+            .to_owned();
+        apply(json!({
+            "operations": [{
+                "type": "projects.timer.start",
+                "arguments": {"project_id": project_id, "note": "AI started tracking"}
+            }]
+        }));
+        let completed = apply(json!({
+            "operations": [{
+                "type": "projects.set_status",
+                "arguments": {"id": project_id, "status": "completed"}
+            }]
+        }));
+        assert_eq!(completed["results"][0]["result"]["wrapup_captured"], true);
+        let wrapups = read("project_wrapups");
+        let wrapup = &wrapups["items"][0];
+        assert_eq!(wrapup["project_name"], "AI wrap-up project");
+        assert!(
+            wrapup["session_count"].as_u64().unwrap_or(0) >= 1,
+            "the running timer must be stopped and counted"
+        );
+        apply(json!({
+            "operations": [{
+                "type": "projects.wrapup.note",
+                "arguments": {"project_id": project_id, "note": "AI closing note"}
+            }]
+        }));
+        assert_eq!(
+            read("project_wrapups")["items"][0]["note"],
+            "AI closing note"
+        );
+        let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
+    }
+
+    #[test]
     fn data_export_tool_is_confirmation_gated_and_plans_the_background_export() {
         let (workspace, paths) = workspace();
         let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();

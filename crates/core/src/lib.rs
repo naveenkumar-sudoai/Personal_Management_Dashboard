@@ -14,9 +14,10 @@ mod paths;
 
 pub use config::{
     Accent, AiConfig, AppConfig, AppearanceConfig, BackupConfig, CONFIG_SCHEMA_VERSION,
-    ConfigStore, DashboardConfig, DashboardWidgetPreference, Density, JournalConfig,
-    ModulePreference, NavigationConfig, ShortcutConfig, SoundConfig, StartupConfig, ThemeMode,
-    WindowConfig, default_journal_prompts, module_is_available, module_status_label,
+    ConfigStore, DashboardConfig, DashboardWidgetPreference, Density, GitHubBackupConfig,
+    GitHubBackupSchedule, JournalConfig, ModulePreference, NavigationConfig, ShortcutConfig,
+    SoundConfig, StartupConfig, ThemeMode, WindowConfig, default_journal_prompts,
+    module_is_available, module_status_label,
 };
 pub use error::{PccError, Result};
 pub use modules::{

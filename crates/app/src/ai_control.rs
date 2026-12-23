@@ -371,6 +371,7 @@ pub(crate) fn catalog() -> Value {
         json!({"name": "project_sessions", "description": "All project work sessions."}),
         json!({"name": "project_timer", "description": "The single running or paused project timer, if one exists."}),
         json!({"name": "project_links", "description": "Each project's linked task ids."}),
+        json!({"name": "project_wrapups", "description": "Frozen project completion snapshots with tracked-time, session, milestone and task statistics."}),
         json!({"name": "wellness_routines", "description": "Wellness routines, schedules, weekdays and archive state."}),
         json!({"name": "wellness_logs", "description": "All wellness completion logs."}),
         json!({"name": "inventory_items", "description": "Inventory items with quantities, locations, purchase and maintenance fields."}),
@@ -411,6 +412,7 @@ fn read_resource(
         || resource == "project_sessions"
         || resource == "project_timer"
         || resource == "project_links"
+        || resource == "project_wrapups"
     {
         projects::read(resource, workspace, today, query)?
     } else if resource == "wellness_routines" || resource == "wellness_logs" {

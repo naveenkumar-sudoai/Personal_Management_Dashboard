@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **154 tests**.
+The current verification passes formatting, check, clippy and **172 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -127,7 +127,7 @@ crates/life
   src/inventory.rs       items, low stock, maintenance
 crates/storage
   src/database.rs        SQLite ownership, pragmas, migrations entry, backup, integrity
-  src/migrations.rs      versioned SQL (1–14)
+  src/migrations.rs      versioned SQL (1–15)
   src/sqlite_task_repository.rs
   src/sqlite_goal_repository.rs
   src/sqlite_calendar_repository.rs
@@ -154,6 +154,8 @@ crates/app
   src/actions.rs         user mutations
   src/background.rs      backup/integrity/restore workers
   src/sound.rs           synthesized WAV sound engine, audio worker and player fallbacks
+  src/github_backup_actions.rs scheduled GitHub backup worker, token and schedule
+  src/project_wrapup.rs  project completion wrap-up modal
   src/data_export.rs     full local JSON export worker and sanitized bundle
   src/shortcuts.rs       global shortcuts
   src/dialogs.rs         modal orchestration
@@ -189,7 +191,8 @@ crates/app
   src/calendar_actions.rs, journal_actions.rs, goal_actions.rs, project_actions.rs,
   wellness_actions.rs, kitchen_actions.rs, inventory_actions.rs, saved_view_actions.rs
   src/views/             module views (home, planning, calendar, reminders, journal, projects,
-                         wellness, kitchen, inventory, ai_panel, assistant, settings, shell)
+                         wellness, kitchen, inventory, ai_panel, assistant, settings, shell);
+                         settings/github_backup.rs holds the GitHub backup card
 packaging/linux/         install.sh and uninstall.sh
 assets/                  desktop icon
 scripts/package-linux.sh release packaging
@@ -347,7 +350,7 @@ What to verify after a UI change:
 - no overlay blocks the window unexpectedly;
 - window geometry and first-run maximize behave as expected;
 - installed-package launch through the stable launcher;
-- Settings → Updates check against the actual repository (v0.5.0 is the current published release);
+- Settings → Updates check against the actual repository (v0.6.0 is the current published release);
 - after a local package install in a disposable home, uninstall the package and confirm user data survived;
 - close the app cleanly and check config save without logging errors.
 
@@ -414,8 +417,8 @@ The distribution reference path is a versioned user-level tarball:
 ```bash
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.5.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.5.0/install.sh
+tar -xzf dist/pcc-0.6.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.6.0/install.sh
 ```
 
 The installer creates the versioned application tree, `current`/`previous` links,
@@ -431,7 +434,7 @@ XDG_DATA_HOME="$PWD/target/install-test/data" \
 XDG_CONFIG_HOME="$PWD/target/install-test/config" \
 PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
 PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
-./dist/pcc-0.5.0/install.sh
+./dist/pcc-0.6.0/install.sh
 ```
 
 The in-app flow is `Settings → Updates`:
@@ -444,7 +447,7 @@ The in-app flow is `Settings → Updates`:
 6. retained previous version and after-exit restart.
 
 The release source is derived from `env!("CARGO_PKG_REPOSITORY")`, which is the
-actual GitHub remote. Releases **v0.4.0** and **v0.5.0** are published; v0.5.0 is current.
+actual GitHub remote. Releases **v0.4.0**, **v0.5.0** and **v0.6.0** are published; v0.6.0 is current.
 Maintainers publish by bumping the package version, committing, and pushing a
 matching `vX.Y.Z` tag. Coding agents must not push branches, tags or releases
 unless the user explicitly asks.
@@ -454,7 +457,7 @@ user-level reference path or bypass checksum/confirmation safeguards.
 The lower-level end-to-end update tests use a localhost release server and cover
 release discovery, download, checksum mismatch, extraction, install, previous
 retention and rollback. The app has a restart-helper test. A live in-app update
-against the published v0.5.0 GitHub release has not been exercised in this session.
+against the published v0.6.0 GitHub release has not been exercised in this session.
 
 After `./scripts/package-linux.sh`, run `./scripts/smoke-linux-package.sh`. It installs
 the extracted package into disposable paths, validates the launcher/desktop

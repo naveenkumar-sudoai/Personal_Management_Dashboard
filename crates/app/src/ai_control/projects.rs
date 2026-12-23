@@ -90,6 +90,10 @@ pub(crate) enum ProjectOp {
     UnlinkTask {
         task_id: TaskId,
     },
+    WrapupNote {
+        project_id: ProjectId,
+        note: String,
+    },
 }
 
 /// Read project resources.
@@ -147,6 +151,15 @@ pub(crate) fn read(
                 }));
             }
             links
+        }
+        "project_wrapups" => {
+            let mut wrapups = Vec::new();
+            for project in projects()? {
+                if let Some(wrapup) = workspace.projects.wrapup(project.id).map_err(error_text)? {
+                    wrapups.push(to_value(&wrapup)?);
+                }
+            }
+            wrapups
         }
         _ => {
             return Err(format!(
@@ -218,6 +231,21 @@ pub(crate) fn plan(
                     project.name,
                     status.label()
                 ),
+                destructive: false,
+            }
+        }
+        "projects.wrapup.note" => {
+            ensure_allowed(arguments, &["project_id", "note"])?;
+            let project_id = required_id(arguments, "project_id")?;
+            let project = loader(workspace, project_id)?;
+            let note = arguments
+                .get("note")
+                .and_then(Value::as_str)
+                .ok_or("The field 'note' is required.")?
+                .to_owned();
+            AppOp {
+                action: AppAction::Projects(ProjectOp::WrapupNote { project_id, note }),
+                preview: format!("Update the wrap-up note for '{}'", project.name),
                 destructive: false,
             }
         }
@@ -515,10 +543,23 @@ pub(crate) fn execute(
                 .projects
                 .set_status(id, status, now)
                 .map_err(error_text)?;
+            let wrapup = workspace.projects.wrapup(project.id).map_err(error_text)?;
             Ok(json!({
                 "status": "updated",
                 "id": project.id.to_string(),
                 "project_status": project.status.as_str(),
+                "wrapup_captured": wrapup.is_some(),
+            }))
+        }
+        ProjectOp::WrapupNote { project_id, note } => {
+            let wrapup = workspace
+                .projects
+                .set_wrapup_note(project_id, &note, now)
+                .map_err(error_text)?;
+            Ok(json!({
+                "status": "updated",
+                "project_id": wrapup.project_id.to_string(),
+                "note": wrapup.note,
             }))
         }
         ProjectOp::MilestoneCreate { project_id, draft } => {
@@ -659,7 +700,8 @@ pub(crate) fn catalog() -> Value {
             {"type":"projects.create","access":"confirmation","fields":"name (required), description, status (active/paused/completed/archived), start_date, target_date, repo_path, notes","description":"Create a project."},
             {"type":"projects.update","access":"confirmation","fields":"id (required) plus any project field","description":"Update supplied project fields; milestones are preserved. Status transitions are applied."},
             {"type":"projects.delete","access":"destructive","fields":"id (required)","description":"Delete a project, its milestones, sessions and task links."},
-            {"type":"projects.set_status","access":"confirmation","fields":"id (required), status (active/paused/completed/archived)","description":"Change project lifecycle status."},
+            {"type":"projects.set_status","access":"confirmation","fields":"id (required), status (active/paused/completed/archived)","description":"Change project lifecycle status. Completing stops its running timer, clears its paused timer and freezes a wrap-up snapshot."},
+            {"type":"projects.wrapup.note","access":"confirmation","fields":"project_id (required), note (required)","description":"Update the closing note on a project's completed wrap-up."},
             {"type":"projects.milestone.create","access":"confirmation","fields":"project_id (required), title (required), notes, due_date","description":"Add a project milestone."},
             {"type":"projects.milestone.update","access":"confirmation","fields":"id (required), title, notes, due_date","description":"Update a project milestone."},
             {"type":"projects.milestone.set_completed","access":"confirmation","fields":"id (required), completed (required boolean)","description":"Complete or reopen a project milestone."},

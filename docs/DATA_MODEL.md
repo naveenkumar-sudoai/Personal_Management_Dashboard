@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **14**. Configuration schema **6**.
+SQLite schema **15**. Configuration schema **7**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -78,6 +78,7 @@ Canonical values:
 | 12 | `kitchen_aliases_expiry_and_intakes` | Adds ingredient aliases, storage location and expiry, plus supplement intake history. |
 | 13 | `project_paused_timers` | Adds the single persisted paused project timer record. |
 | 14 | `multi_recipe_meals_and_reminders` | Rebuilds meal-plan entries without date+slot uniqueness, preserving rows; adds `reminders` and `reminder_logs`. |
+| 15 | `project_wrapups` | Adds one frozen completion snapshot per project (tracked statistics, task/milestone counts, closing note). |
 
 Rules:
 
@@ -161,8 +162,11 @@ Saved-view filters map onto `TaskFilter` with status/due windows plus optional l
 `project_sessions(id, project_id, started_at, ended_at, note)`
 `project_paused_timers(id, project_id, paused_at, note)`
 `project_tasks(project_id, task_id, created_at)`
+`project_wrapups(project_id PRIMARY KEY, project_name, start_date, target_date, completed_at, created_at, updated_at, total_seconds, session_count, active_days, first_session_at, last_session_at, longest_session_seconds, milestones_total, milestones_completed, tasks_total, tasks_completed, note)`
 
 - Status: active/paused/completed/archived. Date order is validated.
+- Completing a project (status change, update or create) stops its running session through the normal stop path, clears its paused timer if present, and stores a frozen wrap-up with total tracked seconds, session count, active local dates, first/last worked, longest session, milestone counts, linked-task counts and a closing note. The snapshot is separate from live sessions/tasks; later edits do not rewrite it. Reopening keeps the snapshot and re-completing replaces it. `ensure_wrapup` lazily captures one for legacy completed projects on first view.
+- `project_wrapups` cascades with the project. Only one current snapshot per project is stored; prior completion cycles are not versioned. Task/milestone stats are captured at completion time.
 - Status changes manage `completed_at` (preserved when archived; cleared when reactivated/paused).
 - Sessions allow `ended_at NULL` for the running timer. A partial unique index permits at most one active session.
 - Project task links are separate; the service enforces one primary project per task.
@@ -231,7 +235,7 @@ Default path: `~/.config/personal-command-center/config.toml`.
 Abridged current shape:
 
 ```toml
-schema_version = 6
+schema_version = 7
 
 [appearance]
 theme = "dark"
@@ -285,6 +289,16 @@ modules = ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", "Ctrl+7",
 [sounds]
 enabled = true
 volume = 55
+
+[github_backup]
+enabled = false
+repository = ""
+branch = "main"
+schedule = "manual"
+time_minute = 1260
+weekday = 0
+last_success_at = ""
+last_commit_sha = ""
 ```
 
 Properties:
@@ -297,6 +311,7 @@ Properties:
 - Schema 4 enables the Wellness rhythm and Recent activity Home widgets once for configs older than schema 4. Later user choices are respected. Both widgets are derived from existing local records; no recent-activity table is stored.
 - Schema 5 adds optional Obsidian vault/folder settings to the journal config. An empty vault disables writes; a relative vault path or folder traversal is rejected. The subfolder defaults to `PCC Journal`.
 - Schema 6 adds `[sounds]` with `enabled` (default true) and `volume` 0–100 (default 55). Older configs gain the defaults on load. Sound WAVs are generated on demand under `sounds/`; deleting that directory is safe.
+- Schema 7 adds `[github_backup]` with repository, branch, schedule (`manual/hourly/daily/weekly`), local time, weekday and last-success metadata. The GitHub token is **not** stored here; it lives in the OS keyring under `service=personal-command-center, purpose=github-backup` with a session-only fallback.
 - A schema newer than this build is refused.
 - Malformed files are not overwritten; the app uses in-memory defaults, disables saving and shows a warning.
 - Saves are atomic (temp → sync → rename), mode 0600 on Unix, debounced and flushed on exit.
@@ -321,6 +336,14 @@ Properties:
 - `[sounds]` in config controls enabled/volume. Cached WAVs are named by effect and volume under `sounds/`.
 - Playback runs on a dedicated `pcc-sounds` worker that tries `pw-play`, `paplay`, `aplay`, `ffplay`, `play` and `mpv` in order. Missing players or an unavailable audio server are silent; the UI never blocks or shows a failure toast.
 - Hooks are explicit at meaningful actions (task/reminder/routine/timer/save/AI/export/backup milestones) plus error toasts. The engine is app-layer because audio playback and worker orchestration are desktop concerns; `pcc-life`, `pcc-tasks` and `pcc-storage` stay audio-free.
+
+### GitHub backup
+
+- Opt-in Settings card: `owner/repo` (or GitHub URL), branch, `manual/hourly/daily/weekly` schedule, local time, weekday, token and last-success metadata.
+- Token is stored in the OS keyring via `secret-tool` under a dedicated purpose; it is never written to TOML, SQLite, logs, commit messages or the backup JSON. If the keyring is unavailable the token can live for the session only.
+- The background worker opens its own SQLite connection, builds the same full export plus an `attachments.tar.gz` archive of managed attachments, and commits only `pcc-backup/` (backup.json, README.md, optional attachments archive) to the chosen branch through the GitHub Git Data API. Unrelated repo files are preserved via `base_tree`; an empty repository is bootstrapped through the Contents API, and a missing branch is created.
+- Each run creates a commit; GitHub history is the version history. Schedules run only while PCC is open, anchored to the last success; failed runs back off before retrying. The app never force-pushes or deletes the repository.
+- The backup is an off-site copy of the export, not an automated restore path. Local SQLite backup/restore remains the recovery mechanism, and the backup contains personal data so private repositories are strongly recommended.
 
 ### Full local data export
 

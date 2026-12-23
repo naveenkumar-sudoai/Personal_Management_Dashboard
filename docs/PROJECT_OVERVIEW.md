@@ -37,15 +37,15 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | Reminders | One-time/daily/weekly/monthly check-ins, target modules, completion history and due indicators | Available; notifications while PCC is running |
 | Wellness | Custom daily/weekly routines and completion history | Available |
 | Kitchen | Ingredients with aliases/location/expiry, recipes/scaling, multi-recipe meal plans, supplements/history and shopping | Available for documented scope; no photos |
-| Projects | Projects, milestones, pause/resume timer segments, session correction and read-only local Git | Available for local Git scope; no GitHub remote API |
+| Projects | Projects, milestones, pause/resume timer segments, session correction, frozen completion wrap-ups and read-only local Git | Available for local Git scope; no GitHub remote API |
 | Journal | Markdown daily entries, prompts, search, links, export and optional Obsidian write/open | Available |
 | Inventory | Personal tools/equipment, electronics components, part/purchase details and QR labels | Available for documented scope; no photo attachments |
 | AI Assistant | Optional explicit chat | Partial; explicit chat with OS-keyring credentials, full-app read/write tools with confirmations and DeepSeek ASR voice; system operations remain manual |
-| Settings | Appearance, sound effects, navigation, dashboard, startup, data/backup restore, full JSON export, AI, updates, shortcut editing and about | Available; several refinements remain gaps |
+| Settings | Appearance, sound effects, navigation, dashboard, startup, data/backup restore, full JSON export, GitHub backup, AI, updates, shortcut editing and about | Available; several refinements remain gaps |
 
 ## Current milestone scope
 
-Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.5.0 line adds local sound effects and sound settings on top of goals, calendar events, journal, projects/timer/read-only Git, wellness routines, multi-recipe kitchen meal plans, reminders, inventory, saved task views, full local JSON export and explicit AI chat with OS-keyring credentials. AI control of system operations, offline notification delivery and several optional refinements remain. Native screens store no fake personal data.
+Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.6.0 line adds project completion wrap-ups and an opt-in scheduled GitHub backup of the full export, on top of local sound effects and the goals, calendar events, journal, projects/timer/read-only Git, wellness routines, multi-recipe kitchen meal plans, reminders, inventory, saved task views, full local JSON export and explicit AI chat with OS-keyring credentials. AI control of system operations, offline notification delivery and several optional refinements remain. Native screens store no fake personal data.
 
 V1 also has a user-level Linux package and desktop integration: a versioned
 `~/.local/opt/pcc` installation, stable launcher, application menu entry, icon
@@ -53,8 +53,8 @@ and preserving uninstall. Settings → Updates performs an explicit GitHub relea
 check, shows release notes, downloads and SHA-256 verifies the package, asks for
 confirmation, atomically installs while retaining the previous version, can
 restore the previous version and restarts PCC. Source/development builds cannot
-self-replace. GitHub releases **v0.4.0** and **v0.5.0** are published with the Linux
-package and `SHA256SUMS`; v0.5.0 is current. The update card checks that real release feed rather than inventing an update.
+self-replace. GitHub releases **v0.4.0**, **v0.5.0** and **v0.6.0** are published with the Linux
+package and `SHA256SUMS`; v0.6.0 is current. The update card checks that real release feed rather than inventing an update.
 
 The next feature priorities are offline reminder delivery, system-operation AI boundaries and the remaining optional refinements; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
