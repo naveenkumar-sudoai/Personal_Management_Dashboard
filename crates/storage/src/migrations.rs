@@ -363,6 +363,117 @@ CREATE TABLE wellness_logs (
 CREATE INDEX idx_wellness_logs_date ON wellness_logs (log_date);
 "#,
     },
+    Migration {
+        version: 7,
+        name: "kitchen",
+        sql: r#"
+CREATE TABLE ingredients (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    category TEXT NOT NULL DEFAULT '',
+    stock_quantity REAL NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+    stock_unit TEXT NOT NULL CHECK (length(trim(stock_unit)) > 0),
+    reorder_threshold REAL NOT NULL DEFAULT 0 CHECK (reorder_threshold >= 0),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_ingredients_name ON ingredients (name COLLATE NOCASE);
+
+CREATE TABLE recipes (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    description TEXT NOT NULL DEFAULT '',
+    base_servings INTEGER NOT NULL CHECK (base_servings > 0),
+    prep_minutes INTEGER NOT NULL DEFAULT 0 CHECK (prep_minutes >= 0),
+    cook_minutes INTEGER NOT NULL DEFAULT 0 CHECK (cook_minutes >= 0),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE recipe_ingredients (
+    id TEXT PRIMARY KEY NOT NULL,
+    recipe_id TEXT NOT NULL,
+    ingredient_id TEXT NOT NULL,
+    quantity REAL NOT NULL CHECK (quantity > 0),
+    unit TEXT NOT NULL CHECK (length(trim(unit)) > 0),
+    note TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (recipe_id) REFERENCES recipes (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    FOREIGN KEY (ingredient_id) REFERENCES ingredients (id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_recipe_ingredients_recipe ON recipe_ingredients (recipe_id);
+CREATE INDEX idx_recipe_ingredients_ingredient ON recipe_ingredients (ingredient_id);
+
+CREATE TABLE meal_slots (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    position INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE meal_plan_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    plan_date TEXT NOT NULL,
+    slot_id TEXT NOT NULL,
+    recipe_id TEXT NOT NULL,
+    servings INTEGER NOT NULL CHECK (servings > 0),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (plan_date, slot_id),
+    FOREIGN KEY (slot_id) REFERENCES meal_slots (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CHECK (plan_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+);
+
+CREATE INDEX idx_meal_plan_entries_date ON meal_plan_entries (plan_date);
+
+CREATE TABLE supplements (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    dosage REAL NOT NULL DEFAULT 0 CHECK (dosage >= 0),
+    unit TEXT NOT NULL DEFAULT '',
+    schedule TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE shopping_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    quantity REAL NOT NULL DEFAULT 1 CHECK (quantity >= 0),
+    unit TEXT NOT NULL DEFAULT '',
+    checked INTEGER NOT NULL DEFAULT 0 CHECK (checked IN (0, 1)),
+    ingredient_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (ingredient_id) REFERENCES ingredients (id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
+);
+
+INSERT INTO meal_slots (id, name, position, created_at, updated_at)
+VALUES
+    ('00000000-0000-4000-8000-000000000201', 'Breakfast', 0, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-4000-8000-000000000202', 'Lunch', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-4000-8000-000000000203', 'Dinner', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-4000-8000-000000000204', 'Snack', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

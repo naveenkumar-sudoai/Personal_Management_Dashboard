@@ -2,8 +2,10 @@
 
 use eframe::egui::{self, Align, Context, Id, Layout, RichText};
 use pcc_life::{
-    CalendarEvent, CalendarEventId, Goal, GoalId, JournalEntry, JournalEntryId, Milestone,
-    MilestoneId, Project, ProjectId, ProjectMilestone, ProjectMilestoneId, Routine, RoutineId,
+    CalendarEvent, CalendarEventId, Goal, GoalId, Ingredient, IngredientId, JournalEntry,
+    JournalEntryId, MealSlot, MealSlotId, Milestone, MilestoneId, Project, ProjectId,
+    ProjectMilestone, ProjectMilestoneId, Recipe, RecipeId, RecipePlan, Routine, RoutineId,
+    ShoppingItem, ShoppingItemId, Supplement, SupplementId,
 };
 use pcc_tasks::TaskId;
 
@@ -31,6 +33,23 @@ pub(crate) enum ConfirmAction {
     DeleteProjectMilestone(ProjectMilestoneId),
     /// Delete a wellness routine and its completion history.
     DeleteRoutine(RoutineId),
+    /// Delete a pantry ingredient.
+    DeleteIngredient(IngredientId),
+    /// Delete a recipe.
+    DeleteRecipe(RecipeId),
+    /// Delete a supplement.
+    DeleteSupplement(SupplementId),
+    /// Delete a meal-plan slot.
+    DeleteMealSlot(MealSlotId),
+    /// Delete a shopping-list item.
+    DeleteShoppingItem(ShoppingItemId),
+    /// Deduct stock by cooking a scaled recipe.
+    CookRecipe {
+        /// Recipe to cook.
+        recipe_id: RecipeId,
+        /// Scaled servings.
+        servings: u32,
+    },
     /// Switch back to the retained previous application version.
     RollbackUpdate,
 }
@@ -167,6 +186,106 @@ impl ConfirmDialog {
         }
     }
 
+    /// Build an ingredient deletion confirmation.
+    pub(crate) fn delete_ingredient(ingredient: &Ingredient) -> Self {
+        Self {
+            title: "Delete ingredient?".to_owned(),
+            message: format!(
+                "“{}”. Recipes that still use it will block this deletion.",
+                ingredient.name
+            ),
+            confirm_label: "Delete ingredient".to_owned(),
+            action: ConfirmAction::DeleteIngredient(ingredient.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a recipe deletion confirmation.
+    pub(crate) fn delete_recipe(recipe: &Recipe) -> Self {
+        Self {
+            title: "Delete recipe?".to_owned(),
+            message: format!(
+                "“{}” and its planned appearances. This cannot be undone.",
+                recipe.name
+            ),
+            confirm_label: "Delete recipe".to_owned(),
+            action: ConfirmAction::DeleteRecipe(recipe.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a supplement deletion confirmation.
+    pub(crate) fn delete_supplement(supplement: &Supplement) -> Self {
+        Self {
+            title: "Delete supplement?".to_owned(),
+            message: format!("“{}”. This cannot be undone.", supplement.name),
+            confirm_label: "Delete supplement".to_owned(),
+            action: ConfirmAction::DeleteSupplement(supplement.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a meal-slot deletion confirmation.
+    pub(crate) fn delete_meal_slot(slot: &MealSlot) -> Self {
+        Self {
+            title: "Delete meal slot?".to_owned(),
+            message: format!(
+                "“{}” and any meals planned in it. This cannot be undone.",
+                slot.name
+            ),
+            confirm_label: "Delete slot".to_owned(),
+            action: ConfirmAction::DeleteMealSlot(slot.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a shopping-item deletion confirmation.
+    pub(crate) fn delete_shopping_item(item: &ShoppingItem) -> Self {
+        Self {
+            title: "Delete shopping item?".to_owned(),
+            message: format!("“{}”. This cannot be undone.", item.name),
+            confirm_label: "Delete item".to_owned(),
+            action: ConfirmAction::DeleteShoppingItem(item.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a stock-deduction confirmation for cooking a recipe.
+    pub(crate) fn cook_recipe(recipe: &Recipe, servings: u32, plan: &RecipePlan) -> Self {
+        let mut message = format!(
+            "Cook “{}” for {} servings? This will deduct from pantry stock:",
+            recipe.name, servings
+        );
+        for line in &plan.requirements {
+            message.push_str(&format!(
+                "\n• {} {} {} (was {})",
+                format_quantity(line.required),
+                line.unit,
+                line.ingredient_name,
+                format_quantity(line.in_stock)
+            ));
+        }
+        message.push_str(
+            "\n\nStock is only changed after you confirm. Shopping-list items are not changed.",
+        );
+        Self {
+            title: "Cook recipe and deduct stock?".to_owned(),
+            message,
+            confirm_label: "Cook and deduct".to_owned(),
+            action: ConfirmAction::CookRecipe {
+                recipe_id: recipe.id,
+                servings,
+            },
+            error: None,
+            destructive: true,
+        }
+    }
+
     /// Build a confirmation for restoring the retained previous version.
     pub(crate) fn rollback_update(current: &semver::Version, previous: &semver::Version) -> Self {
         Self {
@@ -245,4 +364,16 @@ pub(crate) fn show(ctx: &Context, state: &mut ConfirmDialog, palette: &Palette) 
         result = ConfirmResult::Cancel;
     }
     result
+}
+
+fn format_quantity(value: f64) -> String {
+    if (value - value.round()).abs() < 0.0005 {
+        format!("{value:.0}")
+    } else {
+        let formatted = format!("{value:.3}");
+        formatted
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_owned()
+    }
 }

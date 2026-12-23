@@ -706,7 +706,7 @@ mod tests {
             .dashboard
             .widgets
             .iter_mut()
-            .find(|widget| widget.id == "meal_plan")
+            .find(|widget| widget.id == "recent_activity")
             .expect("meal widget")
             .enabled = true;
         config.normalize();
@@ -714,7 +714,7 @@ mod tests {
             !config
                 .enabled_available_widgets()
                 .iter()
-                .any(|widget| widget.id == "meal_plan")
+                .any(|widget| widget.id == "recent_activity")
         );
     }
 

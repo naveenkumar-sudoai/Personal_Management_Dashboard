@@ -12,6 +12,8 @@ mod formatting;
 mod goal_actions;
 mod goal_editor;
 mod journal_actions;
+mod kitchen_actions;
+mod kitchen_editors;
 mod organizer;
 mod project_actions;
 mod project_editor;

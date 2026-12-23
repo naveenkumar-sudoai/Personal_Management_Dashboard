@@ -446,6 +446,11 @@ impl PccApp {
         self.event_editor = None;
         self.project_editor = None;
         self.project_milestone_editor = None;
+        self.ingredient_editor = None;
+        self.recipe_editor = None;
+        self.supplement_editor = None;
+        self.meal_slot_editor = None;
+        self.routine_editor = None;
         self.confirm = None;
     }
 }

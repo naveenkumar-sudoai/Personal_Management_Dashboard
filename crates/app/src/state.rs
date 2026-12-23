@@ -10,13 +10,15 @@ use pcc_core::{AppPaths, PccError, Result};
 use pcc_integrations::GitInspection;
 use pcc_life::{
     CalendarOccurrence, CalendarService, Goal, GoalFilter, GoalHorizon, GoalId, GoalProgress,
-    GoalService, GoalStatusFilter, JournalEntry, JournalEntryId, JournalLinkTarget, JournalService,
-    Project, ProjectId, ProjectService, ProjectSession, ProjectStatus, Routine, RoutineId,
-    WellnessLog, WellnessService,
+    GoalService, GoalStatusFilter, Ingredient, JournalEntry, JournalEntryId, JournalLinkTarget,
+    JournalService, KitchenService, MealPlanEntry, MealSlot, Project, ProjectId, ProjectService,
+    ProjectSession, ProjectStatus, Recipe, RecipeId, RecipePlan, Routine, RoutineId, ShoppingItem,
+    Supplement, WellnessLog, WellnessService,
 };
 use pcc_storage::{
     Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteJournalRepository,
-    SqliteProjectRepository, SqliteTaskRepository, SqliteWellnessRepository,
+    SqliteKitchenRepository, SqliteProjectRepository, SqliteTaskRepository,
+    SqliteWellnessRepository,
 };
 use pcc_tasks::{
     DueFilter, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskList, TaskListId,
@@ -33,6 +35,7 @@ pub(crate) struct Workspace {
     pub(crate) journal: JournalService<SqliteJournalRepository>,
     pub(crate) projects: ProjectService<SqliteProjectRepository>,
     pub(crate) wellness: WellnessService<SqliteWellnessRepository>,
+    pub(crate) kitchen: KitchenService<SqliteKitchenRepository>,
 }
 
 impl Workspace {
@@ -46,6 +49,7 @@ impl Workspace {
         let journal_repository = SqliteJournalRepository::new(database.clone());
         let project_repository = SqliteProjectRepository::new(database.clone());
         let wellness_repository = SqliteWellnessRepository::new(database.clone());
+        let kitchen_repository = SqliteKitchenRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
@@ -54,6 +58,7 @@ impl Workspace {
             journal: JournalService::new(journal_repository),
             projects: ProjectService::new(project_repository),
             wellness: WellnessService::new(wellness_repository),
+            kitchen: KitchenService::new(kitchen_repository),
         })
     }
 }
@@ -593,6 +598,81 @@ impl WellnessState {
             today_logs: Vec::new(),
             selected_logs: Vec::new(),
             detail_key: None,
+        }
+    }
+}
+
+/// Kitchen sub-view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum KitchenTab {
+    /// Pantry ingredients and stock.
+    #[default]
+    Pantry,
+    /// Recipes with scaling and stock checks.
+    Recipes,
+    /// Weekly meal planner.
+    MealPlan,
+    /// Shopping list.
+    Shopping,
+    /// Supplements.
+    Supplements,
+}
+
+impl KitchenTab {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Pantry => "Pantry",
+            Self::Recipes => "Recipes",
+            Self::MealPlan => "Meal plan",
+            Self::Shopping => "Shopping",
+            Self::Supplements => "Supplements",
+        }
+    }
+}
+
+/// Cached kitchen data and the active recipe plan.
+pub(crate) struct KitchenState {
+    pub(crate) tab: KitchenTab,
+    pub(crate) ingredients: Vec<Ingredient>,
+    pub(crate) recipes: Vec<Recipe>,
+    pub(crate) supplements: Vec<Supplement>,
+    pub(crate) shopping: Vec<ShoppingItem>,
+    pub(crate) meal_slots: Vec<MealSlot>,
+    pub(crate) meal_entries: Vec<MealPlanEntry>,
+    pub(crate) today_meal_entries: Vec<MealPlanEntry>,
+    pub(crate) loaded_version: Option<u64>,
+    pub(crate) meal_week: NaiveDate,
+    pub(crate) meal_week_key: Option<(NaiveDate, u64)>,
+    pub(crate) selected_recipe: Option<RecipeId>,
+    pub(crate) recipe_servings: u32,
+    pub(crate) recipe_plan: Option<RecipePlan>,
+    pub(crate) plan_key: Option<(RecipeId, u32, u64)>,
+    pub(crate) new_shopping_name: String,
+    pub(crate) new_shopping_quantity: String,
+    pub(crate) new_shopping_unit: String,
+}
+
+impl KitchenState {
+    pub(crate) fn new(today: NaiveDate) -> Self {
+        Self {
+            tab: KitchenTab::Pantry,
+            ingredients: Vec::new(),
+            recipes: Vec::new(),
+            supplements: Vec::new(),
+            shopping: Vec::new(),
+            meal_slots: Vec::new(),
+            meal_entries: Vec::new(),
+            today_meal_entries: Vec::new(),
+            loaded_version: None,
+            meal_week: today,
+            meal_week_key: None,
+            selected_recipe: None,
+            recipe_servings: 0,
+            recipe_plan: None,
+            plan_key: None,
+            new_shopping_name: String::new(),
+            new_shopping_quantity: String::new(),
+            new_shopping_unit: String::new(),
         }
     }
 }

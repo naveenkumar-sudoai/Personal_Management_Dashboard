@@ -7,7 +7,7 @@ use pcc_tasks::{Task, TaskId};
 
 use crate::app::PccApp;
 use crate::formatting;
-use crate::state::{PlanningView, TaskSummary};
+use crate::state::{KitchenTab, PlanningView, TaskSummary};
 use crate::theme::Palette;
 use crate::ui;
 
@@ -133,6 +133,8 @@ impl PccApp {
             "active_projects" => self.home_active_projects(ui, palette),
             "daily_routines" => self.home_wellness(ui, palette),
             "active_timer" => self.home_active_timer(ui, palette),
+            "meal_plan" => self.home_meal_plan(ui, palette),
+            "stock_alerts" => self.home_stock_alerts(ui, palette),
             _ => {}
         }
     }
@@ -683,6 +685,85 @@ impl PccApp {
         }
         if let Some(session_id) = stop {
             self.stop_project_timer(session_id);
+        }
+    }
+
+    fn home_meal_plan(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open = false;
+        let entries = self.kitchen.today_meal_entries.clone();
+        let slots = self.kitchen.meal_slots.clone();
+        let recipes = self.kitchen.recipes.clone();
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "◉", "Meal plan", Some("Open kitchen")) {
+                open = true;
+            }
+            if entries.is_empty() {
+                ui.add_space(5.0);
+                ui.label(
+                    RichText::new("Nothing planned for today.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+                return;
+            }
+            let mut rows: Vec<_> = entries
+                .iter()
+                .filter_map(|entry| {
+                    let recipe = recipes.iter().find(|recipe| recipe.id == entry.recipe_id)?;
+                    let slot = slots.iter().find(|slot| slot.id == entry.slot_id)?;
+                    Some(format!("{} · {}", slot.name, recipe.name))
+                })
+                .collect();
+            rows.sort();
+            for row in rows.into_iter().take(5) {
+                ui.add_space(4.0);
+                ui.label(RichText::new(row).size(12.0).color(palette.text));
+            }
+        });
+        if open {
+            self.go_to_kitchen(KitchenTab::MealPlan);
+        }
+    }
+
+    fn home_stock_alerts(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut open = false;
+        let low: Vec<_> = self
+            .kitchen
+            .ingredients
+            .iter()
+            .filter(|ingredient| ingredient.is_low_stock())
+            .take(5)
+            .cloned()
+            .collect();
+        ui::card(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            if card_header(ui, palette, "!", "Ingredient stock", Some("View pantry")) {
+                open = true;
+            }
+            if low.is_empty() {
+                ui.add_space(5.0);
+                ui.label(
+                    RichText::new("No low-stock ingredients.")
+                        .size(12.0)
+                        .color(palette.muted),
+                );
+                return;
+            }
+            for ingredient in low {
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(format!(
+                        "{} · {} {}",
+                        ingredient.name, ingredient.stock_quantity, ingredient.stock_unit
+                    ))
+                    .size(12.0)
+                    .color(palette.warning),
+                );
+            }
+        });
+        if open {
+            self.go_to_kitchen(KitchenTab::Pantry);
         }
     }
 

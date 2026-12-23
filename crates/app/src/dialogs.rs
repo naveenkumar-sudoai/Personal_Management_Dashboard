@@ -6,6 +6,9 @@ use crate::app::PccApp;
 use crate::calendar_editor::{self, EventEditorAction};
 use crate::confirm::{self, ConfirmResult};
 use crate::goal_editor::{self, GoalEditorAction, MilestoneEditorAction};
+use crate::kitchen_editors::{
+    self, IngredientEditorAction, MealSlotEditorAction, RecipeEditorAction, SupplementEditorAction,
+};
 use crate::organizer;
 use crate::project_editor::{
     self, MilestoneEditorAction as ProjectMilestoneAction, ProjectEditorAction,
@@ -170,6 +173,67 @@ impl PccApp {
             }
         }
 
+        if self.ingredient_editor.is_some() {
+            let action = {
+                let editor = self
+                    .ingredient_editor
+                    .as_mut()
+                    .expect("ingredient editor presence was checked");
+                kitchen_editors::show_ingredient(ctx, editor, &palette)
+            };
+            match action {
+                IngredientEditorAction::None => {}
+                IngredientEditorAction::Cancel => self.ingredient_editor = None,
+                IngredientEditorAction::Save(draft) => self.save_ingredient_from_editor(draft),
+            }
+        }
+
+        if self.recipe_editor.is_some() {
+            let ingredients = self.kitchen.ingredients.clone();
+            let action = {
+                let editor = self
+                    .recipe_editor
+                    .as_mut()
+                    .expect("recipe editor presence was checked");
+                kitchen_editors::show_recipe(ctx, editor, &ingredients, &palette)
+            };
+            match action {
+                RecipeEditorAction::None => {}
+                RecipeEditorAction::Cancel => self.recipe_editor = None,
+                RecipeEditorAction::Save(draft) => self.save_recipe_from_editor(draft),
+            }
+        }
+
+        if self.supplement_editor.is_some() {
+            let action = {
+                let editor = self
+                    .supplement_editor
+                    .as_mut()
+                    .expect("supplement editor presence was checked");
+                kitchen_editors::show_supplement(ctx, editor, &palette)
+            };
+            match action {
+                SupplementEditorAction::None => {}
+                SupplementEditorAction::Cancel => self.supplement_editor = None,
+                SupplementEditorAction::Save(draft) => self.save_supplement_from_editor(draft),
+            }
+        }
+
+        if self.meal_slot_editor.is_some() {
+            let action = {
+                let editor = self
+                    .meal_slot_editor
+                    .as_mut()
+                    .expect("meal slot editor presence was checked");
+                kitchen_editors::show_slot(ctx, editor, &palette)
+            };
+            match action {
+                MealSlotEditorAction::None => {}
+                MealSlotEditorAction::Cancel => self.meal_slot_editor = None,
+                MealSlotEditorAction::Save(id, name) => self.save_meal_slot_from_editor(id, name),
+            }
+        }
+
         if self.confirm.is_some() {
             let result = {
                 let confirm = self
@@ -211,6 +275,27 @@ impl PccApp {
                         }
                         confirm::ConfirmAction::DeleteRoutine(routine_id) => {
                             self.delete_routine(routine_id);
+                        }
+                        confirm::ConfirmAction::DeleteIngredient(ingredient_id) => {
+                            self.delete_ingredient(ingredient_id);
+                        }
+                        confirm::ConfirmAction::DeleteRecipe(recipe_id) => {
+                            self.delete_recipe(recipe_id);
+                        }
+                        confirm::ConfirmAction::DeleteSupplement(supplement_id) => {
+                            self.delete_supplement(supplement_id);
+                        }
+                        confirm::ConfirmAction::DeleteMealSlot(slot_id) => {
+                            self.delete_meal_slot(slot_id);
+                        }
+                        confirm::ConfirmAction::DeleteShoppingItem(item_id) => {
+                            self.delete_shopping_item(item_id);
+                        }
+                        confirm::ConfirmAction::CookRecipe {
+                            recipe_id,
+                            servings,
+                        } => {
+                            self.cook_recipe(recipe_id, servings);
                         }
                     }
                 }
