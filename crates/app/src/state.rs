@@ -16,13 +16,13 @@ use pcc_life::{
     InventoryKind, InventoryMaintenance, InventoryService, JournalEntry, JournalEntryId,
     JournalLinkTarget, JournalService, KitchenService, MealPlanEntry, MealSlot, PausedProjectTimer,
     Project, ProjectId, ProjectService, ProjectSession, ProjectStatus, Recipe, RecipeId,
-    RecipePlan, Routine, RoutineId, ShoppingItem, Supplement, SupplementIntake, WellnessLog,
-    WellnessService,
+    RecipePlan, Reminder, ReminderLog, ReminderService, Routine, RoutineId, ShoppingItem,
+    Supplement, SupplementIntake, WellnessLog, WellnessService,
 };
 use pcc_storage::{
     Database, SqliteCalendarRepository, SqliteGoalRepository, SqliteInventoryRepository,
     SqliteJournalRepository, SqliteKitchenRepository, SqliteProjectRepository,
-    SqliteTaskRepository, SqliteWellnessRepository,
+    SqliteReminderRepository, SqliteTaskRepository, SqliteWellnessRepository,
 };
 use pcc_tasks::{
     DueFilter, SavedTaskView, Task, TaskCategory, TaskCategoryId, TaskCounts, TaskFilter, TaskId,
@@ -43,6 +43,7 @@ pub(crate) struct Workspace {
     pub(crate) wellness: WellnessService<SqliteWellnessRepository>,
     pub(crate) kitchen: KitchenService<SqliteKitchenRepository>,
     pub(crate) inventory: InventoryService<SqliteInventoryRepository>,
+    pub(crate) reminders: ReminderService<SqliteReminderRepository>,
 }
 
 impl Workspace {
@@ -58,6 +59,7 @@ impl Workspace {
         let wellness_repository = SqliteWellnessRepository::new(database.clone());
         let kitchen_repository = SqliteKitchenRepository::new(database.clone());
         let inventory_repository = SqliteInventoryRepository::new(database.clone());
+        let reminder_repository = SqliteReminderRepository::new(database.clone());
         Ok(Self {
             database,
             tasks: TaskService::new(repository),
@@ -68,6 +70,7 @@ impl Workspace {
             wellness: WellnessService::new(wellness_repository),
             kitchen: KitchenService::new(kitchen_repository),
             inventory: InventoryService::new(inventory_repository),
+            reminders: ReminderService::new(reminder_repository),
         })
     }
 }
@@ -752,6 +755,15 @@ impl InventoryState {
     }
 }
 
+/// Reminder cache and the last notification sweep.
+#[derive(Default)]
+pub(crate) struct RemindersState {
+    pub(crate) reminders: Vec<Reminder>,
+    pub(crate) logs: Vec<ReminderLog>,
+    pub(crate) loaded_version: Option<u64>,
+    pub(crate) last_check: Option<Instant>,
+}
+
 /// AI chat messages and session input. Nothing here is persisted.
 #[derive(Default)]
 pub(crate) struct AiChatState {
@@ -801,6 +813,12 @@ pub(crate) struct BackupOutcome {
 /// Background backup job. The thread does not own the UI lock.
 pub(crate) struct BackupJob {
     pub(crate) receiver: Receiver<std::result::Result<BackupOutcome, String>>,
+    pub(crate) handle: Option<JoinHandle<()>>,
+}
+
+/// Background full-data export job.
+pub(crate) struct DataExportJob {
+    pub(crate) receiver: Receiver<std::result::Result<std::path::PathBuf, String>>,
     pub(crate) handle: Option<JoinHandle<()>>,
 }
 

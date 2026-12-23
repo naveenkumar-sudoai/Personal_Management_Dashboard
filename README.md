@@ -4,30 +4,65 @@ A native, local-first desktop environment for daily life and engineering work. I
 
 Personal Command Center is **not** a generic dashboard, a Notion clone or a web wrapper. Data lives in local SQLite, preferences in local TOML, and ordinary functionality works offline without an account or API key.
 
-## Current state — 0.3.8
+## Patch notes — 0.4.0
 
-This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **13**; configuration schema version is **5**.
+- Meal-plan slots now hold multiple recipes. The weekly planner shows a list per slot with an Add recipe picker and remove buttons; the Home meal card shows the combined plan.
+- Added the new Reminders module: one-time, daily, weekly and monthly reminders with times, optional target modules, one completion log per reminder per local date, history and edit/disable/delete controls.
+- Reminders fire in-app and through the desktop notification daemon while Personal Command Center is running. A top-bar bell and sidebar indicator show the number of due check-ins.
+- Added Settings → Data → Export all data: one local JSON file containing all records, all module data, reminders, sanitized settings and an attachments manifest. API keys remain in the OS keyring and are never exported.
+- Added schema migration 14: meal-plan uniqueness removed, reminder and reminder-log tables added.
+- Extended full-app AI control with reminder operations, multi-recipe meal-plan add and a confirmation-gated background `data_export` tool.
+- Added reminder due-logic, storage, multi-recipe meal, AI and export tests.
+
+## Patch notes — 0.3.11
+
+- Fixed the AI provider HTTP 400 after an interrupted or maxed tool loop: every assistant tool-call block now gets a matching tool result before the next request. Orphaned calls are repaired automatically before sending.
+- Added clear `not_run` tool results when the tool-round cap or a local database error interrupts a turn.
+- Raised the explicit tool-loop ceiling from 12 to 32 rounds so full-app operations can finish instead of stopping mid-sequence.
+- Added protocol-repair tests.
+
+## Patch notes — 0.3.10
+
+- Added full-app AI control: `app_catalog` discovers every resource and operation, `app_read` reads all local data modules, and `app_apply` proposes creates, updates, logs, completions, links and deletes.
+- The assistant can now manage tasks, task lists/categories/tags/saved views, goals/milestones, calendar events, journal entries (including bodies), projects/milestones/timer/sessions, wellness routines/logs, kitchen ingredients/recipes/meal plan/supplements/shopping, and inventory/maintenance.
+- Every write or delete is previewed in the AI panel and requires **Apply changes**; deletes are marked destructive. Updates preserve unspecified fields.
+- System settings, backups/restores, app updates and API-key management remain explicit manual operations.
+- The existing task tools remain as shortcuts. The catalog and write loop are covered by new tests.
+
+## Patch notes — 0.3.9
+
+- Replaced the Home top void with a 56px Command Focus Strip; the four main rows now stay above the fold on 1080p.
+- Replaced the default ProgressBar cap with a 6px track and milestone dots; `Target · date` pills now use proper spacing.
+- Added native Lucide-style vector icons in tinted 24px badges, multi-accent semantic colors, a 24px dot grid, top-left aurora, gradient card lift and a 2px hero hairline.
+- Added the 7-dot wellness rhythm, amber timer pulse, recent-activity timeline rail and monospaced numbers.
+- Collapsed the AI drawer by default, added `Plan today`, `Summarize journal` and `Pantry check` quick prompts, and retained the gear/chat/voice/credential controls.
+
+## Current state — 0.4.0
+
+This is a working multi-module development release, not a claim that every idea in the roadmap is finished. SQLite schema version is **14**; configuration schema version is **5**.
 
 Implemented and tested:
 
-- **Foundation** — Rust 2024 workspace, egui/eframe desktop shell, dark/light themes, five accents, configurable sidebar and Home dashboard, responsive layout, toasts, global search, configurable global keyboard shortcuts, fatal-data recovery screen and window-state persistence. The shell uses a command-deck visual language with a dot-grid workspace backdrop, radar brand mark, technical monospace labels, animated navigation/filter selection, page fades and animated toasts. Home uses a bento layout with a large project hero, dense metric tiles and compact empty states; the AI assistant is a slim drawer with a gear popover and inline composer.
+- **Foundation** — Rust 2024 workspace, egui/eframe desktop shell, dark/light themes, five accents, configurable sidebar and Home dashboard, responsive layout, toasts, global search, configurable global keyboard shortcuts, fatal-data recovery screen and window-state persistence. The shell uses a command-deck visual language with a 24px dot-grid workspace backdrop, top-left aurora, native vector icon badges, technical monospace labels, animated navigation/filter selection, page fades and animated toasts. Home uses a bento layout with a Command Focus Strip, large project hero, dense metric tiles and compact empty states; the AI assistant is a slim drawer with a gear popover, quick prompts and inline composer.
 - **Planning** — tasks, lists, categories, shared tags, priorities, due dates, subtasks, notes, search, daily/weekly/overdue/completed/custom-list views, recurring tasks with duplicate-safe successors, saved custom task views, bulk complete/reopen/delete, and tag rename/delete/migration.
 - **Goals** — short/long-term goals, milestones, active/completed/archived states, target dates, task links and weighted progress.
-- **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, optional in-app reminder lead times, and open task due dates displayed automatically alongside events.
+- **Calendar** — independent local events, all-day or timed entries, daily/weekly/monthly recurrence, month/week/day views, navigation, recurrence-end dates, optional in-app/desktop reminder lead times while PCC is running, and open task due dates displayed automatically alongside events.
 - **Journal** — one Markdown entry per date, autosave with error reporting, editor and block-level preview, tags, search, task/goal/project links, previous/next/today navigation, configurable prompts, Markdown export, a Home shortcut and optional write/open into an explicitly configured Obsidian vault (existing notes are never overwritten).
 - **Projects** — records, active/paused/completed/archived states, dates, milestones, linked tasks, notes, timer with pause/resume segment handling, session history, manual session-time correction, and explicit read-only local Git inspection (branch, HEAD, working-tree count, ahead/behind, recent commits). Git inspection refuses non-root paths, disables fsmonitor and optional locks, and never fetches, commits, checks out or modifies files.
 - **Wellness** — custom daily/weekly routines, weekday schedules, notes, daily completion marks and completion history.
-- **Kitchen** — pantry ingredients with stock units, low-stock thresholds, aliases, storage locations and expiry dates; unit-aware recipes, serving scaling, missing-ingredient calculation, confirmed stock deduction, custom meal slots and weekly planner, manual shopping list, missing-ingredient replenishment items and supplements with daily intake history. Unit conversion is explicit for common mass/volume/count units; incompatible units are reported rather than guessed.
+- **Kitchen** — pantry ingredients with stock units, low-stock thresholds, aliases, storage locations and expiry dates; unit-aware recipes, serving scaling, missing-ingredient calculation, confirmed stock deduction, custom meal slots and a weekly planner that supports multiple recipes per slot, manual shopping list, missing-ingredient replenishment items and supplements with daily intake history. Unit conversion is explicit for common mass/volume/count units; incompatible units are reported rather than guessed.
 - **Inventory** — tools/equipment/components with quantities, units, locations, categories, low-stock filters, manufacturer/model/part/package fields, purchase date/price/source, datasheet URL, Markdown notes, maintenance records with next-due dates, and QR label preview/SVG export.
 - **Home** — configurable widgets for quick capture, tasks, task counts, goals, journal, projects, active project timer, upcoming events, daily routines, a seven-day wellness rhythm, today's meal plan, ingredient stock/expiry alerts and a derived recent-activity feed.
-- **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are stored in your OS keyring and never written to configuration. The assistant can call six read-only local tools (tasks, goals, calendar, projects, journal metadata and low-stock inventory) and can propose task create/update/complete actions; task changes are written only after an approval preview. Voice input records locally with `arecord`, transcribes through DeepSeek ASR on Stop, and automatically sends the transcript. Delete AI tools are not enabled.
-- **Storage and operations** — versioned append-only migrations, foreign keys, transactions, local SQLite backups with integrity verification, confirmed safe restore with an automatic pre-restore safety copy, background backup/integrity/restore workers, config corruption protection and explicit update checks.
+- **Reminders** — one-time, daily, weekly and monthly check-ins with local times, optional target modules, one completion per local date, full history, enable/disable/edit/delete and a top-bar due indicator. Notifications use in-app toasts and `notify-send` while the app is running.
+- **AI** — an optional right-side chat panel with explicit DeepSeek and OpenAI-compatible chat requests. Credentials are stored in your OS keyring and never written to configuration. The assistant has full read/write control over local data modules through `app_catalog`, `app_read` and `app_apply`: tasks, lists/categories/tags/saved views, goals/milestones, calendar, journal entries (including bodies), projects/milestones/timer/sessions, wellness routines/logs, kitchen ingredients/recipes/meal plan/supplements/shopping, and inventory/maintenance. Reminder CRUD/completion and multi-recipe meal-plan add are included. A separate confirmation-gated `data_export` tool starts the same background full-data export. Every write or delete is previewed and requires **Apply changes**; deletes are clearly marked destructive. System settings, backups/restores, app updates and API-key management remain manual. Voice input records locally with `arecord`, transcribes through DeepSeek ASR on Stop, and automatically sends the transcript.
+- **Storage and operations** — versioned append-only migrations (schema 14), foreign keys, transactions, local SQLite backups with integrity verification, confirmed safe restore with an automatic pre-restore safety copy, background backup/integrity/restore/export workers, config corruption protection and explicit update checks.
+- **Data export** — Settings → Data writes a complete local JSON bundle of all records, module data, reminders, sanitized settings and an attachments manifest. API keys stay in the OS keyring and are not included.
 - **Linux distribution** — versioned user-level tarball plus `SHA256SUMS`, no-sudo installer, stable launcher, managed desktop entry/icon, opt-in autostart, data-preserving uninstall, explicit update/rollback flow and tag-driven release workflow.
 
 Known gaps, stated plainly:
 
-- Calendar reminders are in-app only while PCC is open; there are no operating-system notifications.
-- AI delete/destructive tools are not implemented. Read-only tools and task-write proposals are available only through explicit chat requests.
+- Reminder and calendar desktop notifications use `notify-send` and require PCC to be running; offline/background delivery is not implemented.
+- AI manages all data modules, but system settings, backups/restores, app updates and API-key management remain explicit manual operations. AI requests are available only through explicit chat. Reminder desktop notifications fire only while PCC is running; offline/background delivery is not implemented.
 - Task drag ordering, ingredient photos, recipe photos/tags, inventory photo attachments and GitHub remote activity are not implemented.
 - The repository has **no published GitHub release**. The update path is implemented and locally tested; the in-app check correctly reports that no release exists.
 - Gamification was deliberately deferred at the user's request.
@@ -72,8 +107,8 @@ Release build and Linux package:
 ./scripts/local-cargo build --release -p pcc-app
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.8-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.8/install.sh
+tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.4.0/install.sh
 ```
 
 The installer uses `~/.local/opt/pcc` and the stable launcher does not require `sudo`. It is a user-level installation and preserves application data. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for verification, updates, rollback, custom paths and uninstall.
@@ -94,6 +129,7 @@ Run the disposable installer smoke test after packaging:
 | Managed attachments | `.../personal-command-center/attachments/` |
 | Journal Markdown exports | `.../personal-command-center/exports/journal/` |
 | Inventory label exports | `.../personal-command-center/exports/inventory-labels/` |
+| Full JSON data exports | `.../personal-command-center/exports/full/` |
 | Window/egui state | `.../personal-command-center/window-state.ron` |
 | Update download cache | `.../personal-command-center/updates/` |
 | Autostart entry (opt-in) | `$XDG_CONFIG_HOME/autostart/personal-command-center.desktop` |
@@ -129,8 +165,8 @@ These are the defaults. Global bindings are configurable under Settings → Keyb
 - AI is optional. The application does not send anything to a provider until the user opens the panel, enters a prompt and presses **Send**.
 - The **endpoint is a provider URL** (for example `https://api.deepseek.com`), not an API key. If an older configuration has a key-like value in the endpoint field, the app masks it, warns, and offers an explicit **move to saved key** action.
 - API keys are stored in the OS keyring through `secret-tool` and remain until you forget them. They are never written to `config.toml`, logs, errors or source. If the keyring is unavailable, a key works for the current run only and the UI reports the limitation.
-- The assistant can call read-only tools for tasks, goals, calendar, projects, journal metadata and low-stock inventory. It can propose task create/update/complete changes; nothing is written until you approve the preview. It cannot delete records. Tool results are returned to the provider only as part of that explicit request, and read tools expose only selected fields (for example, no task notes or journal bodies).
-- Delete/destructive tool execution, streaming and expanded AI write coverage remain future work.
+- The assistant can read and propose changes across every data module. `app_catalog` lists resources and operations, `app_read` returns current records and ids, and `app_apply` previews creates, updates, logs, completions, links and deletes. Nothing is written until you press **Apply changes**. Deletes are marked destructive. Journal bodies and task notes are available to the assistant when you ask it to read them. Tool results are returned to the provider only as part of that explicit request. System settings, backups/restores, app updates and API keys remain manual.
+- AI control of system operations (appearance/navigation settings, backups/restores, updates and API-key management), streaming and expanded provider history remain future work.
 - Git inspection is local and read-only. No fetch, commit, push, pull, reset or checkout is performed; repository roots are required and external repository-management APIs are not used.
 - No git credentials or GitHub tokens are requested or stored.
 
@@ -159,7 +195,7 @@ Also: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md), [docs/MODULE_REGISTR
 - Fedora Linux, Rust 1.100.1, Cargo 1.100.1, edition 2024.
 - `./scripts/install-dev-tools.sh` extracts matching Fedora `rustfmt` and `clippy` into `.tools/rust-components` because the system components were unavailable without `sudo`; no system package or global toolchain was changed.
 - `./scripts/verify.sh` runs `cargo fmt --check`, `cargo check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-- The current automated suite contains **135 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
+- The current automated suite contains **150 tests**. The release build and Linux package build pass; the SMOKE installer/uninstaller test uses disposable homes under `target/`.
 
 ## License
 

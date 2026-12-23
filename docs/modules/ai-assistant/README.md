@@ -6,7 +6,7 @@ Optional explicit AI chat. Ordinary app functionality never depends on a provide
 
 ## Status
 
-Partial. DeepSeek/OpenAI-compatible chat, OS-keyring credentials, read-only local tools, confirmation-gated task writes and DeepSeek ASR voice are available; delete tools are not.
+Partial. DeepSeek/OpenAI-compatible chat, OS-keyring credentials, full-app data read/write tools with confirmation-gated writes and deletes, and DeepSeek ASR voice are available; system settings/backups/updates/API keys remain manual.
 
 ## Implemented
 
@@ -24,18 +24,18 @@ Partial. DeepSeek/OpenAI-compatible chat, OS-keyring credentials, read-only loca
 ## UI and code
 
 - `crates/integrations/src/ai.rs`, `ai_http.rs`
-- `crates/app/src/views/ai_panel.rs`, `views/assistant.rs`, `ai_actions.rs`
+- `crates/app/src/views/ai_panel.rs`, `views/assistant.rs`, `ai_actions.rs`, `ai_control.rs` and `ai_control/`
 
 ## Remaining / known gaps
 
-- Delete/destructive tools with permission classes and confirmations. Voice currently requires the DeepSeek provider.
+- AI control of system settings/backups/updates/API keys with a separate risk model. Voice currently requires the DeepSeek provider.
 - Streaming, persisted chat history and local model serving.
-- Read tools execute within explicit Send or Enter; task writes require explicit approval. Voice upload/transcription/auto-send starts only after explicit Stop.
+- Read tools execute within explicit Send or Enter; writes and deletes require explicit approval. Voice upload/transcription/auto-send starts only after explicit Stop.
 
 ## Tests
 
 - Provider metadata, endpoint validation, OS-keyring/session credential store, chat URL and tool wire-format tests.
-- App tests verify read-only tool descriptors and data minimisation (for example task notes are not returned).
+- App tests cover the full-app catalog, reads, create/update/delete planning, destructive flags and kitchen recipe/meal-plan/cook round trips. Legacy task read tests still verify the shortcut projection.
 - A localhost HTTP test verifies bearer auth, request shape and response parsing.
 - The UI is not end-to-end tested against a real provider/key.
 

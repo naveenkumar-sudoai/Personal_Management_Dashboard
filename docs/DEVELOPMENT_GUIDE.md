@@ -61,7 +61,7 @@ To build and install a desktop package for testing, see [INSTALLATION.md](INSTAL
 ### Environment overrides
 
 - `PCC_CONFIG_DIR`: absolute root for `config.toml`.
-- `PCC_DATA_DIR`: absolute root for database, backups, attachments, journal exports, update cache and window state.
+- `PCC_DATA_DIR`: absolute root for database, backups, attachments, journal/label/full-data exports, update cache and window state.
 
 Default Linux roots come from `directories::ProjectDirs`:
 
@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **135 tests**.
+The current verification passes formatting, check, clippy and **150 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 
@@ -122,11 +122,12 @@ crates/life
   src/journal.rs         daily entries, tags, links, Markdown rendering
   src/projects.rs        projects, milestones, sessions, task links
   src/wellness.rs        routines, schedules, logs
-  src/kitchen.rs         ingredients, recipes, units, scaling, meal plan, shopping
+  src/kitchen.rs         ingredients, recipes, units, scaling, multi-recipe meal plan, shopping
+  src/reminders.rs       reminder schedules, due rules, completion logs
   src/inventory.rs       items, low stock, maintenance
 crates/storage
   src/database.rs        SQLite ownership, pragmas, migrations entry, backup, integrity
-  src/migrations.rs      versioned SQL (1–13)
+  src/migrations.rs      versioned SQL (1–14)
   src/sqlite_task_repository.rs
   src/sqlite_goal_repository.rs
   src/sqlite_calendar_repository.rs
@@ -134,6 +135,7 @@ crates/storage
   src/sqlite_project_repository.rs
   src/sqlite_wellness_repository.rs
   src/sqlite_kitchen_repository.rs
+  src/sqlite_reminder_repository.rs
   src/sqlite_inventory_repository.rs
   tests/                 end-to-end storage/service tests
 crates/integrations
@@ -151,19 +153,23 @@ crates/app
   src/app.rs             PccApp, caches, panel composition
   src/actions.rs         user mutations
   src/background.rs      backup/integrity/restore workers
+  src/data_export.rs     full local JSON export worker and sanitized bundle
   src/shortcuts.rs       global shortcuts
   src/dialogs.rs         modal orchestration
   src/toast.rs           operation toasts
   src/state.rs           runtime/UI state types
   src/update.rs          update phases, worker channels, install/rollback/restart
   src/theme.rs           palette and egui style
-  src/ui.rs              reusable painted widgets
+  src/ui.rs              reusable painted widgets and icon badge wiring
+  src/ui/icons.rs        native Lucide-style vector icon painter
   src/task_editor.rs     task modal
   src/goal_editor.rs     goal/milestone modals
   src/calendar_editor.rs calendar event modal
   src/project_editor.rs  project/milestone modals
   src/session_editor.rs  project-session correction modal
   src/routine_editor.rs  wellness routine modal
+  src/reminder_editor.rs reminder modal
+  src/reminder_actions.rs reminder CRUD, completion and notification sweep
   src/kitchen_editors.rs kitchen modals
   src/inventory_editors.rs inventory modals
   src/inventory_label.rs quiet-zone QR preview and printable SVG label export
@@ -173,13 +179,15 @@ crates/app
   src/confirm.rs         destructive confirmation
   src/backup.rs          backup naming/discovery
   src/ai_actions.rs      explicit AI chat/job/credential actions and tool loop
-  src/ai_tools.rs        allow-listed read-only tools and confirmation-gated task write plans
+  src/ai_tools.rs        descriptors, task shortcuts and approval plans
+  src/ai_control.rs      full-app catalog, reads and confirmation-gated operations
+  src/ai_control/        per-module AI operation modules
   src/voice_actions.rs   local microphone capture and ASR job
   src/ui.rs              command-deck backdrop, motion helpers and reusable widgets
   ../integrations/src/ai_credentials.rs  OS keyring credential store
   src/calendar_actions.rs, journal_actions.rs, goal_actions.rs, project_actions.rs,
   wellness_actions.rs, kitchen_actions.rs, inventory_actions.rs, saved_view_actions.rs
-  src/views/             module views (home, planning, calendar, journal, projects,
+  src/views/             module views (home, planning, calendar, reminders, journal, projects,
                          wellness, kitchen, inventory, ai_panel, assistant, settings, shell)
 packaging/linux/         install.sh and uninstall.sh
 assets/                  desktop icon
@@ -252,7 +260,7 @@ For file-specific behavior (WAL, backup, separate connections), use a unique dir
 - Add a view module under `views/`.
 - Implement methods on `PccApp` via `impl PccApp` in that module, or use pure view functions if the view should not own state.
 - Register the module in `modules.rs` and dispatch it in `PccApp::render_current_view`.
-- Use `ui::card`, `ui::card_title`, `ui::section_label`, `ui::primary_button`, `ui::pill`, `ui::empty_state` and the theme palette.
+- Use `ui::card`, `ui::card_title`, `ui::section_label`, `ui::primary_button`, `ui::pill`, `ui::empty_state`, `ui::slim_progress`, `ui::milestone_track`, `ui::icons::icon_badge` and the theme palette. Do not render raw icon glyphs as text.
 - Do not hardcode arbitrary colors; use semantic palette fields.
 - Use `on_hover_text` for shortcuts and non-obvious controls.
 - Keep data fetching out of the per-frame painting path. Follow the cache-key pattern in `app.rs`:
@@ -405,8 +413,8 @@ The distribution reference path is a versioned user-level tarball:
 ```bash
 ./scripts/package-linux.sh
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.8-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.8/install.sh
+tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.4.0/install.sh
 ```
 
 The installer creates the versioned application tree, `current`/`previous` links,
@@ -422,7 +430,7 @@ XDG_DATA_HOME="$PWD/target/install-test/data" \
 XDG_CONFIG_HOME="$PWD/target/install-test/config" \
 PCC_INSTALL_ROOT="$PWD/target/install-test/home/.local/opt/pcc" \
 PCC_BIN_DIR="$PWD/target/install-test/home/.local/bin" \
-./dist/pcc-0.3.8/install.sh
+./dist/pcc-0.4.0/install.sh
 ```
 
 The in-app flow is `Settings → Updates`:

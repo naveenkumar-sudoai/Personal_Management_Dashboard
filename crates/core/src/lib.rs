@@ -22,7 +22,7 @@ pub use error::{PccError, Result};
 pub use modules::{
     AI_MODULE, CALENDAR_MODULE, DASHBOARD_WIDGETS, DashboardWidgetDefinition, HOME_MODULE,
     INVENTORY_MODULE, JOURNAL_MODULE, KITCHEN_MODULE, MODULES, ModuleDefinition, ModuleStatus,
-    PLANNING_MODULE, PROJECTS_MODULE, SETTINGS_MODULE, WELLNESS_MODULE, WidgetSize,
-    dashboard_widget, is_known_module, module,
+    PLANNING_MODULE, PROJECTS_MODULE, REMINDERS_MODULE, SETTINGS_MODULE, WELLNESS_MODULE,
+    WidgetSize, dashboard_widget, is_known_module, module,
 };
 pub use paths::AppPaths;

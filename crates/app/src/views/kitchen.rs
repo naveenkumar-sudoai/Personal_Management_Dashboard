@@ -3,8 +3,8 @@
 use chrono::{Datelike, Duration, NaiveDate};
 use eframe::egui::{self, Align, DragValue, Layout, RichText, ScrollArea, TextEdit, Ui};
 use pcc_life::{
-    Ingredient, MealPlanEntry, MealSlot, MealSlotId, Recipe, RecipeId, ShoppingItem, Supplement,
-    SupplementId, SupplementIntake, SupplementIntakeId,
+    Ingredient, MealPlanEntry, MealPlanEntryId, MealSlot, MealSlotId, Recipe, RecipeId,
+    ShoppingItem, Supplement, SupplementId, SupplementIntake, SupplementIntakeId,
 };
 
 use crate::app::PccApp;
@@ -33,7 +33,8 @@ struct KitchenActions {
     new_slot: bool,
     edit_slot: Option<MealSlot>,
     delete_slot: Option<MealSlot>,
-    meal_change: Option<(NaiveDate, MealSlotId, Option<RecipeId>)>,
+    meal_add: Option<(NaiveDate, MealSlotId, RecipeId)>,
+    meal_remove: Option<MealPlanEntryId>,
     shift_week: i32,
     week_today: bool,
     shopping_toggle: Option<(ShoppingItem, bool)>,
@@ -210,8 +211,11 @@ impl PccApp {
         if let Some(slot) = actions.delete_slot {
             self.ask_delete_meal_slot(&slot);
         }
-        if let Some((date, slot_id, recipe_id)) = actions.meal_change {
-            self.set_meal_plan_entry(date, slot_id, recipe_id);
+        if let Some((date, slot_id, recipe_id)) = actions.meal_add {
+            self.add_meal_plan_entry(date, slot_id, recipe_id);
+        }
+        if let Some(entry_id) = actions.meal_remove {
+            self.remove_meal_plan_entry(entry_id);
         }
         if actions.week_today {
             self.kitchen_week_today();
@@ -676,9 +680,7 @@ fn meal_plan_tab(
                 }
             });
             for slot in slots {
-                let entry = date_entries.iter().find(|entry| entry.slot_id == slot.id);
-                let current = entry.map(|entry| entry.recipe_id);
-                let mut choice = current;
+                let mut add_recipe = None;
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(&slot.name)
@@ -686,27 +688,68 @@ fn meal_plan_tab(
                             .color(palette.muted)
                             .strong(),
                     );
-                    let selected_label = current
-                        .and_then(|id| recipes.iter().find(|recipe| recipe.id == id))
-                        .map(|recipe| recipe.name.clone())
-                        .unwrap_or_else(|| "—".to_owned());
-                    egui::ComboBox::from_id_salt(("meal_plan", date, slot.id))
-                        .selected_text(selected_label)
+                    egui::ComboBox::from_id_salt(("meal_plan_add", date, slot.id))
+                        .selected_text("Add recipe…")
                         .width(240.0)
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut choice, None, "—");
                             for recipe in recipes {
-                                ui.selectable_value(
-                                    &mut choice,
-                                    Some(recipe.id),
-                                    format!("{} ({} servings)", recipe.name, recipe.base_servings),
-                                );
+                                if ui
+                                    .selectable_label(
+                                        false,
+                                        format!(
+                                            "{} ({} servings)",
+                                            recipe.name, recipe.base_servings
+                                        ),
+                                    )
+                                    .clicked()
+                                {
+                                    add_recipe = Some(recipe.id);
+                                }
                             }
                         });
-                    if choice != current {
-                        actions.meal_change = Some((date, slot.id, choice));
-                    }
                 });
+                if let Some(recipe_id) = add_recipe {
+                    actions.meal_add = Some((date, slot.id, recipe_id));
+                }
+                let slot_entries: Vec<&MealPlanEntry> = date_entries
+                    .iter()
+                    .copied()
+                    .filter(|entry| entry.slot_id == slot.id)
+                    .collect();
+                for entry in slot_entries {
+                    let recipe_name = recipes
+                        .iter()
+                        .find(|recipe| recipe.id == entry.recipe_id)
+                        .map(|recipe| recipe.name.as_str())
+                        .unwrap_or("Deleted recipe");
+                    ui.horizontal(|ui| {
+                        ui.add_space(12.0);
+                        ui.label(
+                            RichText::new(format!(
+                                "• {} · {} serving{}",
+                                recipe_name,
+                                entry.servings,
+                                if entry.servings == 1 { "" } else { "s" }
+                            ))
+                            .size(11.0)
+                            .color(palette.text),
+                        );
+                        if !entry.note.trim().is_empty() {
+                            ui.label(
+                                RichText::new(entry.note.trim())
+                                    .size(10.0)
+                                    .color(palette.faint),
+                            );
+                        }
+                        if ui
+                            .small_button("×")
+                            .on_hover_text("Remove from slot")
+                            .clicked()
+                        {
+                            actions.meal_remove = Some(entry.id);
+                        }
+                    });
+                }
             }
             if date_entries.is_empty() && slots.is_empty() {
                 ui.label(

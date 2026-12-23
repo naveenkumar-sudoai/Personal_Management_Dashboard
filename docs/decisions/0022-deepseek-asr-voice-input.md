@@ -12,7 +12,7 @@ The assistant should accept spoken requests without requiring a keyboard. A nati
 - Record locally with `arecord` from `alsa-utils` as 16 kHz mono 16-bit PCM, capped at 120 seconds. The raw temporary file lives under the app data directory and is deleted after transcription.
 - Add explicit **Voice** and **Stop & transcribe** controls in the AI panel. Nothing is recorded until Voice is pressed; nothing is uploaded until Stop is pressed.
 - Convert the recording to a WAV container in the app and upload it as multipart `file` to DeepSeek's `/v1/tools/asr` endpoint with the saved DeepSeek key. The endpoint is derived from the configured AI endpoint.
-- Insert the returned transcript into the chat input, not directly into a sent request. The user can inspect or edit it and then press Send. The normal confirmation rules for task writes still apply.
+- Insert the returned transcript into the chat input, not directly into a sent request. The user can inspect or edit it and then press Send. The normal confirmation rules for write/deletes still apply.
 - Keep the ASR request in a background worker with a channel, following the existing AI worker pattern. Voice currently requires the DeepSeek provider; other providers show a clear error.
 - Do not store audio, transcripts or keys on disk beyond the temporary raw recording.
 

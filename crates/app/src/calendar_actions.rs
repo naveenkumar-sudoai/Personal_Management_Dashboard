@@ -233,10 +233,9 @@ impl PccApp {
                 };
                 labels.push(format!("{date} {time} {}", occurrence.event.title));
             }
-            self.toast(
-                ToastKind::Info,
-                format!("Calendar reminder: {}", labels.join("; ")),
-            );
+            let message = format!("Calendar reminder: {}", labels.join("; "));
+            crate::reminder_actions::desktop_notification("Personal Command Center", &message);
+            self.toast(ToastKind::Info, message);
         }
         ctx.request_repaint_after(StdDuration::from_secs(30));
     }

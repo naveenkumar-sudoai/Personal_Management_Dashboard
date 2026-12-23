@@ -1,6 +1,6 @@
 # ADR 0020 — Explicit read-only AI application tools with data minimisation
 
-- Status: Accepted; the absence of task write tools was amended by ADR 0021, and tool names were changed to provider-safe underscores by ADR 0024.
+- Status: Accepted; amended for task writes by ADR 0021, provider-safe names by ADR 0024 and full-app read/write control by ADR 0029. Explicit-request and data-minimisation principles remain.
 - Date: 2026-12-23
 
 ## Context

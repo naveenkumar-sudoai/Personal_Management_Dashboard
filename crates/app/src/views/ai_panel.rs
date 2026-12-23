@@ -22,6 +22,7 @@ impl PccApp {
         let error = self.ai_chat.error.clone();
         let messages = self.ai_chat.messages.clone();
         let pending_writes = self.ai_chat.pending_writes.clone();
+        let destructive_writes = pending_writes.iter().any(|write| write.destructive);
         let voice_recording = self.voice.recorder.is_some();
         let voice_job = self.voice.job.is_some();
         let voice_error = self.voice.error.clone();
@@ -58,6 +59,7 @@ impl PccApp {
         let mut start_voice = false;
         let mut stop_voice = false;
         let mut submit_enter = false;
+        let mut quick_prompt: Option<&'static str> = None;
 
         egui::Panel::right("pcc_ai_panel")
             .resizable(true)
@@ -72,23 +74,24 @@ impl PccApp {
             )
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    ui::icons::icon_badge(ui, &palette, "sparkles", 24.0);
                     ui.label(
-                        RichText::new("✦  Assistant")
+                        RichText::new("Assistant")
                             .size(14.5)
                             .color(palette.strong)
                             .strong(),
                     );
                     ui::pill(ui, &status_text, status_color, palette.elevated);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("✕").size(13.0).color(palette.muted),
-                                )
-                                .frame(false),
-                            )
-                            .on_hover_text("Collapse assistant drawer")
-                            .clicked()
+                        if ui::icon_button(
+                            ui,
+                            &palette,
+                            "close",
+                            "Collapse assistant drawer",
+                            false,
+                            true,
+                        )
+                        .clicked()
                         {
                             close = true;
                         }
@@ -179,12 +182,25 @@ impl PccApp {
                     .stick_to_bottom(true)
                     .show(ui, |ui| {
                         if messages.is_empty() {
-                            ui.add_space(8.0);
-                            ui.label(
-                                RichText::new("No messages yet.")
-                                    .size(11.0)
-                                    .color(palette.faint),
-                            );
+                            ui.add_space(6.0);
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+                                if ui::chip_button(ui, &palette, "Plan today").clicked() {
+                                    quick_prompt = Some(
+                                        "Plan today using my open tasks, due tasks, goals, and upcoming events.",
+                                    );
+                                }
+                                if ui::chip_button(ui, &palette, "Summarize journal").clicked() {
+                                    quick_prompt = Some(
+                                        "Summarize my recent journal activity using journal titles and tags.",
+                                    );
+                                }
+                                if ui::chip_button(ui, &palette, "Pantry check").clicked() {
+                                    quick_prompt = Some(
+                                        "Check my pantry for low-stock or soon-to-expire ingredients.",
+                                    );
+                                }
+                            });
                         }
                         for message in &messages {
                             ui.add_space(8.0);
@@ -246,6 +262,16 @@ impl PccApp {
                                         .color(palette.warning)
                                         .strong(),
                                 );
+                                if destructive_writes {
+                                    ui.label(
+                                        RichText::new(
+                                            "This preview includes destructive changes. They cannot be undone.",
+                                        )
+                                        .size(10.5)
+                                        .color(palette.danger)
+                                        .strong(),
+                                    );
+                                }
                                 ui.label(
                                     RichText::new(
                                         "Nothing is written until you apply these changes.",
@@ -423,6 +449,10 @@ impl PccApp {
             self.stop_voice_recording(&ctx);
         }
         if send {
+            self.send_ai_message(&ctx);
+        }
+        if let Some(prompt) = quick_prompt {
+            self.ai_chat.input = prompt.to_owned();
             self.send_ai_message(&ctx);
         }
     }

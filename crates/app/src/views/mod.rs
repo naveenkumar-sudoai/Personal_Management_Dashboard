@@ -10,6 +10,7 @@ pub(crate) mod kitchen;
 pub(crate) mod planned;
 pub(crate) mod planning;
 pub(crate) mod projects;
+pub(crate) mod reminders;
 pub(crate) mod settings;
 pub(crate) mod shell;
 pub(crate) mod wellness;

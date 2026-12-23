@@ -7,8 +7,8 @@ use pcc_life::{
     CalendarEvent, CalendarEventId, Goal, GoalId, Ingredient, IngredientId, InventoryItem,
     InventoryItemId, InventoryMaintenance, JournalEntry, JournalEntryId, MaintenanceRecordId,
     MealSlot, MealSlotId, Milestone, MilestoneId, Project, ProjectId, ProjectMilestone,
-    ProjectMilestoneId, Recipe, RecipeId, RecipePlan, Routine, RoutineId, ShoppingItem,
-    ShoppingItemId, Supplement, SupplementId,
+    ProjectMilestoneId, Recipe, RecipeId, RecipePlan, Reminder, ReminderId, Routine, RoutineId,
+    ShoppingItem, ShoppingItemId, Supplement, SupplementId,
 };
 use pcc_tasks::{SavedTaskView, SavedTaskViewId, TaskId};
 
@@ -55,6 +55,8 @@ pub(crate) enum ConfirmAction {
     DeleteInventoryMaintenance(MaintenanceRecordId),
     /// Delete a saved task view.
     DeleteSavedTaskView(SavedTaskViewId),
+    /// Delete a reminder and its completion history.
+    DeleteReminder(ReminderId),
     /// Deduct stock by cooking a scaled recipe.
     CookRecipe {
         /// Recipe to cook.
@@ -236,6 +238,21 @@ impl ConfirmDialog {
             ),
             confirm_label: "Delete saved view".to_owned(),
             action: ConfirmAction::DeleteSavedTaskView(view.id),
+            error: None,
+            destructive: true,
+        }
+    }
+
+    /// Build a reminder-deletion confirmation.
+    pub(crate) fn delete_reminder(reminder: &Reminder) -> Self {
+        Self {
+            title: "Delete reminder?".to_owned(),
+            message: format!(
+                "“{}”. Its completion history will also be deleted. This cannot be undone.",
+                reminder.title
+            ),
+            confirm_label: "Delete reminder".to_owned(),
+            action: ConfirmAction::DeleteReminder(reminder.id),
             error: None,
             destructive: true,
         }

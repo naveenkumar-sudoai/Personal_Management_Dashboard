@@ -12,7 +12,7 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.3.8**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **135 passing**.
+Target version **0.4.0**. SQLite schema **14**. Configuration schema **5**. Current automated tests: **150 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
@@ -22,8 +22,11 @@ The application shell is complete for V1 and the post-V1 feature modules are imp
 - Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
 - UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
-- Home is a bento composition over the existing widget IDs: Active Projects hero, timer/journal stack, goal/events row, task focus, four life tiles and a bottom quick-capture/recent-activity strip. Card actions are muted; empty states are one line plus a compact chip. The AI drawer keeps a provider/key badge, a gear popover for credentials/provider/model and an inline composer with Send/Voice icons. Sidebar modules are grouped into Daily, Life and System.
-- AI requests require explicit user actions with OS-keyring credentials. Provider-safe tools are read-only or confirmation-gated task writes (`tasks_create`, `tasks_update`, `tasks_complete`); no delete tools exist. Typed messages send with Send/Enter; after **Stop & transcribe**, the DeepSeek ASR transcript is auto-sent. Approved writes invalidate cached task summaries so Home counts refresh. AI input is height-capped so controls remain visible; Enter sends and Shift+Enter inserts a newline.
+- Kitchen meal-plan slots can hold multiple recipes; the planner lists each entry with Add recipe and per-entry removal, and Home shows the combined day.
+- Reminders are an independent module (one-time/daily/weekly/monthly, target module, one completion per local date, history). The top-bar bell and sidebar dot show the due count; in-app toasts and best-effort `notify-send` notifications fire while PCC is running.
+- Settings → Data → Export all data writes a complete local JSON bundle of all records, reminders, sanitized settings and an attachments manifest. API keys are not exported. The export runs in a background worker with its own SQLite connection.
+- Home is a bento composition over the existing widget IDs: a Command Focus Strip (task counts and the first today/upcoming task), Active Projects hero, timer/journal stack, goal/events row, four life tiles and a bottom quick-capture/recent-activity strip. The task widgets remain enabled/orderable in config and feed the strip. Card actions are muted; empty states are one line plus a compact chip. Icons are native vector drawings in tinted 24px badges. The AI drawer keeps a provider/key badge, a gear popover for credentials/provider/model, quick prompts and an inline composer with Send/Voice icons. Sidebar modules are grouped into Daily, Life and System.
+- AI requests require explicit user actions with OS-keyring credentials. The assistant has full read/write control over local user-data modules through `app_catalog`, `app_read` and `app_apply`; every write or delete is previewed and needs explicit approval, and deletes are marked destructive. System settings, backups/restores, app updates and API-key management remain manual. Typed messages send with Send/Enter; after **Stop & transcribe**, the DeepSeek ASR transcript is auto-sent. Approved writes invalidate cached data so Home counts refresh. AI input is height-capped so controls remain visible; Enter sends and Shift+Enter inserts a newline.
 - Destructive actions use explicit confirmation dialogs.
 - The app does not depend on Node/WebView or a cloud backend.
 
@@ -37,6 +40,7 @@ The application shell is complete for V1 and the post-V1 feature modules are imp
 | Journal | `crates/life/src/journal.rs` | `sqlite_journal_repository.rs`, migration 4 | `views/journal.rs`, `journal_*.rs` |
 | Projects/Git/timer | `crates/life/src/projects.rs` | `sqlite_project_repository.rs`, migration 5 | `views/projects.rs`, `project_*.rs` |
 | Wellness | `crates/life/src/wellness.rs` | `sqlite_wellness_repository.rs`, migration 6 | `views/wellness.rs`, `routine_editor.rs`, `wellness_actions.rs` |
+| Reminders | `crates/life/src/reminders.rs` | `sqlite_reminder_repository.rs`, migration 14 | `views/reminders.rs`, `reminder_editor.rs`, `reminder_actions.rs` |
 | Kitchen | `crates/life/src/kitchen.rs` | `sqlite_kitchen_repository.rs`, migration 7 | `views/kitchen.rs`, `kitchen_*.rs` |
 | Inventory | `crates/life/src/inventory.rs` | `sqlite_inventory_repository.rs`, migration 8 | `views/inventory.rs`, `inventory_*.rs` |
 | AI | `crates/integrations/src/ai.rs`, `ai_http.rs` | none (chat not persisted) | `views/ai_panel.rs`, `views/assistant.rs`, `ai_actions.rs`, `views/settings/system.rs` |
@@ -48,7 +52,7 @@ Supporting modules:
 - `crates/integrations/src/git.rs` — read-only Git inspection.
 - `crates/integrations/src/ai_http.rs` — explicit OpenAI-compatible chat client and in-memory credential fallback.
 - `crates/integrations/src/ai_credentials.rs` — OS-keyring credential store via `secret-tool`, with in-memory fallback.
-- `crates/storage/src/migrations.rs` — migrations 1–13.
+- `crates/storage/src/migrations.rs` — migrations 1–14.
 - `crates/app/src/app.rs` — state construction, module dispatch, caches, startup/exit.
 - `crates/app/src/state.rs` — workspace services and all module caches.
 
@@ -77,10 +81,10 @@ pcc-updates → external crates only
 - DeepSeek and OpenAI-compatible chat-completions requests are implemented for explicit user actions: Send/Enter for typed messages, or Stop for voice transcription followed by auto-send.
 - Endpoint is a provider URL (`https://…`), not an API key. A key-like endpoint is masked, warned about and rejected as a URL.
 - API keys are stored in the OS keyring via `secret-tool` and cached in memory. `SessionCredentialStore` remains the fallback if the keyring is unavailable. Keys must not be written to TOML, logs, errors or source.
-- Read-only AI tools: tasks_search, goals_list, calendar_upcoming, projects_list, journal_recent and inventory_low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit sent-message path, with at most four rounds.
-- Confirmed task write tools: tasks_create, tasks_update and tasks_complete. Plans are previewed in the AI panel and executed only after **Apply changes**. Delete/destructive tools do not exist.
+- Read-only AI tools: tasks_search, goals_list, calendar_upcoming, projects_list, journal_recent and inventory_low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit sent-message path, with at most thirty-two rounds.
+- Full-app control tools: `app_catalog` discovers resources/operations, `app_read` returns current records and ids, and `app_apply` plans creates, updates, logs, completions, links and deletes across tasks, goals, calendar, journal, projects/timer, wellness, kitchen/meal plan/supplements/shopping, inventory and reminders. Meal-plan `set` replaces a slot and `kitchen.meal_plan.add` appends another recipe. Plans are previewed and executed only after **Apply changes**; deletes are marked destructive. A separate confirmation-gated `data_export` tool starts the full local JSON export in the background; its result reports `export_started` and the export directory.
 - Voice uses `arecord` locally and DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key. Stopping sends the WAV; the transcript is appended to the input and automatically sent as the next user message. Voice currently requires the DeepSeek provider.
-- Task notes, journal bodies, prompts, API keys and unrelated records are not exposed by read tools.
+- Task notes and journal bodies are available through `app_read` when the user asks; prompts, API keys, backups and unrelated records are not exposed.
 - No streaming and no background/ambient requests. The current assistant sends the visible conversation, current module name, system prompt and selected tool results (bounded and data-minimised).
 - Requests are spawned on a worker thread. If the user exits while a read-only AI or Git job is in flight, the process terminates it rather than delaying shutdown.
 - The GitHub release updater is separate from AI and uses its own explicit network path.
@@ -106,6 +110,7 @@ Migrations are append-only:
 11. `inventory_part_details` — manufacturer, model, part number, package, purchase date/price/source and datasheet URL on inventory items.
 12. `kitchen_aliases_expiry_and_intakes` — ingredient aliases/location/expiry and supplement intake history.
 13. `project_paused_timers` — single persisted paused project timer; resume creates the next session segment.
+14. `multi_recipe_meals_and_reminders` — multi-recipe meal-plan rows (uniqueness removed) plus reminder and completion-log tables.
 
 Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released migration.
 
@@ -113,11 +118,11 @@ Full definitions are in [DATA_MODEL.md](DATA_MODEL.md). Never edit a released mi
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the full truthful list. Highest-priority next tasks:
 
-1. AI delete/destructive tools with enforced confirmation classes and audit tests.
+1. AI coverage of system operations (appearance/navigation settings, backups/restores, updates and API-key management) with a separate audit model.
 2. Project activity feed and commit-to-session correlation.
-3. Ingredient/recipe photo attachments, recipe categories/tags and multiple recipes per slot.
+3. Ingredient/recipe photo attachments and recipe categories/tags.
 4. Inventory photo attachments, purchase history and label-printer integration.
-5. Operating-system calendar notifications; current reminders are in-app only while PCC is open.
+5. Reminder/calendar delivery while PCC is closed (daemon or startup missed-reminder policy); current desktop notifications require the app to be running.
 
 Do not describe these as implemented.
 
@@ -155,8 +160,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.8-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.8/install.sh
+tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.4.0/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center
@@ -168,18 +173,18 @@ tar -xzf dist/pcc-0.3.8-x86_64-unknown-linux-gnu.tar.gz -C /tmp
 
 The installer creates `~/.local/opt/pcc/versions/<version>`, the `current`/`previous` links, the stable launcher, and managed menu/icon entries. User data stays under the XDG config/data roots. During development, test installers only with disposable `HOME`, `XDG_*`, `PCC_INSTALL_ROOT` and `PCC_BIN_DIR` paths under `target/`; never install into the real profile from an autonomous pass.
 
-Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **135 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
+Current result expected from `./scripts/verify.sh`: format/check/clippy clean and **150 tests passed, 0 failed**. Do not claim a GitHub release exists or that an in-app update/restart against a published release was exercised; the repository has no tags/releases.
 
 ## 10. Working agreements
 
 - Follow [AGENTS.md](../AGENTS.md).
 - No `sudo`, system package installation, global toolchain changes or host desktop/autostart/Git configuration edits.
 - Never edit migrations in place; append and test.
-- Calendar reminders are in-app only; do not claim OS notifications exist.
+- Calendar and reminder notifications use in-app toasts plus best-effort `notify-send` while PCC is open. Do not claim offline/background delivery.
 - Backup restore requires confirmation, a safety backup, integrity/schema validation and a blocked DB view during the copy.
 - Global shortcuts are stored as text in config and validated in the app; invalid bindings fall back to defaults and editor-local save/Esc remain fixed.
 - Inventory QR labels are generated locally with the pure-Rust `qrcode` crate and exported as SVG under the data directory; no network is involved.
-- AI read tools and task write plans are allow-listed in `crates/app/src/ai_tools.rs`; task write plans require approval. Do not add delete/destructive tools without confirmation classes, tests and docs.
+- The full-app control surface lives in `crates/app/src/ai_control.rs` and its module subfiles; legacy task tools remain as shortcuts. Every write/delete is planned, previewed and approved. New destructive operations must be flagged and tested. A full local export is initiated by the confirmation-gated `data_export` tool; other system operations remain outside this surface.
 - Never silently overwrite user data. Destructive UI actions require confirmation.
 - Never write API keys to TOML, logs, source or errors. Never make background AI requests.
 - Git integration stays read-only.

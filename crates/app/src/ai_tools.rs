@@ -1,8 +1,8 @@
-//! Read-only application tools exposed to the optional AI chat.
+//! Application tools exposed to the optional AI chat.
 //!
-//! Tool implementations call public domain services, never SQLite, and return
-//! only the fields needed for the request. Writes and destructive tools are
-//! deliberately absent from this build.
+//! Tool implementations call public domain services, never SQLite. The legacy
+//! task tools remain as shortcuts; the full-app control surface lives in
+//! `ai_control.rs` and routes every write or delete through explicit approval.
 
 use chrono::{Duration, NaiveDate, Utc};
 use pcc_integrations::{AiToolAccess, AiToolCall, AiToolDescriptor, AiToolResult};
@@ -80,10 +80,16 @@ pub(crate) fn descriptors() -> Vec<AiToolDescriptor> {
             access: AiToolAccess::RequiresConfirmation,
         },
     ]
+    .into_iter()
+    .chain(crate::ai_control::descriptors())
+    .collect()
 }
 
 /// Look up the safety class of a tool.
 pub(crate) fn access_for(name: &str) -> Option<AiToolAccess> {
+    if let Some(access) = crate::ai_control::access_for(name) {
+        return Some(access);
+    }
     descriptors()
         .into_iter()
         .find(|tool| tool.name == name)
@@ -99,6 +105,8 @@ pub(crate) struct PendingAiWrite {
     pub(crate) plan: WritePlan,
     /// Human-readable preview shown before approval.
     pub(crate) preview: String,
+    /// Whether the plan includes a destructive operation.
+    pub(crate) destructive: bool,
 }
 
 /// Validated local write plan.
@@ -110,6 +118,11 @@ pub(crate) enum WritePlan {
     UpdateTask { id: TaskId, draft: TaskDraft },
     /// Complete or reopen a task.
     SetTaskCompleted { id: TaskId, completed: bool },
+    /// Apply a validated batch of full-app operations.
+    AppBatch(Vec<crate::ai_control::AppOp>),
+    /// Start a full local data export. The desktop approval flow handles this
+    /// plan because it needs the app paths and configuration.
+    ExportData,
 }
 
 impl WritePlan {
@@ -147,6 +160,15 @@ impl WritePlan {
                     "next_occurrence": outcome.next_task.as_ref().map(|task| task.id.to_string()),
                 })
             }
+            Self::AppBatch(operations) => {
+                crate::ai_control::execute_batch(operations, workspace, today)
+            }
+            Self::ExportData => {
+                return Err(
+                    "A full data export is started by the desktop approval flow, not executed as a data-module batch."
+                        .to_owned(),
+                );
+            }
         };
         Ok(AiToolResult {
             content_json: result.to_string(),
@@ -161,6 +183,28 @@ pub(crate) fn plan_write(
     workspace: &Workspace,
     today: NaiveDate,
 ) -> Result<PendingAiWrite, String> {
+    if name == "app_apply" {
+        return crate::ai_control::plan_apply(arguments_json, workspace, today);
+    }
+    if name == crate::ai_control::DATA_EXPORT {
+        let arguments = parse_arguments(name, arguments_json)?;
+        if arguments
+            .as_object()
+            .is_none_or(|object| !object.is_empty())
+        {
+            return Err("The tool data_export takes no arguments.".to_owned());
+        }
+        return Ok(PendingAiWrite {
+            call: AiToolCall {
+                id: String::new(),
+                name: name.to_owned(),
+                arguments_json: arguments_json.to_owned(),
+            },
+            plan: WritePlan::ExportData,
+            preview: "Start a full local JSON export of all records, reminders, sanitized settings and the attachments manifest. API keys are not included; the export runs in the background.".to_owned(),
+            destructive: false,
+        });
+    }
     let call = AiToolCall {
         id: String::new(),
         name: name.to_owned(),
@@ -177,6 +221,7 @@ pub(crate) fn plan_write(
         call,
         plan,
         preview,
+        destructive: false,
     })
 }
 
@@ -187,6 +232,9 @@ pub(crate) fn execute(
     workspace: &Workspace,
     today: NaiveDate,
 ) -> Result<AiToolResult, String> {
+    if name.starts_with("app_") {
+        return crate::ai_control::execute(name, arguments_json, workspace, today);
+    }
     let arguments = parse_arguments(name, arguments_json)?;
     let content = match name {
         "tasks_search" => tasks_search(&arguments, workspace, today)?,
@@ -195,7 +243,7 @@ pub(crate) fn execute(
         "projects_list" => projects_list(&arguments, workspace)?,
         "journal_recent" => journal_recent(&arguments, workspace, today)?,
         "inventory_low_stock" => inventory_low_stock(&arguments, workspace)?,
-        "tasks_create" | "tasks_update" | "tasks_complete" => {
+        "tasks_create" | "tasks_update" | "tasks_complete" | "data_export" => {
             return Err(format!(
                 "The tool {name} requires explicit user confirmation."
             ));
@@ -804,6 +852,392 @@ mod tests {
             .expect("execute complete");
         let task = workspace.tasks.task(id).expect("load").expect("task");
         assert!(task.completed_at.is_some());
+        let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
+    }
+
+    #[test]
+    fn app_control_exposes_catalog_read_and_apply_for_every_data_module() {
+        let (workspace, paths) = workspace();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let tools = descriptors();
+        assert!(
+            tools.iter().any(|tool| tool.name == "app_apply"
+                && tool.access == AiToolAccess::RequiresConfirmation)
+        );
+        assert!(tools.iter().any(|tool| tool.name == "app_read"));
+        assert!(tools.iter().any(|tool| tool.name == "app_catalog"));
+
+        let result = execute("app_catalog", "{}", &workspace, today).expect("catalog");
+        let catalog: Value = serde_json::from_str(&result.content_json).expect("catalog json");
+        let operations = catalog["operations"].as_array().expect("operations");
+        for operation in [
+            "tasks.create",
+            "goals.create",
+            "calendar.event.create",
+            "journal.save",
+            "projects.create",
+            "wellness.routine.create",
+            "kitchen.supplement.create",
+            "inventory.item.create",
+        ] {
+            assert!(
+                operations
+                    .iter()
+                    .any(|item| item["type"].as_str() == Some(operation)),
+                "missing operation {operation}"
+            );
+        }
+        assert!(
+            operations
+                .iter()
+                .any(|item| item["type"].as_str() == Some("tasks.delete")
+                    && item["access"].as_str() == Some("destructive"))
+        );
+        let resources = catalog["resources"].as_array().expect("resources");
+        for resource in [
+            "tasks",
+            "goals",
+            "calendar_events",
+            "journal_entries",
+            "projects",
+            "wellness_routines",
+            "kitchen_supplements",
+            "inventory_items",
+        ] {
+            assert!(
+                resources
+                    .iter()
+                    .any(|item| item["name"].as_str() == Some(resource)),
+                "missing resource {resource}"
+            );
+        }
+        let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
+    }
+
+    #[test]
+    fn app_apply_creates_records_across_every_data_module() {
+        let (workspace, paths) = workspace();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let arguments = json!({
+            "operations": [
+                {"type":"tasks.create","arguments":{"title":"AI task from full control","notes":"AI task notes"}},
+                {"type":"goals.create","arguments":{"title":"AI goal from full control"}},
+                {"type":"calendar.event.create","arguments":{"title":"AI event","event_date":"2026-12-24"}},
+                {"type":"journal.save","arguments":{"entry_date":"2026-12-23","title":"AI journal","body":"AI body text"}},
+                {"type":"projects.create","arguments":{"name":"AI project"}},
+                {"type":"wellness.routine.create","arguments":{"name":"AI routine"}},
+                {"type":"kitchen.supplement.create","arguments":{"name":"Magnesium","dosage":1.0,"unit":"capsule","schedule":"Before sleep","notes":"night"}},
+                {"type":"inventory.item.create","arguments":{"name":"AI inventory item","kind":"tool","quantity":2.0,"unit":"pcs"}}
+            ]
+        })
+        .to_string();
+        let pending = plan_write("app_apply", &arguments, &workspace, today).expect("plan");
+        assert!(!pending.destructive);
+        let result = pending
+            .plan
+            .execute(&workspace, Utc::now(), today)
+            .expect("execute");
+        let value: Value = serde_json::from_str(&result.content_json).expect("result json");
+        assert_eq!(value["changed"], true);
+        let results = value["results"].as_array().expect("results");
+        assert_eq!(results.len(), 8);
+        assert!(results.iter().all(|result| result["status"] == "applied"));
+
+        let read = |resource: &str| -> Value {
+            let result = execute(
+                "app_read",
+                &json!({"resource": resource}).to_string(),
+                &workspace,
+                today,
+            )
+            .expect("read");
+            serde_json::from_str(&result.content_json).expect("read json")
+        };
+        assert!(read("tasks")["items"][0]["title"] == "AI task from full control");
+        assert!(read("tasks")["items"][0]["notes"] == "AI task notes");
+        assert!(read("goals")["items"][0]["title"] == "AI goal from full control");
+        assert!(read("calendar_events")["items"][0]["title"] == "AI event");
+        assert!(read("journal_entries")["items"][0]["body"] == "AI body text");
+        assert!(read("projects")["items"][0]["name"] == "AI project");
+        assert!(read("wellness_routines")["items"][0]["name"] == "AI routine");
+        assert!(read("kitchen_supplements")["items"][0]["name"] == "Magnesium");
+        assert!(read("inventory_items")["items"][0]["name"] == "AI inventory item");
+        let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
+    }
+
+    #[test]
+    fn app_apply_kitchen_recipe_meal_plan_and_stock_deduction_round_trip() {
+        let (workspace, paths) = workspace();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let read = |resource: &str| -> Value {
+            let result = execute(
+                "app_read",
+                &json!({"resource": resource}).to_string(),
+                &workspace,
+                today,
+            )
+            .expect("read");
+            serde_json::from_str(&result.content_json).expect("read json")
+        };
+        let apply = |operations: Value| {
+            let pending =
+                plan_write("app_apply", &operations.to_string(), &workspace, today).expect("plan");
+            let result = pending
+                .plan
+                .execute(&workspace, Utc::now(), today)
+                .expect("execute");
+            let value: Value = serde_json::from_str(&result.content_json).expect("result json");
+            assert_eq!(value["changed"], true, "{value}");
+            value
+        };
+
+        apply(json!({
+            "operations": [{
+                "type": "kitchen.ingredient.create",
+                "arguments": {"name": "Toor dal", "stock_quantity": 500.0, "stock_unit": "g", "reorder_threshold": 0.0}
+            }]
+        }));
+        let ingredient_id = read("kitchen_ingredients")["items"][0]["id"]
+            .as_str()
+            .expect("ingredient id")
+            .to_owned();
+        apply(json!({
+            "operations": [{
+                "type": "kitchen.recipe.create",
+                "arguments": {
+                    "name": "Dal bowl",
+                    "base_servings": 1,
+                    "ingredients": [{"ingredient_id": ingredient_id, "quantity": 100.0, "unit": "g"}]
+                }
+            }]
+        }));
+        let recipe_id = read("kitchen_recipes")["items"][0]["id"]
+            .as_str()
+            .expect("recipe id")
+            .to_owned();
+        apply(json!({
+            "operations": [{
+                "type": "kitchen.meal_slot.create",
+                "arguments": {"name": "Lunch"}
+            }]
+        }));
+        let slot_id = read("kitchen_meal_slots")["items"][0]["id"]
+            .as_str()
+            .expect("slot id")
+            .to_owned();
+        apply(json!({
+            "operations": [{
+                "type": "kitchen.meal_plan.set",
+                "arguments": {"date": "2026-12-23", "slot_id": slot_id, "recipe_id": recipe_id, "servings": 1}
+            }]
+        }));
+        assert_eq!(read("kitchen_meal_plan")["items"][0]["note"], "");
+        apply(json!({
+            "operations": [{
+                "type": "kitchen.recipe.cook",
+                "arguments": {"recipe_id": recipe_id, "servings": 1}
+            }]
+        }));
+        let ingredients = read("kitchen_ingredients");
+        assert_eq!(ingredients["items"][0]["stock_quantity"], 400.0);
+        let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
+    }
+
+    #[test]
+    fn data_export_tool_is_confirmation_gated_and_plans_the_background_export() {
+        let (workspace, paths) = workspace();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        assert_eq!(
+            access_for("data_export"),
+            Some(AiToolAccess::RequiresConfirmation)
+        );
+        assert!(execute("data_export", "{}", &workspace, today).is_err());
+        let pending = plan_write("data_export", "{}", &workspace, today).expect("plan");
+        assert!(matches!(pending.plan, WritePlan::ExportData));
+        assert!(!pending.destructive);
+        assert!(pending.preview.contains("full local JSON export"));
+        assert!(plan_write("data_export", r#"{"unexpected":true}"#, &workspace, today).is_err());
+        let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
+    }
+
+    #[test]
+    fn app_apply_reminders_and_multi_recipe_meal_slots_round_trip() {
+        let (workspace, paths) = workspace();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let read = |resource: &str| -> Value {
+            let result = execute(
+                "app_read",
+                &json!({"resource": resource}).to_string(),
+                &workspace,
+                today,
+            )
+            .expect("read");
+            serde_json::from_str(&result.content_json).expect("read json")
+        };
+        let apply = |operations: Value| {
+            let pending =
+                plan_write("app_apply", &operations.to_string(), &workspace, today).expect("plan");
+            let result = pending
+                .plan
+                .execute(&workspace, Utc::now(), today)
+                .expect("execute");
+            let value: Value = serde_json::from_str(&result.content_json).expect("result json");
+            assert_eq!(value["changed"], true, "{value}");
+            value
+        };
+
+        apply(json!({
+            "operations": [{
+                "type": "reminders.create",
+                "arguments": {
+                    "title": "Did you do yoga?",
+                    "schedule": "daily",
+                    "time": "07:30",
+                    "target_module": "wellness"
+                }
+            }]
+        }));
+        let reminders = read("reminders");
+        let reminder = &reminders["items"][0];
+        assert_eq!(reminder["title"], "Did you do yoga?");
+        assert_eq!(reminder["target_module"], "wellness");
+        let reminder_id = reminder["id"].as_str().expect("reminder id").to_owned();
+        apply(json!({
+            "operations": [{
+                "type": "reminders.log_completion",
+                "arguments": {"id": reminder_id, "date": "2026-12-23", "note": "done"}
+            }]
+        }));
+        let logs = read("reminder_logs");
+        assert_eq!(logs["items"][0]["note"], "done");
+        assert_eq!(logs["items"][0]["log_date"], "2026-12-23");
+
+        apply(json!({
+            "operations": [{
+                "type": "kitchen.ingredient.create",
+                "arguments": {"name": "Oats", "stock_quantity": 500.0, "stock_unit": "g"}
+            }]
+        }));
+        let ingredient_id = read("kitchen_ingredients")["items"][0]["id"]
+            .as_str()
+            .expect("ingredient id")
+            .to_owned();
+        for name in ["Oats bowl", "Banana"] {
+            apply(json!({
+                "operations": [{
+                    "type": "kitchen.recipe.create",
+                    "arguments": {
+                        "name": name,
+                        "base_servings": 1,
+                        "ingredients": [{"ingredient_id": ingredient_id, "quantity": 50.0, "unit": "g"}]
+                    }
+                }]
+            }));
+        }
+        apply(json!({
+            "operations": [{
+                "type": "kitchen.meal_slot.create",
+                "arguments": {"name": "Breakfast"}
+            }]
+        }));
+        let slot_id = read("kitchen_meal_slots")["items"][0]["id"]
+            .as_str()
+            .expect("slot id")
+            .to_owned();
+        let recipes = read("kitchen_recipes");
+        for recipe in recipes["items"].as_array().expect("recipes") {
+            let recipe_id = recipe["id"].as_str().expect("recipe id");
+            apply(json!({
+                "operations": [{
+                    "type": "kitchen.meal_plan.add",
+                    "arguments": {"date": "2026-12-23", "slot_id": slot_id, "recipe_id": recipe_id, "servings": 1}
+                }]
+            }));
+        }
+        assert_eq!(
+            read("kitchen_meal_plan")["items"]
+                .as_array()
+                .expect("meal plan")
+                .len(),
+            2
+        );
+        let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
+    }
+
+    #[test]
+    fn app_apply_updates_preserve_fields_and_deletes_are_flagged() {
+        let (workspace, paths) = workspace();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let create = json!({
+            "operations": [{
+                "type": "kitchen.supplement.create",
+                "arguments": {
+                    "name": "Magnesium",
+                    "dosage": 1.0,
+                    "unit": "capsule",
+                    "schedule": "Before sleep",
+                    "notes": "night"
+                }
+            }]
+        })
+        .to_string();
+        let pending = plan_write("app_apply", &create, &workspace, today).expect("plan create");
+        pending
+            .plan
+            .execute(&workspace, Utc::now(), today)
+            .expect("create");
+        let read = |resource: &str| -> Value {
+            let result = execute(
+                "app_read",
+                &json!({"resource": resource}).to_string(),
+                &workspace,
+                today,
+            )
+            .expect("read");
+            serde_json::from_str(&result.content_json).expect("read json")
+        };
+        let id = read("kitchen_supplements")["items"][0]["id"]
+            .as_str()
+            .expect("supplement id")
+            .to_owned();
+        let update = json!({
+            "operations": [{
+                "type": "kitchen.supplement.update",
+                "arguments": {"id": id, "name": "Magnesium glycinate"}
+            }]
+        })
+        .to_string();
+        let pending = plan_write("app_apply", &update, &workspace, today).expect("plan update");
+        assert!(!pending.destructive);
+        pending
+            .plan
+            .execute(&workspace, Utc::now(), today)
+            .expect("update");
+        let supplements = read("kitchen_supplements");
+        assert_eq!(supplements["items"][0]["name"], "Magnesium glycinate");
+        assert_eq!(supplements["items"][0]["schedule"], "Before sleep");
+        assert_eq!(supplements["items"][0]["notes"], "night");
+
+        let delete = json!({
+            "operations": [{
+                "type": "kitchen.supplement.delete",
+                "arguments": {"id": id}
+            }]
+        })
+        .to_string();
+        let pending = plan_write("app_apply", &delete, &workspace, today).expect("plan delete");
+        assert!(pending.destructive);
+        pending
+            .plan
+            .execute(&workspace, Utc::now(), today)
+            .expect("delete");
+        assert_eq!(
+            read("kitchen_supplements")["items"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
         let _ = fs::remove_dir_all(paths.data_dir().parent().unwrap());
     }
 

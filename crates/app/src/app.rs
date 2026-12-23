@@ -1,5 +1,6 @@
 //! Desktop application state, shell orchestration and task mutations.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -26,14 +27,16 @@ use crate::kitchen_editors::{
 };
 use crate::organizer::OrganizerState;
 use crate::project_editor::{ProjectEditorState, ProjectMilestoneEditorState};
+use crate::reminder_editor::ReminderEditorState;
 use crate::routine_editor::RoutineEditorState;
 use crate::saved_view_editor::SavedViewEditorState;
 use crate::search::SearchState;
 use crate::session_editor::SessionEditorState;
 use crate::state::{
-    AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, GoalState, IntegrityJob,
-    InventoryState, JournalState, KitchenState, PlanningState, ProjectState, RestoreJob,
-    TaskSummary, Toast, ToastKind, VoiceState, WellnessState, Workspace, error_text, today_local,
+    AiChatState, AiJob, BackupFileInfo, BackupJob, CalendarState, DataExportJob, GoalState,
+    IntegrityJob, InventoryState, JournalState, KitchenState, PlanningState, ProjectState,
+    RemindersState, RestoreJob, TaskSummary, Toast, ToastKind, VoiceState, WellnessState,
+    Workspace, error_text, today_local,
 };
 use crate::task_editor::TaskEditorState;
 use crate::theme::{self, Palette};
@@ -100,6 +103,8 @@ pub(crate) struct PccApp {
     pub(crate) meal_slot_editor: Option<MealSlotEditorState>,
     pub(crate) inventory: InventoryState,
     pub(crate) inventory_editor: Option<InventoryItemEditorState>,
+    pub(crate) reminders: RemindersState,
+    pub(crate) reminder_editor: Option<ReminderEditorState>,
     pub(crate) maintenance_editor: Option<InventoryMaintenanceEditorState>,
     pub(crate) home: HomeState,
     pub(crate) search: SearchState,
@@ -111,6 +116,8 @@ pub(crate) struct PccApp {
     pub(crate) integrity_job: Option<IntegrityJob>,
     pub(crate) restore_job: Option<RestoreJob>,
     pub(crate) last_backup: Option<BackupFileInfo>,
+    pub(crate) last_data_export: Option<PathBuf>,
+    pub(crate) data_export_job: Option<DataExportJob>,
     pub(crate) last_integrity: Option<std::result::Result<IntegrityReport, String>>,
     pub(crate) install_layout: Option<InstallLayout>,
     pub(crate) update_state: UpdateState,
@@ -191,6 +198,8 @@ impl PccApp {
             meal_slot_editor: None,
             inventory: InventoryState::new(),
             inventory_editor: None,
+            reminders: RemindersState::default(),
+            reminder_editor: None,
             maintenance_editor: None,
             home: HomeState::default(),
             search: SearchState::default(),
@@ -202,6 +211,8 @@ impl PccApp {
             integrity_job: None,
             restore_job: None,
             last_backup,
+            last_data_export: None,
+            data_export_job: None,
             last_integrity: None,
             install_layout,
             update_state: UpdateState::default(),
@@ -304,6 +315,7 @@ impl PccApp {
             || self.meal_slot_editor.is_some()
             || self.inventory_editor.is_some()
             || self.maintenance_editor.is_some()
+            || self.reminder_editor.is_some()
             || self.saved_view_editor.is_some()
             || self.confirm.is_some()
             || self.search.open
@@ -399,6 +411,7 @@ impl PccApp {
         self.ensure_wellness();
         self.ensure_kitchen();
         self.ensure_inventory();
+        self.ensure_reminders();
         self.ensure_saved_views();
 
         self.refresh_search_results();
@@ -548,6 +561,7 @@ impl PccApp {
                     pcc_core::HOME_MODULE => self.home_view(ui),
                     PLANNING_MODULE => self.planning_view(ui),
                     pcc_core::CALENDAR_MODULE => self.calendar_view(ui),
+                    pcc_core::REMINDERS_MODULE => self.reminders_view(ui),
                     pcc_core::JOURNAL_MODULE => self.journal_view(ui),
                     pcc_core::PROJECTS_MODULE => self.projects_view(ui),
                     pcc_core::WELLNESS_MODULE => self.wellness_view(ui),
@@ -573,6 +587,7 @@ impl PccApp {
                 self.wellness = WellnessState::new();
                 self.kitchen = KitchenState::new(self.current_date);
                 self.inventory = InventoryState::new();
+                self.reminders = RemindersState::default();
                 self.planning.loaded_key = None;
                 self.data_version = self.data_version.wrapping_add(1);
                 self.toast(ToastKind::Success, "Local data opened.");
@@ -648,6 +663,7 @@ impl eframe::App for PccApp {
         self.ensure_current_date();
         self.tick_toast(&ctx);
         self.poll_background_jobs(&ctx);
+        self.poll_data_export(&ctx);
         self.poll_update_job(&ctx);
         self.poll_git_job(&ctx);
         self.poll_ai_job(&ctx);
@@ -689,6 +705,7 @@ impl eframe::App for PccApp {
         self.ensure_data();
         self.tick_journal_save(&ctx);
         self.check_calendar_reminders(&ctx);
+        self.check_reminders(&ctx);
         let palette = self.palette();
 
         self.show_sidebar(ui);
@@ -729,6 +746,11 @@ impl eframe::App for PccApp {
             let _ = handle.join();
         }
         if let Some(job) = self.integrity_job.take()
+            && let Some(handle) = job.handle
+        {
+            let _ = handle.join();
+        }
+        if let Some(job) = self.data_export_job.take()
             && let Some(handle) = job.handle
         {
             let _ = handle.join();

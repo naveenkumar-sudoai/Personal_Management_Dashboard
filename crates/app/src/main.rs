@@ -2,6 +2,7 @@
 
 mod actions;
 mod ai_actions;
+mod ai_control;
 mod ai_tools;
 mod app;
 mod background;
@@ -9,6 +10,7 @@ mod backup;
 mod calendar_actions;
 mod calendar_editor;
 mod confirm;
+mod data_export;
 mod dialogs;
 mod formatting;
 mod goal_actions;
@@ -22,6 +24,8 @@ mod kitchen_editors;
 mod organizer;
 mod project_actions;
 mod project_editor;
+mod reminder_actions;
+mod reminder_editor;
 mod routine_editor;
 mod saved_view_actions;
 mod saved_view_editor;

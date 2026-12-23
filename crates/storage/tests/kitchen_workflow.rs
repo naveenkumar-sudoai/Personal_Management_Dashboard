@@ -292,3 +292,73 @@ fn meal_slots_planning_supplements_and_shopping_round_trip() {
     kitchen.delete_shopping_item(item.id).expect("delete item");
     kitchen.delete_meal_slot(custom.id).expect("delete slot");
 }
+
+#[test]
+fn meal_slots_support_multiple_recipes_and_set_replaces_the_slot() {
+    let kitchen = kitchen();
+    let ingredient = kitchen
+        .create_ingredient(ingredient("Oats", 500.0, "g"), now())
+        .expect("oats");
+    let first = kitchen
+        .create_recipe(
+            RecipeDraft {
+                name: "Oats bowl".to_owned(),
+                base_servings: 1,
+                ingredients: vec![RecipeIngredientDraft {
+                    ingredient_id: ingredient.id,
+                    quantity: 80.0,
+                    unit: "g".to_owned(),
+                    note: String::new(),
+                }],
+                ..RecipeDraft::new()
+            },
+            now(),
+        )
+        .expect("first recipe");
+    let second = kitchen
+        .create_recipe(
+            RecipeDraft {
+                name: "Banana".to_owned(),
+                base_servings: 1,
+                ingredients: vec![RecipeIngredientDraft {
+                    ingredient_id: ingredient.id,
+                    quantity: 100.0,
+                    unit: "g".to_owned(),
+                    note: String::new(),
+                }],
+                ..RecipeDraft::new()
+            },
+            now(),
+        )
+        .expect("second recipe");
+    let slot = kitchen.create_meal_slot("Breakfast", now()).expect("slot");
+    let date = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+    kitchen
+        .add_meal_plan_entry(date, slot.id, first.id, 1, "first", now())
+        .expect("add first");
+    kitchen
+        .add_meal_plan_entry(date, slot.id, second.id, 1, "second", now())
+        .expect("add second");
+    let entries = kitchen.meal_plan_entries(date, date).expect("entries");
+    assert_eq!(entries.len(), 2);
+    assert!(entries.iter().any(|entry| entry.recipe_id == first.id));
+    assert!(entries.iter().any(|entry| entry.recipe_id == second.id));
+
+    kitchen
+        .set_meal_plan_entry(date, slot.id, Some(first.id), 2, "replace", now())
+        .expect("replace slot");
+    let entries = kitchen.meal_plan_entries(date, date).expect("entries");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].recipe_id, first.id);
+    assert_eq!(entries[0].servings, 2);
+
+    kitchen
+        .clear_meal_plan_slot(date, slot.id)
+        .expect("clear slot");
+    assert!(
+        kitchen
+            .meal_plan_entries(date, date)
+            .expect("entries")
+            .is_empty()
+    );
+}

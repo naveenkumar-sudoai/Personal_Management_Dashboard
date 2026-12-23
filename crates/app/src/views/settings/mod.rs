@@ -623,10 +623,10 @@ fn settings_about(ui: &mut Ui, palette: &Palette) {
             ui.add_space(3.0);
             ui.label(
                 RichText::new(
-                    "No account, cloud backend or telemetry is required. Explicit AI chat and \
-                     read-only local Git inspection and read-only AI application tools are available. \
-                     AI write tools and GitHub remote integration are not implemented. The update \
-                     feed uses GitHub Releases.",
+                    "No account, cloud backend or telemetry is required. Explicit AI chat, \
+                     read-only local Git inspection, AI read tools and confirmation-gated app writes \
+                     are available. GitHub remote integration is not implemented. The update feed \
+                     uses GitHub Releases.",
                 )
                 .size(11.5)
                 .color(palette.muted),

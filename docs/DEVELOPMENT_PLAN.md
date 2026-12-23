@@ -95,7 +95,7 @@ Done: explicit DeepSeek/OpenAI-compatible chat networking, OS-keyring credential
 
 Remaining:
 
-- AI delete/destructive tool layer with enforced confirmation/destructive permissions.
+- AI control of system settings, backups, updates and API keys (data-module control is implemented in 0.4.0).
 - Optional provider streaming/history.
 - Optional read-only GitHub API integration.
 - `recent_activity` widget and richer `wellness_ritual` widget.
@@ -145,11 +145,11 @@ Remaining:
 
 ## Immediate next tasks
 
-1. AI delete/destructive tools with confirmation and audit tests.
+1. Optional system-operation AI coverage with separate confirmation/audit design.
 2. Project activity feed and commit-to-session correlation.
 3. Recipe/ingredient photo attachments and recipe tags/categories.
 4. Inventory photo attachments and purchase history.
-5. Optional OS calendar notifications.
+5. Optional offline reminder/calendar delivery while PCC is closed.
 
 ## Parked ideas (not scheduled)
 

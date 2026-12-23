@@ -31,5 +31,8 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 | [0025](0025-voice-auto-send-after-transcription.md) | Voice transcription auto-sends after Stop & transcribe |
 | [0026](0026-command-deck-visual-language.md) | Command-deck visual language, animation rules and no functional changes |
 | [0027](0027-bento-home-and-compact-ai-drawer.md) | Bento Home, grouped sidebar and compact AI drawer |
+| [0028](0028-native-icons-and-home-layout-correction.md) | Native icons and Home layout correction |
+| [0029](0029-full-app-ai-control.md) | Full-app AI control through confirmation-gated app actions |
 
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.
+| [0030](0030-multi-recipe-reminders-and-export.md) | Multi-recipe meal slots, independent reminders with local notifications, and full local JSON export |

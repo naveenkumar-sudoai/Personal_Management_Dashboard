@@ -23,7 +23,7 @@ The system is intentionally integrated but modular: tasks can connect to goals, 
 
 A persistent left navigation sidebar exposes the declared modules. A top bar provides global search, a new-task action and the optional AI panel toggle. The central area changes by module. A page can be added or hidden, but Home and Settings remain available.
 
-The AI assistant is a collapsible panel that can be opened over any module. It is optional and makes no request unless the user presses Send. The current build supports explicit DeepSeek/OpenAI-compatible chat with OS-keyring credentials, read-only local tools, confirmation-gated task writes and DeepSeek ASR voice input.
+The AI assistant is a collapsible panel that can be opened over any module. It is optional and makes no request unless the user presses Send. The current build supports explicit DeepSeek/OpenAI-compatible chat with OS-keyring credentials, full read/write control over local data modules through confirmation-gated `app_catalog`/`app_read`/`app_apply` tools, and DeepSeek ASR voice input. System settings, backups/restores, updates and API keys remain manual.
 
 The default visual language is dark and calm: deep neutral surfaces, a single accent colour, clear typography, compact metadata and restrained cards. Light mode, accent choices and density are user-configurable. The application should feel professional rather than decorative.
 
@@ -33,18 +33,19 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | --- | --- | --- |
 | Home | Configurable overview of tasks, goals, projects, routines, meals, stock and derived activity | Available for all implemented data-backed widgets |
 | Planning | Tasks, goals, lists, priorities, deadlines, history, saved views, bulk actions and shared tags | Available |
-| Calendar | Local events, recurrence, in-app reminders, task due dates and navigation | Available for the in-app scope; external sync missing |
+| Calendar | Local events, recurrence, in-app/desktop reminders, task due dates and navigation | Available for the in-app scope; external sync missing |
+| Reminders | One-time/daily/weekly/monthly check-ins, target modules, completion history and due indicators | Available; notifications while PCC is running |
 | Wellness | Custom daily/weekly routines and completion history | Available |
-| Kitchen | Ingredients with aliases/location/expiry, recipes/scaling, meal plans, supplements/history and shopping | Available for documented scope; no photos |
+| Kitchen | Ingredients with aliases/location/expiry, recipes/scaling, multi-recipe meal plans, supplements/history and shopping | Available for documented scope; no photos |
 | Projects | Projects, milestones, pause/resume timer segments, session correction and read-only local Git | Available for local Git scope; no GitHub remote API |
 | Journal | Markdown daily entries, prompts, search, links, export and optional Obsidian write/open | Available |
 | Inventory | Personal tools/equipment, electronics components, part/purchase details and QR labels | Available for documented scope; no photo attachments |
-| AI Assistant | Optional explicit chat | Partial; explicit chat with OS-keyring credentials, read-only tools, confirmed task writes and DeepSeek ASR voice; no delete tools |
-| Settings | Appearance, navigation, dashboard, startup, data/backup restore, AI, updates, shortcut editing and about | Available; several refinements remain gaps |
+| AI Assistant | Optional explicit chat | Partial; explicit chat with OS-keyring credentials, full-app read/write tools with confirmations and DeepSeek ASR voice; system operations remain manual |
+| Settings | Appearance, navigation, dashboard, startup, data/backup restore, full JSON export, AI, updates, shortcut editing and about | Available; several refinements remain gaps |
 
 ## Current milestone scope
 
-Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.3.8 line adds goals, calendar events with in-app reminders, journal, projects/timer/read-only Git, wellness routines, kitchen, inventory, saved task views and explicit AI chat with OS-keyring credentials. AI delete tools, OS notifications and several optional refinements remain. Native screens store no fake personal data.
+Phase 0 and almost all of Phase 1 are implemented, including safe backup restore. The current 0.4.0 line adds goals, calendar events, journal, projects/timer/read-only Git, wellness routines, multi-recipe kitchen meal plans, reminders, inventory, saved task views, full local JSON export and explicit AI chat with OS-keyring credentials. AI control of system operations, offline notification delivery and several optional refinements remain. Native screens store no fake personal data.
 
 V1 also has a user-level Linux package and desktop integration: a versioned
 `~/.local/opt/pcc` installation, stable launcher, application menu entry, icon
@@ -55,7 +56,7 @@ restore the previous version and restarts PCC. Source/development builds cannot
 self-replace. The actual GitHub repository currently has no published releases,
 so the update card reports that honestly rather than inventing an update feed.
 
-The next feature priorities are the permissioned delete-tool layer and optional refinement work; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+The next feature priorities are offline reminder delivery, system-operation AI boundaries and the remaining optional refinements; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the exact checklist.
 

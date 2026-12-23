@@ -3,7 +3,7 @@
 use eframe::egui::{self, Align, CornerRadius, FontFamily, Layout, RichText, Sense, Stroke, Ui};
 use pcc_core::{
     AI_MODULE, CALENDAR_MODULE, HOME_MODULE, INVENTORY_MODULE, JOURNAL_MODULE, KITCHEN_MODULE,
-    PLANNING_MODULE, PROJECTS_MODULE, SETTINGS_MODULE, WELLNESS_MODULE,
+    PLANNING_MODULE, PROJECTS_MODULE, REMINDERS_MODULE, SETTINGS_MODULE, WELLNESS_MODULE,
 };
 
 use crate::app::PccApp;
@@ -15,6 +15,18 @@ impl PccApp {
     pub(crate) fn show_sidebar(&mut self, ui: &mut Ui) {
         let palette = self.palette();
         let modules = self.visible_modules();
+        let now = chrono::Local::now().naive_local();
+        let reminders_due = self
+            .reminders
+            .reminders
+            .iter()
+            .filter(|reminder| {
+                reminder.is_due_at(now)
+                    && !self.reminders.logs.iter().any(|log| {
+                        log.reminder_id == reminder.id && log.log_date == self.current_date
+                    })
+            })
+            .count();
         let selected = self.current_module.clone();
         let mut navigate_to = None;
 
@@ -63,6 +75,9 @@ impl PccApp {
                             }
                             let marker = if module_definition.id == AI_MODULE {
                                 None
+                            } else if module_definition.id == REMINDERS_MODULE && reminders_due > 0
+                            {
+                                Some(palette.amber)
                             } else {
                                 status_marker_color(module_definition.status, &palette)
                             };
@@ -128,7 +143,20 @@ impl PccApp {
         let ai_open = self.config.ai.panel_open;
         let mut open_search = false;
         let mut open_ai = false;
+        let mut open_reminders = false;
         let mut open_new_task = false;
+        let now = chrono::Local::now().naive_local();
+        let reminders_due = self
+            .reminders
+            .reminders
+            .iter()
+            .filter(|reminder| {
+                reminder.is_due_at(now)
+                    && !self.reminders.logs.iter().any(|log| {
+                        log.reminder_id == reminder.id && log.log_date == self.current_date
+                    })
+            })
+            .count();
 
         egui::Panel::top("pcc_topbar")
             .resizable(false)
@@ -150,45 +178,38 @@ impl PccApp {
                             open_new_task = true;
                         }
 
-                        let ai_text = RichText::new("✦  AI").size(12.5).color(if ai_open {
-                            palette.accent
-                        } else {
-                            palette.text
-                        });
-                        let ai_button = egui::Button::new(ai_text)
-                            .fill(if ai_open {
-                                palette.accent_soft
-                            } else {
-                                palette.elevated
-                            })
-                            .stroke(if ai_open {
-                                Stroke::new(1.0, palette.accent)
-                            } else {
-                                Stroke::NONE
-                            })
-                            .corner_radius(CornerRadius::same(8))
-                            .min_size(egui::vec2(0.0, 34.0));
-                        if ui
-                            .add(ai_button)
+                        if ui::icon_text_button(ui, &palette, "sparkles", "AI", None, ai_open)
                             .on_hover_text("Toggle the optional AI assistant panel (Ctrl+J)")
                             .clicked()
                         {
                             open_ai = true;
                         }
 
-                        let search_button = egui::Button::new(
-                            RichText::new("⌕  Search   Ctrl K")
-                                .size(12.0)
-                                .color(palette.muted),
+                        let due_label = (reminders_due > 0).then(|| format!("{reminders_due} due"));
+                        if ui::icon_text_button(
+                            ui,
+                            &palette,
+                            "bell",
+                            "Reminders",
+                            due_label.as_deref(),
+                            reminders_due > 0,
                         )
-                        .fill(palette.elevated)
-                        .stroke(Stroke::NONE)
-                        .corner_radius(CornerRadius::same(8))
-                        .min_size(egui::vec2(0.0, 34.0));
-                        if ui
-                            .add(search_button)
-                            .on_hover_text("Search tasks or jump to a module")
-                            .clicked()
+                        .on_hover_text("Due reminders")
+                        .clicked()
+                        {
+                            open_reminders = true;
+                        }
+
+                        if ui::icon_text_button(
+                            ui,
+                            &palette,
+                            "search",
+                            "Search",
+                            Some("Ctrl K"),
+                            false,
+                        )
+                        .on_hover_text("Search tasks or jump to a module")
+                        .clicked()
                         {
                             open_search = true;
                         }
@@ -239,6 +260,9 @@ impl PccApp {
         if open_ai {
             self.toggle_ai_panel();
         }
+        if open_reminders {
+            self.navigate_to(REMINDERS_MODULE);
+        }
         if open_new_task {
             self.open_new_task();
         }
@@ -247,7 +271,7 @@ impl PccApp {
 
 fn module_group(module_id: &str) -> &'static str {
     match module_id {
-        HOME_MODULE | PLANNING_MODULE | CALENDAR_MODULE => "Daily",
+        HOME_MODULE | PLANNING_MODULE | CALENDAR_MODULE | REMINDERS_MODULE => "Daily",
         WELLNESS_MODULE | KITCHEN_MODULE | PROJECTS_MODULE | INVENTORY_MODULE | JOURNAL_MODULE => {
             "Life"
         }

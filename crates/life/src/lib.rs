@@ -13,6 +13,7 @@ pub mod inventory;
 pub mod journal;
 pub mod kitchen;
 pub mod projects;
+pub mod reminders;
 pub mod wellness;
 
 pub use calendar::{
@@ -26,8 +27,8 @@ pub use goals::{
 pub use ids::{
     CalendarEventId, GoalId, IngredientId, InventoryItemId, JournalEntryId, LabelId,
     MaintenanceRecordId, MealPlanEntryId, MealSlotId, MilestoneId, ProjectId, ProjectMilestoneId,
-    ProjectSessionId, RecipeId, RecipeIngredientId, RoutineId, ShoppingItemId, StockMovementId,
-    SupplementId, SupplementIntakeId, WellnessLogId,
+    ProjectSessionId, RecipeId, RecipeIngredientId, ReminderId, ReminderLogId, RoutineId,
+    ShoppingItemId, StockMovementId, SupplementId, SupplementIntakeId, WellnessLogId,
 };
 pub use inventory::{
     InventoryFilter, InventoryItem, InventoryItemDraft, InventoryKind, InventoryMaintenance,
@@ -46,6 +47,10 @@ pub use kitchen::{
 pub use projects::{
     PausedProjectTimer, Project, ProjectDraft, ProjectFilter, ProjectMilestone,
     ProjectMilestoneDraft, ProjectRepository, ProjectService, ProjectSession, ProjectStatus,
+};
+pub use reminders::{
+    Reminder, ReminderDraft, ReminderLog, ReminderLogDraft, ReminderRepository, ReminderSchedule,
+    ReminderService, weekday_from_label, weekday_name,
 };
 pub use wellness::{
     Routine, RoutineDraft, RoutineSchedule, WellnessFilter, WellnessLog, WellnessRepository,

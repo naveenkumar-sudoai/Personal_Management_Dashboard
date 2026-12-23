@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.3.8**. Configuration schema: **5**. SQLite schema: **13**.
+Target version: **0.4.0**. Configuration schema: **5**. SQLite schema: **14**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -16,12 +16,14 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Goals and milestones | Done |
 | Saved custom task views | Done |
 | Journal | Done; optional Obsidian vault write/open included |
-| Calendar | Done for the implemented scope; in-app reminders, no external sync |
+| Calendar | Done for the implemented scope; in-app and desktop reminders while running, no external sync |
 | Projects, timer, sessions, read-only Git | Done for local Git; pause/resume and session correction; no GitHub remote API |
 | Wellness routines | Done |
-| Kitchen | Done for the implemented scope; aliases, location, expiry and supplement intake history; no photos/tags |
+| Kitchen | Done for the implemented scope; multi-recipe meal slots, aliases, location, expiry and supplement intake history; no photos/tags |
 | Inventory | Done for the implemented scope; part/purchase fields, datasheets and QR label export, no photo attachments |
-| AI networking | Partial — explicit chat with OS-keyring credentials, read-only tools, confirmation-gated task writes and DeepSeek ASR voice; no delete tools |
+| AI networking | Partial — explicit chat with OS-keyring credentials, full-app read/write tools (including reminders and multi-recipe meal-plan add) with confirmation-gated writes and deletes, and DeepSeek ASR voice; system operations remain manual |
+| Reminders | Done — independent one-time/daily/weekly/monthly check-ins, target modules, completion history, due indicators and notifications while PCC is running |
+| Full local data export | Done — background JSON export of all records, reminders, sanitized settings and attachments manifest |
 | Gamification | Intentionally deferred |
 | Cloud/mobile sync | Not implemented; intentionally out of scope |
 
@@ -31,13 +33,13 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 
 - Native eframe/egui application with glow renderer, persistent navigation, top bar, configurable Home dashboard, optional right-side AI panel and Settings.
 - Command-deck presentation: dot-grid workspace backdrop with low-contrast radar bloom, radar brand mark, monospace operational labels, thin instrument edge lines, elevated card shadows, animated sidebar/filter states, a page fade on navigation and animated toasts. These are presentation-only; no module behavior changed.
-- Bento Home presentation over the same widget IDs: Active Projects hero, timer/journal stack, goal/events row, task focus, dense life tiles and a quick-capture/recent-activity strip. Empty states are compact. The AI drawer uses a provider/key badge, gear popover and inline composer; all chat, voice, tool and credential handlers remain wired.
+- Bento Home presentation over the same widget IDs: a 56px Command Focus Strip, Active Projects hero with a 6px milestone track, timer/journal stack, goal/events row, four life tiles and a quick-capture/recent-activity strip. Empty states are compact. Native vector icons in tinted 24px badges, semantic multi-accent colors, 24px dot grid, top-left aurora, 7-dot wellness rhythm and a recent-activity timeline rail. The AI drawer uses a provider/key badge, gear popover, quick prompts and inline composer; all chat, voice, tool and credential handlers remain wired.
 - Dark default, light theme, five accent choices and comfortable/compact density.
 - Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
 - Config schema 5 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; schema-4 configs gain Obsidian defaults; unknown ids remain preserved.
 - Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
 - Global search, configurable global keyboard shortcuts, toasts and inline validation errors.
-- Background workers for backup, integrity, restore, read-only Git inspection and explicit AI requests.
+- Background workers for backup, integrity, restore, read-only Git inspection, full data export and explicit AI requests.
 - Full journal autosave/date switching flush and config flush on exit.
 
 ### Planning and tasks
@@ -61,9 +63,18 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Month/week/day views, navigation and `today` handling.
 - Open task due dates are projected onto the calendar automatically; clicking a task opens its editor.
 - Recurrence editing applies to the series. Monthly recurrence clamps to the last valid day.
-- Optional timed-event reminders (at start through seven days before, in-app). Reminders are session-tracked, suppressed after display, and appear as a toast; all-day events cannot have reminders.
+- Optional timed-event reminders (at start through seven days before) appear as an in-app toast and best-effort `notify-send` desktop notification. Reminders are session-tracked and suppressed after display; all-day events cannot have reminders.
 - A periodic app-side check also keeps the current local date fresh. Reminder marking clears an event's session reminder when it is edited.
-- **Not implemented:** operating-system notifications, external calendar sync, per-occurrence exceptions, timezone-aware events (they use local wall times) and calendar configuration.
+- **Not implemented:** external calendar sync, per-occurrence exceptions, timezone-aware events (they use local wall times) and calendar configuration. Desktop notifications require PCC to be running.
+
+### Reminders
+
+- Independent one-time, daily, weekly and monthly reminders with local time, notes, optional target module and enable/disable.
+- One completion per reminder per local date, with optional note; unchecking removes that day. Deletion removes history only after confirmation.
+- Reminders page: today's due check-ins, all reminders and recent completion history. Top-bar bell and sidebar dot show the due count.
+- In-app toast and best-effort `notify-send` desktop notification once per due reminder per local date. Calendar reminders use the same desktop path.
+- AI control includes reminder create/update/delete, enable/disable, completion logging and clearing; destructive operations are marked.
+- **Not implemented:** delivery while PCC is closed, per-record targets (the target is a module), and completing the target record automatically when a reminder is checked off.
 
 ### Journal
 
@@ -134,6 +145,14 @@ Available and implemented:
 
 All registered home widgets are now available.
 
+### Full data export
+
+- Settings → Data → Export all data writes `exports/full/pcc-full-export-<timestamp>.json`.
+- Includes every module's records, reminder records/logs, sanitized configuration and an attachments manifest. API keys stay in the OS keyring; a key-like non-URL AI endpoint is cleared.
+- Runs in a background worker with its own SQLite connection and does not overwrite an existing export.
+- AI can start the same export through the confirmation-gated `data_export` tool; the tool result reports that the background job started, not the final file path.
+- **Not implemented:** a binary archive that copies attachment files; the manifest lists them for separate copying. The JSON export does not replace a SQLite backup.
+
 ### AI
 
 - Provider contracts and metadata for DeepSeek, OpenAI-compatible and a future local provider.
@@ -143,25 +162,26 @@ All registered home widgets are now available.
 - Endpoint validation. A non-http(s) endpoint is masked, warned about and rejected; the Settings screen can explicitly move a key-like endpoint value to the OS keyring store and reset the endpoint.
 - **Credential persistence:** API keys are stored in the OS keyring via `secret-tool` (libsecret) and loaded on demand. They are never put into `config.toml`, logs or SQLite. If the keyring is unavailable, the key is used for the current run only and the UI reports the fallback.
 - The request sends the visible conversation, current module name, system prompt and selected tool results. Tool results are bounded and data-minimised.
-- Read-only application tools: `tasks_search`, `goals_list`, `calendar_upcoming`, `projects_list`, `journal_recent` and `inventory_low_stock`. They call public services, return bounded JSON with selected fields, and never touch SQLite. Task notes and journal bodies are not exposed.
-- Confirmation-gated task write tools: `tasks_create`, `tasks_update` and `tasks_complete`. They validate and produce a preview; the user must press **Apply changes** in the AI panel before any local write. No delete/destructive tools exist.
-- The explicit sent-message path runs a bounded tool loop (maximum four tool rounds), sends tool results back to the provider, and remains user-triggered. No background/ambient AI calls exist. Approved writes invalidate cached task summaries so Home counts refresh.
+- Full-app AI tools: `app_catalog` lists all resources and operations with field descriptions; `app_read` returns current data and ids from every data module (including journal bodies and task notes); `app_apply` plans creates, updates, logs, completions, links and deletes. Writes and deletes are previewed and require **Apply changes**; destructive operations are flagged. A separate confirmation-gated `data_export` tool starts the full local JSON export in the background and reports the export directory. Legacy read tools and task shortcuts remain.
+- Updates merge supplied fields over the current record where possible. All operations call public domain services with validation and never execute SQL. System appearance/navigation settings, backups/restores, app updates and API-key management remain manual.
+- The explicit sent-message path runs a bounded tool loop (maximum thirty-two tool rounds), sends tool results back to the provider, and remains user-triggered. No background/ambient AI calls exist. Approved writes invalidate cached data so Home counts refresh.
 - **Voice:** the microphone button records 16 kHz mono PCM locally with `arecord` (alsa-utils), up to 120 seconds. Stopping uploads the WAV to DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key; the transcript is inserted into the chat input and automatically sent as the next user message. Voice currently requires the DeepSeek provider. Temporary raw audio is deleted after transcription.
-- **Not implemented:** delete/destructive application tools, streaming, per-provider chat persistence, local model serving, and voice for providers other than DeepSeek.
+- **Not implemented:** AI control of system settings/backups/updates/API keys, streaming, per-provider chat persistence, local model serving, and voice for providers other than DeepSeek.
 
 ### Storage and reliability
 
 - SQLite with bundled engine, WAL, `foreign_keys=ON`, 5-second busy timeout and transactions for multi-table writes.
-- Migrations 1–13 applied append-only.
+- Migrations 1–14 applied append-only.
 - Backup naming/creation, `.partial` staging, integrity verification, automatic startup backup and manual backup.
 - Integrity check in a background worker.
 - Confirmed restore from a backup list in Settings: the selected file is integrity-checked and schema-checked, a current-database safety backup is created first, the pages are copied into the live connection, pending migrations run, and a final integrity check runs. The app shows a blocking restore screen and returns to Home on success.
 - Restore refuses in-memory databases, non-PCC SQLite files, newer-schema backups, the live database itself, and concurrent backup/integrity jobs. A failed post-copy check tries to restore the safety copy.
+- Full local JSON export runs in a background worker with a separate SQLite connection, sanitizes settings and never includes API keys. It does not replace a backup.
 - No encryption at rest.
 
 ### Distribution and updates
 
-- Versioned package name `pcc-0.3.8-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
+- Versioned package name `pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS`.
 - User-level install/uninstall, stable launcher, managed desktop entry/icon, opt-in autostart.
 - Explicit update check/download/checksum/confirmation/atomic install/previous-version retention/rollback/restart. Source builds cannot self-replace.
 - No GitHub tag or release was published from this environment. The repository has zero releases; the in-app check says so.
@@ -176,30 +196,30 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **135 tests**, 0 failed.
+Current suite: **150 tests**, 0 failed.
 
-- `pcc-app`: 23 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, AI read-only/write plan tests, voice WAV tests, UI color/easing tests plus app state)
+- `pcc-app`: 32 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests, full-app AI catalog/read/write tests including reminders and multi-recipe meals, full-export bundle tests, voice WAV tests, UI color/easing tests plus app state)
 - `pcc-core`: 15
 - `pcc-integrations`: 23 (AI/config/Git/autostart, AI tool wire protocol, provider-safe tool-name validation, DeepSeek ASR client, keyring credential persistence and Git inspection integration)
-- `pcc-life`: 18 (including reminder timing/validation)
-- `pcc-storage`: 33 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
+- `pcc-life`: 22 (including reminder timing/validation)
+- `pcc-storage`: 35 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
 - `pcc-tasks`: 10
 - `pcc-updates`: 13
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons, the session-correction modal, the bulk-selection bar, the tag-management rows and the Obsidian journal button were not clicked through manually. Do not treat those UI paths as interactively exercised. Read-only AI tool execution and write-plan validation are covered by app tests, and provider/ASR wire protocols by integration tests; the full live model/tool loop and microphone-to-DeepSeek transcription were not exercised against a real provider key in this environment. Voice requires `arecord`/alsa-utils and the DeepSeek provider. OS-keyring persistence was smoke-checked directly with `secret-tool` using a temporary test entry; the full app restart path with a real user key was not exercised.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editor, top-bar bell, Reminders page and Settings export control are covered by domain/storage/AI/export tests and app compilation; the reminder/export UI was not clicked through interactively; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons, the session-correction modal, the bulk-selection bar, the tag-management rows and the Obsidian journal button were not clicked through manually. Do not treat those UI paths as interactively exercised. Read-only AI tool execution and write-plan validation are covered by app tests, and provider/ASR wire protocols by integration tests; the full live model/tool loop and microphone-to-DeepSeek transcription were not exercised against a real provider key in this environment. Voice requires `arecord`/alsa-utils and the DeepSeek provider. OS-keyring persistence was smoke-checked directly with `secret-tool` using a temporary test entry; the full app restart path with a real user key was not exercised.
 
 ## Known limitations and unfinished requirements
 
-1. Calendar reminders are in-app only and require PCC to be open; external calendar sync is still missing.
-2. AI delete/destructive tools, streaming and provider-specific history are missing. Read-only tools and task write proposals run only during explicit chat; task writes need approval.
+1. Calendar/reminder desktop notifications require PCC to be running; offline delivery and external calendar sync are still missing.
+2. AI now covers all data modules with confirmation-gated writes and deletes. AI control of system settings/backups/updates/API keys, streaming and provider-specific history are missing.
 3. GitHub remote activity, commit-to-session correlation and a project activity feed are missing.
-4. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
+4. Kitchen photos, recipe categories/tags, nutrition calculations and a stock-movement ledger are missing.
 5. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
 6. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Task drag ordering is missing.
 7. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
-8. No JSON export, encryption at rest or attachments workflow exists.
+8. The full JSON export includes an attachments manifest but does not copy attachment binaries; encryption at rest and an attachment upload workflow are still missing.
 9. No gamification is implemented; that work was deferred at the user's request.
 10. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
 11. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
@@ -212,10 +232,10 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 
 ## Next recommended tasks
 
-1. Implement AI delete/destructive tools with enforced confirmation classes and audit tests.
+1. Add a separate, confirmed AI surface for settings/backups/updates/API keys if that risk is worth accepting; otherwise keep those manual.
 2. Add a project activity feed and commit-to-session correlation.
 3. Add recipe/ingredient photo attachments and recipe categories/tags.
-4. Add OS calendar notifications if the desktop integration is worth the platform surface.
+4. Add offline reminder/calendar delivery if a daemon or startup missed-reminder policy is worth the platform surface.
 5. Add inventory photo attachments and purchase-history entries if they are worth the data footprint.
 6. Publish a tagged release when the maintainer chooses; never push from an autonomous coding pass.
 
@@ -240,16 +260,16 @@ Package and install for the current user (no `sudo`):
 
 ```bash
 ./scripts/package-linux.sh
-tar -xzf dist/pcc-0.3.8-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.8/install.sh
+tar -xzf dist/pcc-0.4.0-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.4.0/install.sh
 ```
 
 ## Handoff state
 
-- The repository is on `main`, pushed to `origin/main`, and the 0.3.8 package was produced. No release tag or GitHub release was created.
+- The repository is on `main`. The 0.4.0 multi-recipe meal, reminders, export and related AI work is in the working tree; the 0.4.0 package is produced locally. No release tag or GitHub release was created.
 - All post-V1 implementation commits, including calendar reminders, safe restore, AI tools and voice input, are pushed.
 - The new feature surface is real and backed by migrations, domain validation, repository/service methods and tests, with the gaps above. Inventory QR label preview/export is covered by app tests; the panel was not manually clicked through because input automation is unreliable in this session.
-- The current user's installation was updated to 0.3.8 when the task requested it; the previous 0.3.7 package is retained. User config, database, backups and attachments were preserved. Development builds and installers must still use disposable homes.
+- The current user's installation was updated to 0.4.0; the previous 0.3.11 package is retained. User config, database, backups and attachments were preserved. A copy of the real schema-13 database migrated to 14 with the existing meal-plan row intact and `integrity_check` returned `ok`. Development builds and installers must still use disposable homes.
 - OS-keyring persistence is covered by in-memory-vault tests and a manual `secret-tool` store/lookup/clear smoke check; a full app restart with a real user key was not exercised in this session.
 - No system packages, global toolchains, desktop configuration, Git configuration or remote releases were changed.
 - Start the next session with [AI_CONTEXT.md](AI_CONTEXT.md), then this file.

@@ -7,12 +7,13 @@ use std::time::Duration;
 use chrono::Utc;
 use eframe::egui::Context;
 use pcc_integrations::{
-    AiCompletionRequest, AiMessage, AiProvider, AiProviderKind, AiToolAccess, HttpAiProvider,
-    endpoint_is_http,
+    AiCompletionRequest, AiMessage, AiProvider, AiProviderKind, AiRole, AiToolAccess, AiToolCall,
+    HttpAiProvider, endpoint_is_http,
 };
 
-const MAX_TOOL_ROUNDS: u8 = 4;
+const MAX_TOOL_ROUNDS: u8 = 12;
 
+use crate::ai_tools::WritePlan;
 use crate::app::PccApp;
 use crate::state::{AiJob, ToastKind};
 
@@ -79,16 +80,17 @@ impl PccApp {
         );
     }
 
-    fn ai_request_messages(&self) -> Vec<AiMessage> {
+    fn ai_request_messages(&mut self) -> Vec<AiMessage> {
         let context = self
             .current_module_definition()
             .map(|definition| definition.name)
             .unwrap_or("Personal Command Center");
+        repair_tool_protocol(&mut self.ai_chat.protocol);
         let mut messages = vec![AiMessage::system(format!(
             "You are the optional assistant inside Personal Command Center, a local-first desktop application. The current screen is {context}. Today's local date is {}. \
-             You may call read-only tools and the task write tools (tasks_create, tasks_update, tasks_complete). When the user asks to add, change or complete a task, call the matching task tool directly; the UI will show the confirmation preview. Write tools only propose changes; the user must approve them before anything is written. Never claim a change happened until the tool result confirms it. Delete tools are not available. \
-             Use task ids returned by tasks_search for tasks_update and tasks_complete. Resolve relative dates such as today or tomorrow against today's local date. Request only the minimum local records needed, do not ask for unrelated data, and never claim an action you cannot perform. \
-             Local tool results are sent to the configured provider as part of this explicit chat. Do not reveal API keys or secrets. Answer concisely and honestly.",
+             You have full read and write access to the app's local user-data modules through app_catalog, app_read and app_apply. Call app_catalog once before multi-step work to learn exact resource names, operation types and fields. Use app_read to inspect current records and ids. Use app_apply with one or more operations to create, update, log, complete, link or delete records. The existing tasks_* tools are shortcuts; app_apply can also manage tasks, goals, calendar, journal, projects, timer, wellness, kitchen, meal plan, supplements, shopping and inventory. Use data_export to start a full local JSON export when the user asks to export all data; it runs in the background. \
+             Write tools only propose changes. Every write and deletion is shown as a preview and requires the user to press Apply changes before anything is written. Deletions are destructive and must never be proposed unless the user explicitly asks for that deletion. Never claim a change happened until the tool result confirms it. \
+             For updates, read the current record first and send only the fields you want to change; the app preserves unspecified fields. Use ids returned by app_read. Resolve relative dates against today's local date; use YYYY-MM-DD for dates, RFC3339 UTC for timestamps, and correct enum strings. Request only the records needed for the request, do not ask for unrelated data, and never claim an action you cannot perform. When the user asks to save a diet or nutrition plan, map it to existing records: use supplement records for supplements, recipe notes (and meal-plan entries where appropriate) for a meal/diet plan, and a journal entry for a general note. Do not claim a dedicated diet-plan entity exists. Read-only record results and proposed changes are sent to the configured provider as part of this explicit chat. Do not reveal API keys or secrets. Answer concisely and honestly.",
             self.current_date
         ))];
         messages.extend(self.ai_chat.protocol.iter().cloned());
@@ -155,6 +157,20 @@ impl PccApp {
         true
     }
 
+    fn append_unstarted_tool_results(&mut self, tool_calls: &[AiToolCall], reason: &str) {
+        for call in tool_calls {
+            self.ai_chat.protocol.push(AiMessage::tool(
+                call.name.clone(),
+                call.id.clone(),
+                serde_json::json!({
+                    "status": "not_run",
+                    "error": reason,
+                })
+                .to_string(),
+            ));
+        }
+    }
+
     pub(crate) fn send_ai_message(&mut self, ctx: &Context) {
         if self.ai_chat.busy || !self.ai_chat.pending_writes.is_empty() {
             return;
@@ -179,27 +195,37 @@ impl PccApp {
         }
         let pending = std::mem::take(&mut self.ai_chat.pending_writes);
         let mut changed = false;
-        let results = {
-            let Ok(workspace) = &self.workspace else {
-                self.ai_chat.error =
-                    Some("The local database is unavailable for AI tools.".to_owned());
-                return;
+        let mut results = Vec::new();
+        for write in pending {
+            if matches!(&write.plan, WritePlan::ExportData) {
+                let content = match self.export_all_data(ctx) {
+                    Ok(()) => serde_json::json!({
+                        "status": "export_started",
+                        "directory": self.paths.full_export_dir().to_string_lossy(),
+                        "message": "The full local JSON export is running in the background. The file appears in the export directory; Settings shows the latest path.",
+                    })
+                    .to_string(),
+                    Err(error) => serde_json::json!({"error": error}).to_string(),
+                };
+                results.push((write.call, content));
+                continue;
+            }
+            let content = match &self.workspace {
+                Ok(workspace) => match write.plan.execute(workspace, Utc::now(), self.current_date)
+                {
+                    Ok(result) => {
+                        changed = true;
+                        result.content_json
+                    }
+                    Err(error) => serde_json::json!({"error": error}).to_string(),
+                },
+                Err(_) => {
+                    serde_json::json!({"error": "The local database is unavailable for AI tools."})
+                        .to_string()
+                }
             };
-            pending
-                .into_iter()
-                .map(|write| {
-                    let content = match write.plan.execute(workspace, Utc::now(), self.current_date)
-                    {
-                        Ok(result) => {
-                            changed = true;
-                            result.content_json
-                        }
-                        Err(error) => serde_json::json!({"error": error}).to_string(),
-                    };
-                    (write.call, content)
-                })
-                .collect::<Vec<_>>()
-        };
+            results.push((write.call, content));
+        }
         for (call, content) in results {
             self.ai_chat
                 .protocol
@@ -268,16 +294,24 @@ impl PccApp {
                             .protocol
                             .push(AiMessage::assistant_tool_calls(content, tool_calls.clone()));
                         if self.ai_chat.tool_rounds >= MAX_TOOL_ROUNDS {
+                            self.append_unstarted_tool_results(
+                                &tool_calls,
+                                "The assistant reached the tool-round limit for this turn. The user can ask it to continue.",
+                            );
                             self.ai_chat.busy = false;
                             self.ai_chat.tool_rounds = 0;
                             self.ai_chat.error = Some(
-                                "The assistant requested too many tool rounds. Ask a narrower question."
+                                "The assistant reached the tool-round limit. Ask it to continue with the remaining steps."
                                     .to_owned(),
                             );
                             return;
                         }
                         let (tool_results, pending_writes) = {
                             let Ok(workspace) = &self.workspace else {
+                                self.append_unstarted_tool_results(
+                                    &tool_calls,
+                                    "Local data was unavailable, so this tool call did not run.",
+                                );
                                 self.ai_chat.busy = false;
                                 self.ai_chat.error = Some(
                                     "The local database is unavailable for AI tools.".to_owned(),
@@ -361,5 +395,107 @@ impl PccApp {
         } else if self.ai_job.is_some() {
             ctx.request_repaint_after(Duration::from_millis(150));
         }
+    }
+}
+
+/// Keep the provider protocol valid after a turn is interrupted before all tool
+/// results were produced. Every assistant tool-call block must be followed by
+/// one tool message per call; this inserts clear not-run results for any gaps.
+fn repair_tool_protocol(messages: &mut Vec<AiMessage>) {
+    let mut index = 0;
+    while index < messages.len() {
+        if messages[index].role != AiRole::Assistant || messages[index].tool_calls.is_empty() {
+            index += 1;
+            continue;
+        }
+        let calls = messages[index].tool_calls.clone();
+        let mut next = index + 1;
+        let mut answered = std::collections::HashSet::new();
+        while next < messages.len() && messages[next].role == AiRole::Tool {
+            if let Some(id) = &messages[next].tool_call_id {
+                answered.insert(id.clone());
+            }
+            next += 1;
+        }
+        let missing: Vec<AiToolCall> = calls
+            .into_iter()
+            .filter(|call| !answered.contains(&call.id))
+            .collect();
+        if missing.is_empty() {
+            index = next;
+            continue;
+        }
+        let insert_at = next;
+        let added = missing.len();
+        for (offset, call) in missing.into_iter().enumerate() {
+            messages.insert(
+                insert_at + offset,
+                AiMessage::tool(
+                    call.name,
+                    call.id,
+                    serde_json::json!({
+                        "status": "not_run",
+                        "error": "The assistant turn ended before this tool result was returned.",
+                    })
+                    .to_string(),
+                ),
+            );
+        }
+        index = insert_at + added;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repair_tool_protocol_fills_every_missing_tool_result_before_the_next_turn() {
+        let mut messages = vec![
+            AiMessage::assistant_tool_calls(
+                "",
+                vec![
+                    AiToolCall {
+                        id: "call-a".to_owned(),
+                        name: "app_read".to_owned(),
+                        arguments_json: "{}".to_owned(),
+                    },
+                    AiToolCall {
+                        id: "call-b".to_owned(),
+                        name: "app_apply".to_owned(),
+                        arguments_json: "{}".to_owned(),
+                    },
+                ],
+            ),
+            AiMessage::tool("app_read", "call-a", "{}"),
+            AiMessage::user("continue"),
+        ];
+        repair_tool_protocol(&mut messages);
+        assert_eq!(messages.len(), 4);
+        assert_eq!(messages[2].role, AiRole::Tool);
+        assert_eq!(messages[2].tool_call_id.as_deref(), Some("call-b"));
+        assert_eq!(messages[3].role, AiRole::User);
+        // A second pass is idempotent.
+        repair_tool_protocol(&mut messages);
+        assert_eq!(messages.len(), 4);
+    }
+
+    #[test]
+    fn repair_tool_protocol_leaves_a_complete_protocol_unchanged() {
+        let mut messages = vec![
+            AiMessage::assistant_tool_calls(
+                "",
+                vec![AiToolCall {
+                    id: "call-a".to_owned(),
+                    name: "app_read".to_owned(),
+                    arguments_json: "{}".to_owned(),
+                }],
+            ),
+            AiMessage::tool("app_read", "call-a", "{}"),
+            AiMessage::assistant("done"),
+        ];
+        let before = messages.clone();
+        repair_tool_protocol(&mut messages);
+        assert_eq!(messages, before);
     }
 }

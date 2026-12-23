@@ -20,15 +20,18 @@ impl PccApp {
             .id_salt("assistant_module_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ui.label(
-                    RichText::new("✦  AI Assistant")
-                        .size(25.0)
-                        .color(palette.text)
-                        .strong(),
-                );
+                ui.horizontal(|ui| {
+                    ui::icons::icon_badge(ui, &palette, "sparkles", 32.0);
+                    ui.label(
+                        RichText::new("AI Assistant")
+                            .size(25.0)
+                            .color(palette.text)
+                            .strong(),
+                    );
+                });
                 ui.label(
                     RichText::new(
-                        "An optional, explicit chat assistant with read-only local tools and confirmation-gated task create/update/complete actions. It cannot delete records. Voice input transcribes with DeepSeek ASR.",
+                        "An optional, explicit chat assistant with read and write access to local data through confirmation-gated app tools. It cannot change system settings, backups, updates or API keys. Voice input transcribes with DeepSeek ASR.",
                     )
                     .size(12.5)
                     .color(palette.muted),
@@ -134,7 +137,7 @@ impl PccApp {
                     );
                     ui.label(
                         RichText::new(
-                            "The assistant can read limited local records through read-only tools and propose task changes. Task changes are written only after you approve the preview in the assistant panel. Delete actions are not available. Tool results and proposed changes are sent to the configured provider as part of that explicit chat.",
+                            "The assistant can read local records and propose creates, updates, logs and deletes across every data module. Every write or delete is shown as a preview and requires approval in the assistant panel. Tool results and proposed changes are sent to the configured provider as part of that explicit chat.",
                         )
                         .size(11.0)
                         .color(palette.muted),
@@ -154,8 +157,8 @@ impl PccApp {
                     for rule in [
                         "AI tools call documented application services, never SQLite directly.",
                         "Read-only tools run only after the user presses Send.",
-                        "Task write tools only propose changes; the user must approve each preview before execution.",
-                        "Delete and destructive tools are not enabled.",
+                        "Read tools run after Send. Write and delete operations only propose changes; the user must approve each preview before execution.",
+                        "Destructive operations are clearly marked in the preview and operate under the same explicit approval.",
                         "Only the minimum local records needed for the request are returned to the model.",
                         "There are no automatic background AI requests.",
                     ] {
@@ -179,8 +182,10 @@ impl PccApp {
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(
-                            "Read: tasks_search · goals_list · calendar_upcoming · projects_list · journal_recent · inventory_low_stock
-Propose (approval required): tasks_create · tasks_update · tasks_complete",
+                            "Read: app_read (all data modules, including journal bodies)
+Propose (approval required): app_apply (creates, updates, logs, completions, links and deletes)
+Discover: app_catalog (exact resources, operation types and fields)
+Shortcuts: tasks_create · tasks_update · tasks_complete",
                         )
                         .size(11.5)
                         .color(palette.muted),
@@ -206,7 +211,7 @@ Propose (approval required): tasks_create · tasks_update · tasks_complete",
                 ui.add_space(12.0);
                 ui.label(
                     RichText::new(
-                        "Provider networking is explicit. OS-keyring credentials, read-only and confirmation-gated task tools are implemented; delete tools and local model serving remain future work.",
+                        "Provider networking is explicit. OS-keyring credentials, full-app AI read tools and confirmation-gated app writes are implemented; local model serving remains future work.",
                     )
                     .size(10.5)
                     .color(palette.muted),

@@ -30,7 +30,7 @@ impl PccApp {
             palette,
             "✦",
             "AI Assistant",
-            "Optional and explicit. Typed chat and read-only AI tools run after Send or Enter. Task write tools require an approval preview. Voice uses DeepSeek ASR on Stop and sends the transcript automatically.",
+            "Optional and explicit. Typed chat and AI read tools run after Send or Enter. App write and delete operations require an approval preview. Voice uses DeepSeek ASR on Stop and sends the transcript automatically.",
             |ui| {
                 ui.label(
                     RichText::new(
@@ -155,7 +155,7 @@ impl PccApp {
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(
-                        "No request runs automatically or in the background. The assistant can use read-only tools and propose task changes that you must approve; delete tools are not available.",
+                        "No request runs automatically or in the background. The assistant can read local data and propose changes across tasks, goals, calendar, journal, projects, timer, wellness, kitchen, meal plan, supplements, shopping and inventory. Every write or delete requires your approval.",
                     )
                     .size(10.5)
                     .color(palette.muted),
@@ -353,6 +353,8 @@ impl PccApp {
         let mut request_backup = false;
         let mut request_integrity = false;
         let mut request_restore: Option<BackupFileInfo> = None;
+        let mut request_export = false;
+        let export_running = self.data_export_job.is_some();
         let ctx = ui.ctx().clone();
         let paths = self.paths.clone();
         let backup_running = self.backup_job.is_some();
@@ -524,6 +526,44 @@ impl PccApp {
                 ui.separator();
                 ui.add_space(8.0);
                 ui.label(
+                    RichText::new("Full data export")
+                        .size(12.5)
+                        .color(palette.text),
+                );
+                ui.label(
+                    RichText::new(
+                        "Write every local record to one JSON file under the application's exports directory. API keys stay in the OS keyring and are not included; listed attachments must be copied separately.",
+                    )
+                    .size(10.5)
+                    .color(palette.muted),
+                );
+                ui.add_space(4.0);
+                copyable_path(
+                    ui,
+                    palette,
+                    "Export directory",
+                    &paths.full_export_dir().to_string_lossy(),
+                );
+                if let Some(path) = &self.last_data_export {
+                    copyable_path(ui, palette, "Last export", &path.to_string_lossy());
+                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(!export_running, egui::Button::new("Export all data (JSON)"))
+                        .clicked()
+                    {
+                        request_export = true;
+                    }
+                    if export_running {
+                        ui.spinner();
+                        ui.label(RichText::new("Exporting…").size(11.5).color(palette.muted));
+                    }
+                });
+
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(8.0);
+                ui.label(
                     RichText::new("Restore a backup")
                         .size(12.5)
                         .color(palette.text),
@@ -594,6 +634,9 @@ impl PccApp {
         }
         if request_backup {
             self.start_backup_manual(&ctx);
+        }
+        if request_export {
+            let _ = self.export_all_data(&ctx);
         }
         if request_integrity {
             self.start_integrity_check(&ctx);

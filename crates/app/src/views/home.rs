@@ -1,7 +1,10 @@
 //! Home dashboard with configurable, data-backed widgets.
 
 use chrono::{DateTime, Utc};
-use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Sense, Ui};
+use eframe::egui::{
+    self, Align, CornerRadius, FontFamily, Frame, Key, Label, Layout, Margin, RichText, ScrollArea,
+    Sense, Stroke, Ui,
+};
 use pcc_core::{
     INVENTORY_MODULE, JOURNAL_MODULE, KITCHEN_MODULE, PLANNING_MODULE, PROJECTS_MODULE,
     SETTINGS_MODULE, WELLNESS_MODULE, WidgetSize,
@@ -37,13 +40,6 @@ impl PccApp {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 let mut customize = false;
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui::text_link(ui, &palette, "Customize").clicked() {
-                        customize = true;
-                    }
-                });
-                ui.add_space(10.0);
-
                 if widgets.is_empty() {
                     ui::hover_card(ui, &palette, |ui| {
                         ui.set_min_width(ui.available_width());
@@ -59,6 +55,8 @@ impl PccApp {
                         });
                     });
                 } else {
+                    self.command_focus_strip(ui, &palette, &widgets, &mut customize);
+                    ui.add_space(12.0);
                     self.render_bento_home(ui, &widgets, &palette);
                 }
 
@@ -67,6 +65,131 @@ impl PccApp {
                     self.navigate_to(SETTINGS_MODULE);
                 }
             });
+    }
+
+    fn command_focus_strip(
+        &mut self,
+        ui: &mut Ui,
+        palette: &Palette,
+        widgets: &[(String, WidgetSize)],
+        customize: &mut bool,
+    ) {
+        let enabled = |id: &str| widgets.iter().any(|(candidate, _)| candidate == id);
+        let summary_enabled = enabled("task_summary");
+        let today_enabled = enabled("today_tasks");
+        let upcoming_enabled = enabled("upcoming_tasks");
+        let first_today = today_enabled
+            .then(|| self.summary.today_tasks.first().cloned())
+            .flatten();
+        let first_upcoming = upcoming_enabled
+            .then(|| self.summary.upcoming_tasks.first().cloned())
+            .flatten();
+        let counts = self.summary.counts;
+        let today = self.current_date;
+
+        let mut toggle: Option<TaskId> = None;
+        let mut open_task: Option<Task> = None;
+
+        let strip = Frame::new()
+            .fill(palette.card)
+            .stroke(Stroke::new(1.0, palette.border))
+            .corner_radius(CornerRadius::same(12))
+            .inner_margin(Margin::symmetric(12, 8))
+            .show(ui, |ui| {
+                let width = ui.available_width();
+                let right_width = (width * 0.42).clamp(220.0, 330.0);
+                let left_width = (width - right_width - 10.0).max(180.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(left_width, 40.0),
+                        Layout::left_to_right(Align::Center),
+                        |ui| {
+                            ui::icons::icon_badge(ui, palette, "focus", 24.0);
+                            ui.add_space(8.0);
+                            ui.vertical(|ui| {
+                                ui.set_width((left_width - 36.0).max(100.0));
+                                ui.label(
+                                    RichText::new("COMMAND FOCUS")
+                                        .size(8.5)
+                                        .color(palette.faint)
+                                        .family(FontFamily::Monospace)
+                                        .strong(),
+                                );
+                                if let Some(task) = &first_today {
+                                    ui.horizontal(|ui| {
+                                        if ui::task_checkbox(ui, false, palette).clicked() {
+                                            toggle = Some(task.id);
+                                        }
+                                        let response = ui
+                                            .add(
+                                                Label::new(
+                                                    RichText::new(&task.title)
+                                                        .size(12.0)
+                                                        .color(palette.text),
+                                                )
+                                                .sense(Sense::click())
+                                                .truncate(),
+                                            )
+                                            .on_hover_text("Open task");
+                                        if response.clicked() {
+                                            open_task = Some(task.clone());
+                                        }
+                                    });
+                                } else if let Some(task) = &first_upcoming {
+                                    let mut due = String::new();
+                                    if let Some(date) = task.due_date {
+                                        due = format!(" · {}", formatting::due_text(date, today).0);
+                                    }
+                                    ui.label(
+                                        RichText::new(format!("Next · {}{}", task.title, due))
+                                            .size(12.0)
+                                            .color(palette.text),
+                                    );
+                                } else {
+                                    ui.label(
+                                        RichText::new("No task focused")
+                                            .size(12.0)
+                                            .color(palette.muted),
+                                    );
+                                }
+                            });
+                        },
+                    );
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(right_width, 40.0),
+                        Layout::right_to_left(Align::Center),
+                        |ui| {
+                            if ui::text_link(ui, palette, "Customize").clicked() {
+                                *customize = true;
+                            }
+                            if summary_enabled {
+                                let overdue = counts.overdue > 0;
+                                ui.label(
+                                    RichText::new(format!(
+                                        "Open {}  ·  Due {}  ·  Overdue {}",
+                                        counts.open, counts.due_today, counts.overdue
+                                    ))
+                                    .size(9.5)
+                                    .color(if overdue {
+                                        palette.amber
+                                    } else {
+                                        palette.faint
+                                    })
+                                    .family(FontFamily::Monospace),
+                                );
+                            }
+                        },
+                    );
+                });
+            });
+        ui::paint_card_highlight(ui, strip.response.rect, palette);
+        if let Some(task_id) = toggle {
+            self.set_task_completed(task_id, true);
+        }
+        if let Some(task) = open_task {
+            self.open_editor_for(&task);
+        }
     }
 
     fn render_bento_home(
@@ -150,27 +273,6 @@ impl PccApp {
                 }
             } else {
                 self.render_widget_row(ui, palette, &secondary);
-                ui.add_space(12.0);
-            }
-        }
-
-        // Task focus: compact overview then today/upcoming task columns.
-        if enabled("task_summary") {
-            self.render_dashboard_widget(ui, "task_summary", palette);
-            ui.add_space(12.0);
-        }
-        let task_row = order(&["today_tasks", "upcoming_tasks"]);
-        if !task_row.is_empty() {
-            if task_row
-                .iter()
-                .any(|id| size_of(id) == Some(WidgetSize::Full))
-            {
-                for id in &task_row {
-                    self.render_dashboard_widget(ui, id, palette);
-                    ui.add_space(12.0);
-                }
-            } else {
-                self.render_widget_row(ui, palette, &task_row);
                 ui.add_space(12.0);
             }
         }
@@ -286,7 +388,7 @@ impl PccApp {
         let mut submit = false;
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            card_header(ui, palette, "✎", "Quick capture", None);
+            card_header(ui, palette, "capture", "Quick capture", None);
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let button_width = 58.0;
@@ -320,7 +422,7 @@ impl PccApp {
 
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "◉", "Today's tasks", Some("View all")) {
+            if card_header(ui, palette, "tasks", "Today's tasks", Some("View all")) {
                 open_today = true;
             }
             if tasks.is_empty() {
@@ -473,7 +575,7 @@ impl PccApp {
         let today = self.current_date;
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "◎", "Goal progress", Some("View goals")) {
+            if card_header(ui, palette, "goal", "Goal progress", Some("View goals")) {
                 open_goals = true;
             }
             if let Some(goal) = goals.first() {
@@ -499,7 +601,7 @@ impl PccApp {
                             let (label, overdue) = formatting::due_text(target, today);
                             ui::pill(
                                 ui,
-                                &format!("Target {label}"),
+                                &format!("Target · {label}"),
                                 if overdue {
                                     palette.warning
                                 } else {
@@ -511,10 +613,11 @@ impl PccApp {
                     });
                 });
                 ui.add_space(6.0);
-                ui.add(
-                    egui::ProgressBar::new(goal_progress.percent() as f32 / 100.0)
-                        .desired_width(ui.available_width())
-                        .fill(palette.accent),
+                ui::slim_progress(
+                    ui,
+                    palette,
+                    goal_progress.percent() as f32 / 100.0,
+                    palette.amber,
                 );
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -568,7 +671,13 @@ impl PccApp {
         let events: Vec<_> = self.calendar.upcoming.iter().take(4).cloned().collect();
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "▦", "Upcoming events", Some("View calendar")) {
+            if card_header(
+                ui,
+                palette,
+                "calendar",
+                "Upcoming events",
+                Some("View calendar"),
+            ) {
                 open_calendar = true;
             }
             if let Some(occurrence) = events.first() {
@@ -644,7 +753,7 @@ impl PccApp {
             .cloned();
         let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "✎", "Journal", Some("Open journal")) {
+            if card_header(ui, palette, "journal", "Journal", Some("Open journal")) {
                 open = true;
             }
             match entry {
@@ -713,9 +822,15 @@ impl PccApp {
             .as_ref()
             .map(|paused| paused.project_id);
         let timer_busy = running_id.is_some() || paused_id.is_some();
-        ui::hover_card(ui, palette, |ui| {
+        let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "◈", "Active projects", Some("View projects")) {
+            if card_header(
+                ui,
+                palette,
+                "projects",
+                "Active projects",
+                Some("View projects"),
+            ) {
                 open_projects = true;
             }
             if projects.is_empty() {
@@ -735,11 +850,6 @@ impl PccApp {
             if let Some(project) = projects.first() {
                 let completed = project.completed_milestones();
                 let total = project.milestones.len();
-                let ratio = if total == 0 {
-                    0.0
-                } else {
-                    completed as f32 / total as f32
-                };
                 ui.add_space(8.0);
                 let title = ui.add(
                     Label::new(
@@ -765,7 +875,7 @@ impl PccApp {
                     if let Some(target) = project.target_date {
                         ui::pill(
                             ui,
-                            &format!("Target {}", target.format("%d %b %Y")),
+                            &format!("Target · {}", target.format("%d %b %Y")),
                             palette.muted,
                             palette.elevated,
                         );
@@ -777,11 +887,7 @@ impl PccApp {
                     }
                 });
                 ui.add_space(8.0);
-                ui.add(
-                    egui::ProgressBar::new(ratio)
-                        .desired_width(ui.available_width())
-                        .fill(palette.accent),
-                );
+                ui::milestone_track(ui, palette, completed, total, palette.accent);
                 ui.add_space(8.0);
                 if !timer_busy && ui::chip_button(ui, palette, "Start timer").clicked() {
                     start_timer = Some(project.id);
@@ -829,6 +935,19 @@ impl PccApp {
                 }
             }
         });
+        ui.painter().line_segment(
+            [
+                egui::pos2(
+                    card.response.rect.left() + 12.0,
+                    card.response.rect.top() + 1.5,
+                ),
+                egui::pos2(
+                    card.response.rect.right() - 12.0,
+                    card.response.rect.top() + 1.5,
+                ),
+            ],
+            Stroke::new(2.0, ui::with_alpha(palette.accent, 225)),
+        );
         if open_projects {
             self.go_to_projects(None);
         }
@@ -859,7 +978,7 @@ impl PccApp {
         let logs = self.wellness.today_logs.clone();
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "♡", "Wellness", Some("View")) {
+            if card_header(ui, palette, "heart", "Wellness", Some("View")) {
                 open_wellness = true;
             }
             if routines.is_empty() {
@@ -939,7 +1058,7 @@ impl PccApp {
         }
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "◷", "Timer", Some("View projects")) {
+            if card_header(ui, palette, "timer", "Timer", Some("View projects")) {
                 open_projects = true;
             }
             match session {
@@ -978,14 +1097,13 @@ impl PccApp {
                         ui.painter().circle_filled(
                             dot.center(),
                             3.5,
-                            ui::with_alpha(palette.accent, (28.0 + 50.0 * pulse) as u8),
+                            ui::with_alpha(palette.amber, (28.0 + 50.0 * pulse) as u8),
                         );
-                        ui.painter()
-                            .circle_filled(dot.center(), 1.8, palette.accent);
+                        ui.painter().circle_filled(dot.center(), 1.8, palette.amber);
                         ui.label(
                             RichText::new(format!("{hours:02}:{minutes:02}:{seconds:02}"))
                                 .size(20.0)
-                                .color(palette.strong)
+                                .color(palette.amber)
                                 .strong()
                                 .monospace(),
                         );
@@ -1074,7 +1192,7 @@ impl PccApp {
             .collect();
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "♡", "Rhythm", Some("View")) {
+            if card_header(ui, palette, "rhythm", "Rhythm", Some("View")) {
                 open_wellness = true;
             }
             let has_routines = routines.iter().any(|routine| !routine.archived);
@@ -1115,21 +1233,31 @@ impl PccApp {
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.spacing_mut().item_spacing.x = 7.0;
                 for (date, ratio, done, due) in &rows {
                     ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 3.0;
-                        let (bar, response) =
-                            ui.allocate_exact_size(egui::vec2(14.0, 36.0), Sense::hover());
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        let (dot, response) =
+                            ui.allocate_exact_size(egui::vec2(18.0, 18.0), Sense::hover());
                         let painter = ui.painter();
-                        painter.rect_filled(bar, egui::CornerRadius::same(4), palette.elevated);
+                        painter.circle_filled(dot.center(), 5.0, palette.elevated);
                         if *ratio > 0.0 {
-                            let fill_height = (bar.height() * ratio).max(3.0);
-                            let fill = egui::Rect::from_min_max(
-                                egui::pos2(bar.left(), bar.bottom() - fill_height),
-                                bar.right_bottom(),
+                            painter.circle_filled(
+                                dot.center(),
+                                2.8 + 1.4 * ratio,
+                                ui::with_alpha(palette.rose, (150.0 + 90.0 * ratio) as u8),
                             );
-                            painter.rect_filled(fill, egui::CornerRadius::same(4), palette.accent);
+                            painter.circle_stroke(
+                                dot.center(),
+                                5.0,
+                                Stroke::new(1.0, ui::with_alpha(palette.rose, 140)),
+                            );
+                        } else {
+                            painter.circle_stroke(
+                                dot.center(),
+                                5.0,
+                                Stroke::new(1.0, palette.border),
+                            );
                         }
                         response.on_hover_text(format!(
                             "{} · {}/{} done",
@@ -1264,7 +1392,7 @@ impl PccApp {
         entries.truncate(6);
         ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            card_header(ui, palette, "≡", "Recent activity", None);
+            card_header(ui, palette, "activity", "Recent activity", None);
             if entries.is_empty() {
                 ui.add_space(5.0);
                 ui.label(
@@ -1275,9 +1403,25 @@ impl PccApp {
                 return;
             }
             for entry in entries {
-                ui.add_space(5.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(entry.icon).size(11.0).color(palette.faint));
+                    let (rail, _) = ui.allocate_exact_size(egui::vec2(12.0, 22.0), Sense::hover());
+                    let painter = ui.painter();
+                    let center = rail.center();
+                    painter.line_segment(
+                        [
+                            egui::pos2(center.x, rail.top()),
+                            egui::pos2(center.x, rail.bottom()),
+                        ],
+                        Stroke::new(1.0, palette.border),
+                    );
+                    painter.circle_filled(center, 3.2, recent_color(entry.category, palette));
+                    let (icon, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), Sense::hover());
+                    ui::icons::paint_name(
+                        ui.painter(),
+                        icon,
+                        ui::icons::name_for(entry.icon),
+                        palette.faint,
+                    );
                     if ui
                         .add(
                             Label::new(RichText::new(entry.label).size(11.5).color(palette.text))
@@ -1298,7 +1442,8 @@ impl PccApp {
                                     .to_string(),
                             )
                             .size(9.5)
-                            .color(palette.faint),
+                            .color(palette.faint)
+                            .monospace(),
                         );
                         ui::pill(ui, entry.category, palette.muted, palette.elevated);
                     });
@@ -1317,7 +1462,7 @@ impl PccApp {
         let recipes = self.kitchen.recipes.clone();
         let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "◉", "Meal plan", Some("Open kitchen")) {
+            if card_header(ui, palette, "meal", "Meal plan", Some("Open kitchen")) {
                 open = true;
             }
             if entries.is_empty() {
@@ -1386,7 +1531,7 @@ impl PccApp {
             .collect();
         let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "!", "Pantry", Some("View pantry")) {
+            if card_header(ui, palette, "pantry", "Pantry", Some("View pantry")) {
                 open = true;
             }
             if low.is_empty() {
@@ -1457,7 +1602,13 @@ impl PccApp {
         let mut open_planning = false;
         let card = ui::hover_card(ui, palette, |ui| {
             ui.set_min_width(ui.available_width());
-            if card_header(ui, palette, "▤", "Task overview", Some("Open Planning")) {
+            if card_header(
+                ui,
+                palette,
+                "overview",
+                "Task overview",
+                Some("Open Planning"),
+            ) {
                 open_planning = true;
             }
             ui.add_space(6.0);
@@ -1519,13 +1670,26 @@ fn card_header(
     clicked
 }
 
+fn recent_color(category: &str, palette: &Palette) -> egui::Color32 {
+    match category {
+        "Task" | "Project" => palette.accent,
+        "Goal" => palette.amber,
+        "Journal" => palette.indigo,
+        "Kitchen" => palette.coral,
+        "Inventory" => palette.sky,
+        "Wellness" => palette.rose,
+        _ => palette.accent,
+    }
+}
+
 fn stat(ui: &mut Ui, label: &str, value: u32, color: egui::Color32) {
     ui.vertical(|ui| {
         ui.label(
             RichText::new(value.to_string())
                 .size(20.0)
                 .color(color)
-                .strong(),
+                .strong()
+                .monospace(),
         );
         ui.label(
             RichText::new(label)

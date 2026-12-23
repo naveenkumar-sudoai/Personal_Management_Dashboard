@@ -1,5 +1,7 @@
 //! Reusable, theme-aware UI building blocks.
 
+pub(crate) mod icons;
+
 use std::time::Duration;
 
 use eframe::egui::{
@@ -15,7 +17,7 @@ pub fn card(palette: &Palette) -> Frame {
     Frame::new()
         .fill(palette.card)
         .stroke(Stroke::new(1.0, palette.border))
-        .corner_radius(CornerRadius::same(14))
+        .corner_radius(CornerRadius::same(12))
         .inner_margin(Margin::symmetric(16, 14))
         .shadow(Shadow {
             offset: [0, 5],
@@ -47,10 +49,10 @@ pub fn sidebar_frame(palette: &Palette) -> Frame {
         .inner_margin(Margin::symmetric(12, 14))
 }
 
-/// Paint the quiet "command deck" backdrop behind the central workspace.
+/// Paint the quiet workspace backdrop behind the central panels.
 ///
-/// The pattern is deliberately restrained: a low-contrast grid, soft accent
-/// bloom and radar rings at the top-right. Cards and controls sit above it.
+/// The pattern is deliberately restrained: a 24px dot grid and a faint
+/// localized aurora in the top-left corner. Cards and controls sit above it.
 pub fn paint_workspace_backdrop(ui: &mut Ui, palette: &Palette) {
     let rect = ui.clip_rect();
     if !rect.is_positive() {
@@ -59,59 +61,38 @@ pub fn paint_workspace_backdrop(ui: &mut Ui, palette: &Palette) {
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, palette.bg);
 
-    let step = 44.0;
-    let grid = with_alpha(palette.border, if palette.dark { 22 } else { 30 });
-    let mut x = rect.left() + step;
-    while x < rect.right() {
-        painter.line_segment(
-            [egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())],
-            Stroke::new(1.0, grid),
-        );
-        x += step;
-    }
-    let mut y = rect.top() + step;
+    let step = 24.0;
+    let dot = with_alpha(palette.border, if palette.dark { 30 } else { 38 });
+    let mut y = rect.top() + 12.0;
     while y < rect.bottom() {
-        painter.line_segment(
-            [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
-            Stroke::new(1.0, grid),
-        );
+        let mut x = rect.left() + 12.0;
+        while x < rect.right() {
+            painter.circle_filled(egui::pos2(x, y), 0.75, dot);
+            x += step;
+        }
         y += step;
     }
 
-    let center = egui::pos2(rect.right() - 120.0, rect.top() + 72.0);
-    for (radius, alpha) in [(520.0, 5.0), (360.0, 7.0), (220.0, 9.0)] {
+    let center = egui::pos2(rect.left() + 70.0, rect.top() + 28.0);
+    for (radius, alpha) in [(460.0, 3.0), (320.0, 4.0), (200.0, 6.0)] {
         painter.circle_filled(center, radius, with_alpha(palette.accent, alpha as u8));
     }
-    for (radius, alpha) in [(430.0, 14.0), (292.0, 20.0), (154.0, 28.0)] {
-        painter.circle_stroke(
-            center,
+    for (radius, alpha) in [(380.0, 3.0), (250.0, 4.0)] {
+        painter.circle_filled(
+            center + egui::vec2(80.0, 60.0),
             radius,
-            Stroke::new(1.0, with_alpha(palette.accent, alpha as u8)),
+            with_alpha(palette.indigo, alpha as u8),
         );
     }
-    let cross = Stroke::new(1.2, with_alpha(palette.accent, 46));
-    painter.line_segment(
-        [
-            egui::pos2(center.x - 9.0, center.y),
-            egui::pos2(center.x + 9.0, center.y),
-        ],
-        cross,
-    );
-    painter.line_segment(
-        [
-            egui::pos2(center.x, center.y - 9.0),
-            egui::pos2(center.x, center.y + 9.0),
-        ],
-        cross,
-    );
 
-    // A faint scan line anchors the workspace like an instrument display.
+    // A faint top hairline keeps the workspace anchored without making a badge
+    // out of the background.
     painter.line_segment(
         [
             egui::pos2(rect.left(), rect.top() + 1.0),
             egui::pos2(rect.right(), rect.top() + 1.0),
         ],
-        Stroke::new(1.0, with_alpha(palette.accent, 34)),
+        Stroke::new(1.0, with_alpha(palette.accent, 20)),
     );
 }
 
@@ -229,8 +210,8 @@ pub fn section_label(ui: &mut Ui, palette: &Palette, label: &str) {
 /// One-line card title with optional glyph.
 pub fn card_title(ui: &mut Ui, palette: &Palette, icon: &str, title: &str) {
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        ui.label(RichText::new(icon).size(13.0).color(palette.muted));
+        ui.spacing_mut().item_spacing.x = 7.0;
+        icons::icon_badge(ui, palette, icon, 24.0);
         ui.label(
             RichText::new(title)
                 .size(13.0)
@@ -243,8 +224,8 @@ pub fn card_title(ui: &mut Ui, palette: &Palette, icon: &str, title: &str) {
 /// Card title where the title label is itself a click target for the card's primary action.
 pub fn card_title_clickable(ui: &mut Ui, palette: &Palette, icon: &str, title: &str) -> Response {
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        ui.label(RichText::new(icon).size(13.0).color(palette.muted));
+        ui.spacing_mut().item_spacing.x = 7.0;
+        icons::icon_badge(ui, palette, icon, 24.0);
         ui.add(
             Label::new(
                 RichText::new(title)
@@ -281,15 +262,76 @@ pub fn text_link(ui: &mut Ui, palette: &Palette, label: &str) -> Response {
             font,
             mix_color(palette.muted, palette.text, hover),
         );
-        painter.text(
-            rect.right_center(),
-            Align2::RIGHT_CENTER,
-            "→",
-            FontId::proportional(11.0),
+        let arrow = egui::Rect::from_center_size(rect.right_center(), egui::vec2(10.0, 10.0));
+        icons::paint_name(
+            painter,
+            arrow,
+            "arrow",
             with_alpha(palette.faint, (150.0 + 95.0 * hover) as u8),
         );
     }
     response.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+/// Compact icon + label button used in the top bar. The icon is a native badge,
+/// not a Unicode glyph.
+pub fn icon_text_button(
+    ui: &mut Ui,
+    palette: &Palette,
+    icon: &str,
+    label: &str,
+    shortcut: Option<&str>,
+    active: bool,
+) -> Response {
+    let frame = Frame::new()
+        .fill(if active {
+            palette.accent_soft
+        } else {
+            palette.elevated
+        })
+        .stroke(Stroke::new(
+            1.0,
+            if active {
+                palette.accent
+            } else {
+                palette.border
+            },
+        ))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::symmetric(8, 5))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 7.0;
+                icons::icon_badge(ui, palette, icon, 22.0);
+                ui.label(RichText::new(label).size(12.0).color(if active {
+                    palette.text
+                } else {
+                    palette.muted
+                }));
+                if let Some(shortcut) = shortcut {
+                    ui.label(
+                        RichText::new(shortcut)
+                            .size(9.5)
+                            .color(palette.faint)
+                            .family(FontFamily::Monospace),
+                    );
+                }
+            });
+        });
+    let response = ui.interact(
+        frame.response.rect,
+        frame.response.id.with("icon_text_click"),
+        Sense::click(),
+    );
+    if response.hovered() {
+        ui.painter().rect_stroke(
+            frame.response.rect,
+            CornerRadius::same(8),
+            Stroke::new(1.0, with_alpha(palette.accent, 110)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    response
 }
 
 /// Small neutral action chip used for lightweight create/open actions.
@@ -303,7 +345,7 @@ pub fn chip_button(ui: &mut Ui, palette: &Palette, label: &str) -> Response {
     )
 }
 
-/// Square icon action for the assistant composer.
+/// Square icon action for the assistant composer and other compact controls.
 pub fn icon_button(
     ui: &mut Ui,
     palette: &Palette,
@@ -312,31 +354,52 @@ pub fn icon_button(
     active: bool,
     enabled: bool,
 ) -> Response {
-    let text = RichText::new(icon).size(14.0).color(if active {
-        palette.on_accent
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(28.0, 28.0),
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    let hover = if enabled && response.hovered() {
+        1.0
     } else {
-        palette.muted
-    });
-    ui.add_enabled(
-        enabled,
-        Button::new(text)
-            .fill(if active {
-                palette.accent
-            } else {
-                palette.elevated
-            })
-            .stroke(Stroke::new(
-                1.0,
-                if active {
-                    palette.accent
-                } else {
-                    palette.border
-                },
-            ))
-            .corner_radius(CornerRadius::same(8))
-            .min_size(egui::vec2(28.0, 28.0)),
-    )
-    .on_hover_text(tooltip)
+        0.0
+    };
+    let background = if active {
+        palette.accent
+    } else if hover > 0.5 {
+        palette.hover
+    } else {
+        palette.elevated
+    };
+    let border = if active {
+        palette.accent
+    } else {
+        palette.border
+    };
+    let tint = if active {
+        palette.on_accent
+    } else if enabled {
+        palette.text
+    } else {
+        palette.faint
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(8), background);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(8),
+        Stroke::new(1.0, border),
+        egui::StrokeKind::Inside,
+    );
+    icons::paint_name(painter, rect.shrink(7.0), icon, tint);
+    if enabled {
+        response.on_hover_text(tooltip)
+    } else {
+        response
+    }
 }
 
 /// Show a standard card and add a quiet animated accent border while hovered.
@@ -354,12 +417,46 @@ pub fn hover_card<R>(
     if hover > 0.01 {
         ui.painter().rect_stroke(
             response.response.rect,
-            CornerRadius::same(14),
-            Stroke::new(1.0, with_alpha(palette.accent, (88.0 * hover) as u8)),
+            CornerRadius::same(12),
+            Stroke::new(1.0, with_alpha(palette.accent, (112.0 * hover) as u8)),
             egui::StrokeKind::Inside,
         );
     }
+    paint_card_highlight(ui, response.response.rect, palette);
     response
+}
+
+/// A subtle inner top highlight used on all cards.
+pub(crate) fn paint_card_highlight(ui: &Ui, rect: egui::Rect, palette: &Palette) {
+    // A very quiet top-down lift over the solid card fill approximates the
+    // 0E1620 -> 0A1017 material without adding a gradient-shader dependency.
+    let top = egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.top() + 14.0));
+    ui.painter().rect_filled(
+        top,
+        CornerRadius {
+            nw: 12,
+            ne: 12,
+            sw: 0,
+            se: 0,
+        },
+        Color32::from_white_alpha(6),
+    );
+    for (offset, height, alpha) in [(14.0, 16.0, 4u8), (30.0, 16.0, 2u8), (46.0, 14.0, 1u8)] {
+        let band = egui::Rect::from_min_max(
+            egui::pos2(rect.left(), rect.top() + offset),
+            egui::pos2(rect.right(), rect.top() + offset + height),
+        );
+        ui.painter()
+            .rect_filled(band, 0, Color32::from_white_alpha(alpha));
+    }
+    let alpha = if palette.dark { 20 } else { 10 };
+    ui.painter().line_segment(
+        [
+            egui::pos2(rect.left() + 12.0, rect.top() + 1.0),
+            egui::pos2(rect.right() - 12.0, rect.top() + 1.0),
+        ],
+        Stroke::new(1.0, with_alpha(palette.text, alpha)),
+    );
 }
 
 /// Small rounded metadata pill.
@@ -367,7 +464,7 @@ pub fn pill(ui: &mut Ui, text: &str, foreground: Color32, background: Color32) {
     Frame::new()
         .fill(background)
         .corner_radius(CornerRadius::same(5))
-        .inner_margin(Margin::symmetric(7, 2))
+        .inner_margin(Margin::symmetric(8, 3))
         .show(ui, |ui| {
             ui.label(RichText::new(text).size(10.0).color(foreground));
         });
@@ -387,8 +484,8 @@ pub fn card_click(ui: &mut Ui, response: &Response, palette: &Palette) -> bool {
     if hover > 0.01 {
         ui.painter().rect_stroke(
             response.rect,
-            CornerRadius::same(14),
-            Stroke::new(1.0, with_alpha(palette.accent, (88.0 * hover) as u8)),
+            CornerRadius::same(12),
+            Stroke::new(1.0, with_alpha(palette.accent, (112.0 * hover) as u8)),
             egui::StrokeKind::Inside,
         );
     }
@@ -411,6 +508,59 @@ pub fn parse_hex_color(value: &str, fallback: Color32) -> Color32 {
         return fallback;
     };
     Color32::from_rgb(red, green, blue)
+}
+
+/// Slim 6px progress track with no leading knob or minimum-fill artefact.
+pub fn slim_progress(ui: &mut Ui, palette: &Palette, ratio: f32, color: Color32) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 6.0), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(3), palette.elevated);
+    let ratio = ratio.clamp(0.0, 1.0);
+    if ratio > 0.0 {
+        let fill =
+            egui::Rect::from_min_size(rect.min, egui::vec2(rect.width() * ratio, rect.height()));
+        painter.rect_filled(fill, CornerRadius::same(3), color);
+    }
+}
+
+/// Slim track with one muted/active dot per milestone. A 0/1 project shows one
+/// muted dot, never the default ProgressBar's large leading cap.
+pub fn milestone_track(
+    ui: &mut Ui,
+    palette: &Palette,
+    completed: usize,
+    total: usize,
+    color: Color32,
+) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 18.0), Sense::hover());
+    let track = egui::Rect::from_center_size(rect.center(), egui::vec2(width, 6.0));
+    let painter = ui.painter();
+    painter.rect_filled(track, CornerRadius::same(3), palette.elevated);
+    let ratio = if total == 0 {
+        0.0
+    } else {
+        (completed.min(total) as f32) / (total as f32)
+    };
+    if ratio > 0.0 {
+        let fill =
+            egui::Rect::from_min_size(track.min, egui::vec2(track.width() * ratio, track.height()));
+        painter.rect_filled(fill, CornerRadius::same(3), color);
+    }
+    if total > 0 {
+        for index in 0..total {
+            let x = track.left() + track.width() * (index as f32 + 0.5) / (total as f32);
+            let center = egui::pos2(x, track.center().y);
+            let active = index < completed;
+            painter.circle_filled(center, 3.6, if active { color } else { palette.elevated });
+            painter.circle_stroke(
+                center,
+                3.6,
+                Stroke::new(1.0, if active { color } else { palette.border_strong }),
+            );
+        }
+    }
 }
 
 /// Draw a checkable circle for a task.
@@ -507,22 +657,14 @@ pub fn nav_item(
         }
 
         let shift = 1.2 * hover_t;
-        let icon_center = rect.left_center() + egui::vec2(16.0 + shift, 0.0);
-        let icon_color = mix_color(
-            mix_color(palette.muted, palette.text, hover_t),
-            palette.accent,
-            selected_t,
+        let badge = egui::Rect::from_min_size(
+            egui::pos2(rect.left() + 7.0 + shift, rect.center().y - 12.0),
+            egui::vec2(24.0, 24.0),
         );
-        painter.text(
-            icon_center,
-            Align2::LEFT_CENTER,
-            icon,
-            FontId::proportional(14.5),
-            icon_color,
-        );
+        icons::paint_badge(painter, badge, icon, palette);
         let label_color = mix_color(palette.muted, palette.text, selected_t.max(hover_t));
         painter.text(
-            rect.left_center() + egui::vec2(44.0 + shift, 0.0),
+            rect.left_center() + egui::vec2(42.0 + shift, 0.0),
             Align2::LEFT_CENTER,
             label,
             FontId::proportional(13.5),
@@ -639,16 +781,7 @@ pub fn status_marker_color(status: ModuleStatus, palette: &Palette) -> Option<Co
 pub fn empty_state(ui: &mut Ui, palette: &Palette, icon: &str, title: &str, body: &str) {
     ui.add_space(18.0);
     ui.vertical_centered(|ui| {
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(48.0, 48.0), Sense::hover());
-        ui.painter()
-            .circle_filled(rect.center(), 23.0, palette.elevated);
-        ui.painter().text(
-            rect.center(),
-            Align2::CENTER_CENTER,
-            icon,
-            FontId::proportional(20.0),
-            palette.accent,
-        );
+        icons::icon_badge(ui, palette, icon, 48.0);
         ui.add_space(8.0);
         ui.label(RichText::new(title).size(15.0).color(palette.text).strong());
         ui.add_space(2.0);

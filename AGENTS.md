@@ -21,7 +21,7 @@ Favor working, tested features over broad but empty interfaces. Never describe a
 4. Do not enable the application's own autostart feature during development or testing with production configuration. Tests use a temp/injected autostart directory. Remember the setting is off by default.
 5. Do not push to GitHub. Do not create or push release tags. Do not implement cloud synchronization or make GitHub the database. Release publication is a maintainer action.
 6. Git integration is read-only. Never automatically commit, push, pull, reset or check out a user's repositories. Repository inspection must require a repository root and must not use network credentials.
-7. AI is explicit-request only. Never send the user's data or prompt without an explicit user action. Never make background AI requests. Never put API keys in TOML, logs, source or error messages; the current app stores API keys in the OS keyring with a session-only fallback, and exposes read-only application tools and confirmation-gated task write tools. Delete/destructive AI tools are not enabled.
+7. AI is explicit-request only. Never send the user's data or prompt without an explicit user action. Never make background AI requests. Never put API keys in TOML, logs, source or error messages; the current app stores API keys in the OS keyring with a session-only fallback, and exposes full-app read/write data tools. Every write or delete is previewed and confirmation-gated; destructive operations are visibly marked. System settings, backups/restores, updates and API-key management remain manual.
 8. Do not silently overwrite user data. Configuration writes are atomic; database writes use transactions; destructive UI actions require confirmation.
 9. Preserve unrelated existing files. Read a file before replacing it.
 
@@ -60,7 +60,7 @@ The helper `scripts/local-cargo` does not isolate runtime data by itself.
 ## Architecture rules
 
 - Keep dependency direction: `app → core, tasks, life, storage, integrations, updates`; `life → tasks, core`; `storage → life, tasks, core`; `tasks → core`; `integrations → core`. `pcc-updates` is UI-independent and currently has no workspace dependency. Do not introduce cycles.
-- Domain models and business rules belong in `pcc-tasks` (tasks/lists/views) or `pcc-life` (goals, calendar, journal, projects, wellness, kitchen, inventory). UI code must not issue SQL. AI tools must not issue SQL either.
+- Domain models and business rules belong in `pcc-tasks` (tasks/lists/views) or `pcc-life` (goals, calendar, reminders, journal, projects, wellness, kitchen, inventory). UI code must not issue SQL. AI tools must not issue SQL either.
 - SQL, pragmas, migrations and repositories belong in `pcc-storage`.
 - Shared errors, configuration, paths, settings and the module/widget registry belong in `pcc-core`.
 - AI contracts, credential contracts, autostart and future Git/GitHub adapters belong in `pcc-integrations`.

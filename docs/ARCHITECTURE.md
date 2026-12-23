@@ -1,8 +1,8 @@
-# Data model and storage
+# Architecture and storage
 
 Last updated: 2026-12-23
 
-SQLite schema **13**. Configuration schema **4**.
+SQLite schema **14**. Configuration schema **5**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -17,6 +17,7 @@ Default Linux paths:
 ~/.local/share/personal-command-center/attachments/
 ~/.local/share/personal-command-center/exports/journal/
 ~/.local/share/personal-command-center/exports/inventory-labels/
+~/.local/share/personal-command-center/exports/full/
 ~/.local/share/personal-command-center/window-state.ron
 ~/.local/share/personal-command-center/updates/
 ```
@@ -75,6 +76,7 @@ Canonical values:
 | 11 | `inventory_part_details` | Adds manufacturer/model/part/package, purchase date/price/source and datasheet URL to inventory items. |
 | 12 | `kitchen_aliases_expiry_and_intakes` | Adds ingredient aliases, storage location and expiry, plus supplement intake history. |
 | 13 | `project_paused_timers` | Adds the single persisted paused project timer record. |
+| 14 | `multi_recipe_meals_and_reminders` | Rebuilds meal-plan entries without date+slot uniqueness, preserving rows; adds `reminders` and `reminder_logs`. |
 
 Rules:
 
@@ -127,7 +129,18 @@ Saved-view filters map onto `TaskFilter` with status/due windows plus optional l
 - Recurrence: none/daily/weekly/monthly; optional recurrence end date not before the event date.
 - Occurrences are expanded at read time, not stored. Recurrence series are edited/deleted as a whole.
 - Task due dates are projected in the UI from open tasks; they are not calendar rows.
-- `reminder_minutes_before` is NULL or 0–10080 minutes. Timed events may have reminders; all-day events reject them. Reminders are expanded per occurrence and shown in-app while PCC is running. The reminder key is event id + occurrence date and is session-tracked.
+- `reminder_minutes_before` is NULL or 0–10080 minutes. Timed events may have reminders; all-day events reject them. Reminders are expanded per occurrence and shown in-app and through `notify-send` while PCC is running. The reminder key is event id + occurrence date and is session-tracked.
+
+### Reminders and check-ins (migration 14)
+
+`reminders(id, title, notes, schedule, time_minute, once_date, weekdays, month_day, enabled, target_module, last_notified_on, created_at, updated_at)`
+`reminder_logs(id, reminder_id, log_date, completed_at, note, created_at)`
+
+- Schedule is `once`, `daily`, `weekly` or `monthly`. Once stores `once_date`; weekly stores comma-separated weekday labels; monthly stores `month_day` 1–31 and clamps to the last day of shorter months.
+- `time_minute` is 0–1439 local wall time. Optional `target_module` must be a registered module id.
+- One completion per `(reminder_id, log_date)`; logs cascade with the reminder. `last_notified_on` prevents duplicate notification sweeps on one local date.
+- Reminders are independent records: the target module is a navigation link, not a foreign key. Any module can later add its own reminder creation shortcuts without owning reminder storage.
+- The worker sweep marks notifications and sends best-effort `notify-send` notifications while PCC is running; in-app toasts are the fallback. There is no background daemon or offline notification scheduler.
 
 ### Journal (migration 4)
 
@@ -138,7 +151,7 @@ Saved-view filters map onto `TaskFilter` with status/due windows plus optional l
 - One entry per date. Body is Markdown; title may be empty.
 - Tags reuse the global `tags` table and cascade with the entry.
 - Links use `target_type` in task/goal/project and preserve `target_id`. There is no target FK because the target may live in one of several tables; the UI shows "not found" when a target is missing.
-- Rendering/export is deterministic from the stored entry. Journal data is not sent to AI providers.
+- Rendering/export is deterministic from the stored entry. Journal bodies can be sent to the configured AI provider only through an explicit `app_read` request in the assistant; the UI documents this.
 
 ### Projects and sessions (migration 5)
 
@@ -181,7 +194,7 @@ Key constraints:
 - Recipes replace their ingredient rows transactionally. Recipe lines allow duplicate ingredients; the service aggregates requirements.
 - Unit conversion is implemented for common mass/volume/count units. Incompatible units are a reported plan error, never silently converted.
 - A stock deduction uses one transaction and fails if current stock changed/unavailable. The UI requires confirmation first; there is no automatic consumption.
-- `meal_plan_entries` has a unique `(plan_date, slot_id)` and cascades with the recipe/slot.
+- `meal_plan_entries` allows multiple rows for one `(plan_date, slot_id)`; each row cascades with its recipe/slot. `set_meal_plan_entry` replaces the whole slot and `add_meal_plan_entry` appends.
 - Default slots are inserted structurally; users may add/rename/delete slots. Deleting a slot removes its planned entries after confirmation.
 - Ingredient aliases are a comma-separated normalized list (trimmed, deduplicated case-insensitively, sorted) with a 20-alias cap. Location and expiry are optional; expiry is a local date.
 - `supplement_intakes` has a unique `(supplement_id, taken_on)` and cascades with the supplement. Intake notes are trimmed. One mark per supplement/date is intentional in this version.
@@ -292,6 +305,13 @@ Properties:
 - Settings lists backups and offers a confirmed restore. Restore validates the source with an integrity check and a schema-version check, creates a safety backup of the current database, copies the source into the live connection, runs pending migrations, and verifies integrity. A failed final check attempts to restore the safety copy.
 - Restore refuses in-memory databases, non-PCC SQLite files, newer-schema backups, the live database path, and while a backup or integrity worker is active. The app shows a blocked restore screen until it finishes.
 - Manual restore while the app is closed remains possible by replacing the database with a verified backup.
+
+### Full local data export
+
+- Settings → Data → Export all data runs a background worker with its own SQLite connection.
+- The worker writes `exports/full/pcc-full-export-<UTC timestamp>.json`, including every data-module record, reminder records/logs, sanitized settings and an attachments manifest.
+- API keys stay in the OS keyring and are absent from the export. A key-like non-URL AI endpoint is cleared. Attachments are listed by relative path and copied separately.
+- Exports never overwrite an existing file; a collision suffix is added. The export is a data record, not a replacement for a SQLite backup.
 
 ## 8. Eframe state
 

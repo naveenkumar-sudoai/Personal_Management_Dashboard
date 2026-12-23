@@ -78,6 +78,8 @@ define_id!(SupplementId);
 define_id!(SupplementIntakeId);
 define_id!(InventoryItemId);
 define_id!(MaintenanceRecordId);
+define_id!(ReminderId);
+define_id!(ReminderLogId);
 define_id!(StockMovementId);
 define_id!(ShoppingItemId);
 define_id!(LabelId);

@@ -29,13 +29,14 @@ Current registry (default order):
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `home` | Home | ⌂ | yes | yes | Available | Phase 1 | Implemented data-backed widgets. |
 | `planning` | Planning | ✓ | yes | no | Available | Phase 2 | Tasks, goals, milestones, saved views, bulk actions and shared tags. |
-| `calendar` | Calendar | ▦ | yes | no | Available | Phase 4 | Events, recurrence, views, task due dates and in-app reminders; no external sync. |
+| `calendar` | Calendar | ▦ | yes | no | Available | Phase 4 | Events, recurrence, views, task due dates and in-app/desktop reminders while the app runs; no external sync. |
+| `reminders` | Reminders | ⏰ | yes | no | Available | Phase 4 | One-time/daily/weekly/monthly check-ins, target modules, one completion per local date, history and due indicators. |
 | `wellness` | Wellness | ♡ | yes | no | Available | Phase 4 | Daily/weekly routines and completion history. |
-| `kitchen` | Kitchen | ◉ | yes | no | Available | Phase 5 | Pantry with aliases/expiry, recipes/scaling, meal plan, supplements/history and shopping. |
+| `kitchen` | Kitchen | ◉ | yes | no | Available | Phase 5 | Pantry with aliases/expiry, recipes/scaling, multi-recipe meal plan, supplements/history and shopping. |
 | `projects` | Projects | ◈ | yes | no | Available | Phase 3 | Project records, pause/resume timer segments, session correction, read-only local Git. |
 | `journal` | Journal | ✎ | yes | no | Available | Phase 2 | Daily Markdown entries, links, prompts and export. |
 | `inventory` | Inventory | ▣ | yes | no | Available | Phase 5 | Items, low-stock filters and maintenance history. |
-| `ai` | AI Assistant | ✦ | yes | no | Partial | Phase 6 | Explicit chat with OS-keyring credentials, read-only tools, confirmed task writes and DeepSeek ASR voice; no delete tools. |
+| `ai` | AI Assistant | ✦ | yes | no | Partial | Phase 6 | Explicit chat with OS-keyring credentials, full-app read/write data tools with confirmation-gated writes and deletes, and DeepSeek ASR voice; system operations remain manual. |
 | `settings` | Settings | ⚙ | yes | yes | Available | Phase 1 | Appearance, navigation, dashboard, data, journal prompts, startup, AI, configurable shortcuts and about. |
 
 Icons are typographic glyphs; system font fallback may vary rendering.

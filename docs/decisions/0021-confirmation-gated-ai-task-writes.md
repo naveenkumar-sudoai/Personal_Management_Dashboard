@@ -1,6 +1,6 @@
 # ADR 0021 — Confirmation-gated AI task write tools
 
-- Status: Accepted; tool names were changed to provider-safe underscores by ADR 0024.
+- Status: Accepted; tool names amended by ADR 0024 and full-app write/delete scope by ADR 0029. Preview-and-approve remains the gate.
 - Date: 2026-12-23
 
 ## Context

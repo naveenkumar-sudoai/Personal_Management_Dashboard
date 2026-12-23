@@ -611,6 +611,74 @@ CREATE TABLE project_paused_timers (
 );
 "#,
     },
+    Migration {
+        version: 14,
+        name: "multi_recipe_meals_and_reminders",
+        sql: r#"
+CREATE TABLE meal_plan_entries_v14 (
+    id TEXT PRIMARY KEY NOT NULL,
+    plan_date TEXT NOT NULL,
+    slot_id TEXT NOT NULL,
+    recipe_id TEXT NOT NULL,
+    servings INTEGER NOT NULL CHECK (servings > 0),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (slot_id) REFERENCES meal_slots (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CHECK (plan_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+);
+
+INSERT INTO meal_plan_entries_v14
+    (id, plan_date, slot_id, recipe_id, servings, note, created_at, updated_at)
+SELECT id, plan_date, slot_id, recipe_id, servings, note, created_at, updated_at
+FROM meal_plan_entries;
+
+DROP TABLE meal_plan_entries;
+ALTER TABLE meal_plan_entries_v14 RENAME TO meal_plan_entries;
+CREATE INDEX idx_meal_plan_entries_date ON meal_plan_entries (plan_date);
+CREATE INDEX idx_meal_plan_entries_date_slot
+    ON meal_plan_entries (plan_date, slot_id, created_at);
+
+CREATE TABLE reminders (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    notes TEXT NOT NULL DEFAULT '',
+    schedule TEXT NOT NULL CHECK (schedule IN ('once', 'daily', 'weekly', 'monthly')),
+    time_minute INTEGER NOT NULL CHECK (time_minute >= 0 AND time_minute <= 1439),
+    once_date TEXT CHECK (once_date IS NULL OR once_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    weekdays TEXT NOT NULL DEFAULT '',
+    month_day INTEGER CHECK (month_day IS NULL OR (month_day >= 1 AND month_day <= 31)),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    target_module TEXT NOT NULL DEFAULT '',
+    last_notified_on TEXT CHECK (last_notified_on IS NULL OR last_notified_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_reminders_enabled ON reminders (enabled);
+
+CREATE TABLE reminder_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    reminder_id TEXT NOT NULL,
+    log_date TEXT NOT NULL CHECK (log_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    completed_at TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE (reminder_id, log_date),
+    FOREIGN KEY (reminder_id) REFERENCES reminders (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_reminder_logs_reminder_date
+    ON reminder_logs (reminder_id, log_date DESC);
+"#,
+    },
 ];
 
 /// Apply all pending migrations and return the current schema version.

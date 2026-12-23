@@ -308,7 +308,7 @@ impl KitchenRepository for SqliteKitchenRepository {
         let connection = self.database.lock()?;
         let mut statement = connection
             .prepare(&format!(
-                "{MEAL_SELECT} WHERE plan_date BETWEEN ?1 AND ?2 ORDER BY plan_date"
+                "{MEAL_SELECT} WHERE plan_date BETWEEN ?1 AND ?2 ORDER BY plan_date, created_at, id"
             ))
             .map_err(|error| PccError::Database(format!("Prepare meal plan: {error}")))?;
         let rows = statement

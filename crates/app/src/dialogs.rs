@@ -14,6 +14,7 @@ use crate::organizer;
 use crate::project_editor::{
     self, MilestoneEditorAction as ProjectMilestoneAction, ProjectEditorAction,
 };
+use crate::reminder_editor::{self, ReminderEditorAction};
 use crate::routine_editor::{self, RoutineEditorAction};
 use crate::saved_view_editor::{self, SavedViewEditorAction};
 use crate::search::{self, SearchAction};
@@ -306,6 +307,21 @@ impl PccApp {
             }
         }
 
+        if self.reminder_editor.is_some() {
+            let action = {
+                let editor = self
+                    .reminder_editor
+                    .as_mut()
+                    .expect("reminder editor presence was checked");
+                reminder_editor::show(ctx, editor, &palette, self.current_date)
+            };
+            match action {
+                ReminderEditorAction::None => {}
+                ReminderEditorAction::Cancel => self.reminder_editor = None,
+                ReminderEditorAction::Save(draft) => self.save_reminder_from_editor(draft),
+            }
+        }
+
         if self.confirm.is_some() {
             let result = {
                 let confirm = self
@@ -383,6 +399,9 @@ impl PccApp {
                         }
                         confirm::ConfirmAction::DeleteSavedTaskView(view_id) => {
                             self.delete_saved_view(view_id);
+                        }
+                        confirm::ConfirmAction::DeleteReminder(reminder_id) => {
+                            self.delete_reminder(reminder_id);
                         }
                     }
                 }

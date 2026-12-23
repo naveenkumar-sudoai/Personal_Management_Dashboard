@@ -103,6 +103,11 @@ impl AppPaths {
         self.data_dir.join("exports").join("inventory-labels")
     }
 
+    /// Full local data exports. These are generated output, not user records.
+    pub fn full_export_dir(&self) -> PathBuf {
+        self.data_dir.join("exports").join("full")
+    }
+
     /// Create the directories the application owns. Safe to call repeatedly.
     pub fn ensure_directories(&self) -> Result<()> {
         for directory in [

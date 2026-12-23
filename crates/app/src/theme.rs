@@ -39,6 +39,16 @@ pub struct Palette {
     pub muted: Color32,
     /// Micro-label and eyebrow text.
     pub faint: Color32,
+    /// Semantic amber for timer/goal accents.
+    pub amber: Color32,
+    /// Semantic indigo for journal/AI accents.
+    pub indigo: Color32,
+    /// Semantic sky for calendar accents.
+    pub sky: Color32,
+    /// Semantic coral/orange for kitchen/pantry accents.
+    pub coral: Color32,
+    /// Semantic rose for wellness accents.
+    pub rose: Color32,
     /// Selected accent used for primary buttons and text on the active theme.
     pub accent: Color32,
     /// Translucent accent for selected backgrounds.
@@ -67,19 +77,24 @@ impl Palette {
         let (r, g, b) = dark_accent(accent);
         Self {
             dark: true,
-            bg: Color32::from_rgb(7, 11, 15),
-            sidebar: Color32::from_rgb(8, 13, 20),
-            card: Color32::from_rgb(14, 20, 27),
+            bg: Color32::from_rgb(6, 9, 14),
+            sidebar: Color32::from_rgb(7, 11, 17),
+            card: Color32::from_rgb(11, 17, 24),
             elevated: Color32::from_rgb(20, 29, 39),
             hover: Color32::from_rgb(27, 39, 52),
             input_bg: Color32::from_rgb(8, 14, 21),
-            border: Color32::from_rgba_unmultiplied(255, 255, 255, 18),
+            border: Color32::from_rgba_unmultiplied(255, 255, 255, 20),
             border_strong: Color32::from_rgba_unmultiplied(255, 255, 255, 38),
             text: Color32::from_rgb(230, 237, 243),
             title: Color32::from_rgb(203, 213, 225),
             strong: Color32::from_rgb(248, 250, 252),
             muted: Color32::from_rgb(148, 163, 184),
             faint: Color32::from_rgb(100, 116, 139),
+            amber: Color32::from_rgb(251, 191, 36),
+            indigo: Color32::from_rgb(129, 140, 248),
+            sky: Color32::from_rgb(56, 189, 248),
+            coral: Color32::from_rgb(251, 146, 60),
+            rose: Color32::from_rgb(251, 113, 133),
             accent: Color32::from_rgb(r, g, b),
             accent_soft: Color32::from_rgba_unmultiplied(r, g, b, 34),
             on_accent: Color32::from_rgb(4, 17, 15),
@@ -107,6 +122,11 @@ impl Palette {
             strong: Color32::from_rgb(15, 23, 42),
             muted: Color32::from_rgb(100, 116, 139),
             faint: Color32::from_rgb(100, 116, 139),
+            amber: Color32::from_rgb(180, 83, 9),
+            indigo: Color32::from_rgb(79, 70, 229),
+            sky: Color32::from_rgb(2, 132, 199),
+            coral: Color32::from_rgb(194, 65, 12),
+            rose: Color32::from_rgb(190, 18, 60),
             accent: Color32::from_rgb(r, g, b),
             accent_soft: Color32::from_rgba_unmultiplied(r, g, b, 24),
             on_accent: Color32::WHITE,

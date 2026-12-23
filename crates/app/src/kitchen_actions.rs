@@ -638,23 +638,32 @@ impl PccApp {
         }
     }
 
-    pub(crate) fn set_meal_plan_entry(
+    pub(crate) fn add_meal_plan_entry(
         &mut self,
         date: NaiveDate,
         slot_id: MealSlotId,
-        recipe_id: Option<RecipeId>,
+        recipe_id: RecipeId,
     ) {
-        let servings = recipe_id
-            .and_then(|id| self.kitchen.recipes.iter().find(|recipe| recipe.id == id))
-            .map(|recipe| recipe.base_servings)
-            .unwrap_or(0);
         let result = {
             let Ok(workspace) = &self.workspace else {
                 return;
             };
             workspace
                 .kitchen
-                .set_meal_plan_entry(date, slot_id, recipe_id, servings, "", now_utc())
+                .add_meal_plan_entry(date, slot_id, recipe_id, 0, "", now_utc())
+        };
+        match result {
+            Ok(_) => self.invalidate_data(),
+            Err(error) => self.toast(ToastKind::Error, error.to_string()),
+        }
+    }
+
+    pub(crate) fn remove_meal_plan_entry(&mut self, id: pcc_life::MealPlanEntryId) {
+        let result = {
+            let Ok(workspace) = &self.workspace else {
+                return;
+            };
+            workspace.kitchen.delete_meal_plan_entry(id)
         };
         match result {
             Ok(()) => self.invalidate_data(),

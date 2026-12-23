@@ -12,6 +12,8 @@ pub const HOME_MODULE: &str = "home";
 pub const PLANNING_MODULE: &str = "planning";
 /// Independent local calendar module.
 pub const CALENDAR_MODULE: &str = "calendar";
+/// Recurring reminders, check-ins and completion logs.
+pub const REMINDERS_MODULE: &str = "reminders";
 /// Exercise, yoga, meditation and routine module.
 pub const WELLNESS_MODULE: &str = "wellness";
 /// Ingredients, recipes, meal planning and shopping.
@@ -129,6 +131,17 @@ pub const MODULES: &[ModuleDefinition] = &[
         status: ModuleStatus::Available,
         phase: "Phase 4",
         status_detail: "Events, recurrence, month/week/day views, task due dates and in-app reminders are available.",
+    },
+    ModuleDefinition {
+        id: REMINDERS_MODULE,
+        name: "Reminders",
+        description: "Recurring check-ins, habit logs and local notifications.",
+        icon: "⏰",
+        default_visible: true,
+        essential: false,
+        status: ModuleStatus::Available,
+        phase: "Phase 4",
+        status_detail: "Recurring reminders with completion logs, in-app notifications and desktop notifications while the app is running are available.",
     },
     ModuleDefinition {
         id: WELLNESS_MODULE,

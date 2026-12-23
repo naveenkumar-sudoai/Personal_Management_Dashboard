@@ -837,7 +837,8 @@ impl<R: KitchenRepository> KitchenService<R> {
         self.repository.meal_plan_entries(start, end)
     }
 
-    /// Put a recipe in a slot for a date, or clear the slot.
+    /// Replace a slot (date + slot) with zero or one recipe. Use
+    /// [`Self::add_meal_plan_entry`] to add additional recipes to a slot.
     pub fn set_meal_plan_entry(
         &self,
         date: NaiveDate,
@@ -847,13 +848,52 @@ impl<R: KitchenRepository> KitchenService<R> {
         note: &str,
         now: DateTime<Utc>,
     ) -> Result<()> {
-        let existing = self.repository.meal_plan_entry(date, slot_id)?;
-        let Some(recipe_id) = recipe_id else {
-            if let Some(existing) = existing {
-                self.repository.delete_meal_plan_entry(existing.id)?;
+        let recipe = match recipe_id {
+            Some(recipe_id) => {
+                let recipe = self
+                    .repository
+                    .recipe(recipe_id)?
+                    .ok_or_else(|| PccError::not_found("That recipe no longer exists."))?;
+                let servings = if servings == 0 {
+                    recipe.base_servings
+                } else {
+                    servings
+                };
+                if servings > 100 {
+                    return Err(PccError::validation(
+                        "Planned servings must be 100 or fewer.",
+                    ));
+                }
+                Some((recipe_id, servings))
             }
+            None => None,
+        };
+        self.clear_meal_plan_slot(date, slot_id)?;
+        let Some((recipe_id, servings)) = recipe else {
             return Ok(());
         };
+        self.repository.save_meal_plan_entry(&MealPlanEntry {
+            id: MealPlanEntryId::new(),
+            plan_date: date,
+            slot_id,
+            recipe_id,
+            servings,
+            note: note.trim().to_owned(),
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    /// Add another recipe to a date/slot without replacing existing recipes.
+    pub fn add_meal_plan_entry(
+        &self,
+        date: NaiveDate,
+        slot_id: MealSlotId,
+        recipe_id: RecipeId,
+        servings: u32,
+        note: &str,
+        now: DateTime<Utc>,
+    ) -> Result<MealPlanEntry> {
         let recipe = self
             .repository
             .recipe(recipe_id)?
@@ -868,27 +908,39 @@ impl<R: KitchenRepository> KitchenService<R> {
                 "Planned servings must be 100 or fewer.",
             ));
         }
-        let note = note.trim();
-        let entry = match existing {
-            Some(existing) => MealPlanEntry {
-                recipe_id,
-                servings,
-                note: note.to_owned(),
-                updated_at: now,
-                ..existing
-            },
-            None => MealPlanEntry {
-                id: MealPlanEntryId::new(),
-                plan_date: date,
-                slot_id,
-                recipe_id,
-                servings,
-                note: note.to_owned(),
-                created_at: now,
-                updated_at: now,
-            },
+        if !self
+            .repository
+            .meal_slots()?
+            .iter()
+            .any(|slot| slot.id == slot_id)
+        {
+            return Err(PccError::not_found("That meal slot no longer exists."));
+        }
+        let entry = MealPlanEntry {
+            id: MealPlanEntryId::new(),
+            plan_date: date,
+            slot_id,
+            recipe_id,
+            servings,
+            note: note.trim().to_owned(),
+            created_at: now,
+            updated_at: now,
         };
-        self.repository.save_meal_plan_entry(&entry)
+        self.repository.save_meal_plan_entry(&entry)?;
+        Ok(entry)
+    }
+
+    /// Remove every planned recipe for one date and slot.
+    pub fn clear_meal_plan_slot(&self, date: NaiveDate, slot_id: MealSlotId) -> Result<()> {
+        for entry in self
+            .repository
+            .meal_plan_entries(date, date)?
+            .into_iter()
+            .filter(|entry| entry.slot_id == slot_id)
+        {
+            self.repository.delete_meal_plan_entry(entry.id)?;
+        }
+        Ok(())
     }
 
     /// Delete a meal-plan entry.
