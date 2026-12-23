@@ -40,3 +40,9 @@ The application must be extensible and customisable without building a dynamic p
 
 - Configuration schema 2 adds optional journal prompts and upgrades schema-1 dashboard preferences by enabling the Home widgets that became available after schema 1 once. Order and width are preserved. A schema-2 user's later choice to disable a widget is respected.
 - Unknown ids remain preserved. Unavailable widgets remain forced off.
+
+## Schema 3 amendment (2026-12-23)
+
+- Configuration schema 3 adds a `[shortcuts]` table for global search, new-task, AI-panel, Settings and nine module bindings.
+- Schema-2 configs receive defaults on normalization. Empty module slots are filled; invalid bindings are reported in Settings and fall back to defaults at runtime.
+- Task-editor save and Esc close remain editor-local conventions; they are not part of the global shortcut table.

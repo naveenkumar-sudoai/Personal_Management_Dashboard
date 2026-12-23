@@ -28,7 +28,6 @@ Done in the current checkpoint: confirmed restore from a backup list, integrity/
 
 Remaining:
 
-- Configurable keyboard shortcuts.
 - Publish the first tagged GitHub release (maintainer action; not done here).
 
 ## Phase 2 — Planning and Journal

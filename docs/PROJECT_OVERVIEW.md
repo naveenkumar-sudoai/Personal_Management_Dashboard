@@ -40,7 +40,7 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | Journal | Markdown daily entries, prompts, search, links and export | Available; optional Obsidian linking missing |
 | Inventory | Personal tools/equipment and electronics components | Available for documented scope |
 | AI Assistant | Optional explicit chat | Partial; chat with session keys, no tools/keyring |
-| Settings | Appearance, navigation, dashboard, startup, data/backup restore, AI, updates, shortcuts and about | Available; shortcut editing and OS keyring remain gaps |
+| Settings | Appearance, navigation, dashboard, startup, data/backup restore, AI, updates, shortcut editing and about | Available; OS keyring and several refinements remain gaps |
 
 ## Current milestone scope
 

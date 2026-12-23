@@ -4,7 +4,7 @@
 mod system;
 mod updates;
 
-use eframe::egui::{self, Align, Checkbox, Layout, RichText, ScrollArea, Ui};
+use eframe::egui::{self, Align, Checkbox, Layout, RichText, ScrollArea, TextEdit, Ui};
 use pcc_core::{Accent, Density, ModuleStatus, ThemeMode, WidgetSize, dashboard_widget, module};
 
 use crate::app::PccApp;
@@ -48,7 +48,7 @@ impl PccApp {
                         self.settings_startup(ui, &palette);
                         self.settings_data(ui, &palette);
                         self.settings_updates(ui, &palette);
-                        settings_shortcuts(ui, &palette);
+                        self.settings_shortcuts(ui, &palette);
                         settings_about(ui, &palette);
                     });
             },
@@ -471,30 +471,96 @@ fn warning_box(ui: &mut Ui, palette: &Palette, title: &str, detail: &str) {
     ui.add_space(12.0);
 }
 
-fn settings_shortcuts(ui: &mut Ui, palette: &Palette) {
-    settings_card(
-        ui,
-        palette,
-        "⌨",
-        "Keyboard shortcuts",
-        "Shortcuts are fixed in this milestone; customization is a later refinement. Module shortcuts follow sidebar order.",
-        |ui| {
-            for (keys, description) in [
-                ("Ctrl + K", "Open global search"),
-                ("Ctrl + Shift + N", "Create a new task"),
-                ("Ctrl + J", "Toggle the AI assistant panel"),
-                ("Ctrl + ,", "Open Settings"),
-                ("Ctrl + 1 … 9", "Open the first nine visible modules"),
-                ("Ctrl + Enter", "Save while a task editor is open"),
-                ("Esc", "Close the active dialog or search"),
-            ] {
-                ui.horizontal(|ui| {
-                    ui::pill(ui, keys, palette.text, palette.elevated);
-                    ui.label(RichText::new(description).size(12.0).color(palette.muted));
-                });
-            }
-        },
-    );
+impl PccApp {
+    fn settings_shortcuts(&mut self, ui: &mut Ui, palette: &Palette) {
+        let mut shortcuts = self.config.shortcuts.clone();
+        shortcuts.normalize();
+        let defaults = pcc_core::ShortcutConfig::default();
+        let mut changed = false;
+
+        settings_card(
+            ui,
+            palette,
+            "⌨",
+            "Keyboard shortcuts",
+            "Global bindings are saved in config.toml. Use Ctrl, Alt or Command plus a key (for example Ctrl+Shift+N). Invalid bindings fall back to the default; duplicate bindings use the first matching action. Module shortcuts follow sidebar order. The editor-local Ctrl+Enter save and Esc close remain fixed.",
+            |ui| {
+                if ui.small_button("Reset all to defaults").clicked() {
+                    shortcuts = defaults.clone();
+                    changed = true;
+                }
+                ui.add_space(6.0);
+                let mut row = |ui: &mut Ui, label: &str, value: &mut String, default: &str| {
+                    ui.label(RichText::new(label).size(11.5).color(palette.muted));
+                    let response = ui.add(
+                        TextEdit::singleline(value)
+                            .hint_text("Ctrl+Shift+N")
+                            .desired_width(210.0),
+                    );
+                    if response.changed() {
+                        changed = true;
+                    }
+                    if ui.small_button("Reset").clicked() {
+                        *value = default.to_owned();
+                        changed = true;
+                    }
+                    ui.end_row();
+                };
+                egui::Grid::new("global_shortcut_grid")
+                    .num_columns(3)
+                    .spacing([12.0, 6.0])
+                    .show(ui, |ui| {
+                        row(ui, "Search", &mut shortcuts.search, &defaults.search);
+                        row(ui, "New task", &mut shortcuts.new_task, &defaults.new_task);
+                        row(ui, "AI panel", &mut shortcuts.ai_panel, &defaults.ai_panel);
+                        row(ui, "Settings", &mut shortcuts.settings, &defaults.settings);
+                    });
+
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new("Module shortcuts")
+                        .size(12.0)
+                        .color(palette.text)
+                        .strong(),
+                );
+                let module_defaults = defaults.modules.clone();
+                egui::Grid::new("module_shortcut_grid")
+                    .num_columns(3)
+                    .spacing([12.0, 6.0])
+                    .show(ui, |ui| {
+                        for index in 0..9 {
+                            let label = format!("Module {}", index + 1);
+                            if let (Some(value), Some(default)) =
+                                (shortcuts.modules.get_mut(index), module_defaults.get(index))
+                            {
+                                row(ui, &label, value, default);
+                            }
+                        }
+                    });
+
+                let problems = crate::shortcuts::shortcut_problems(&shortcuts);
+                if !problems.is_empty() {
+                    ui.add_space(4.0);
+                    for problem in problems {
+                        ui.label(RichText::new(problem).size(10.5).color(palette.warning));
+                    }
+                }
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(
+                        "Editor-local keys: Ctrl+Enter saves a task editor; Esc closes dialogs and search.",
+                    )
+                    .size(10.5)
+                    .color(palette.muted),
+                );
+            },
+        );
+
+        if changed {
+            self.config.shortcuts = shortcuts;
+            self.mark_config_dirty();
+        }
+    }
 }
 
 fn settings_about(ui: &mut Ui, palette: &Palette) {
@@ -518,9 +584,10 @@ fn settings_about(ui: &mut Ui, palette: &Palette) {
             ui.add_space(3.0);
             ui.label(
                 RichText::new(
-                    "No account, cloud backend or telemetry is required. Optional AI networking \
-                     and user-repository Git/GitHub integration will be added later behind \
-                     explicit user actions. The explicit update feed uses GitHub Releases.",
+                    "No account, cloud backend or telemetry is required. Explicit AI chat and \
+                     read-only local Git inspection are available. AI application tools and \
+                     GitHub remote integration are not implemented. The update feed uses GitHub \
+                     Releases.",
                 )
                 .size(11.5)
                 .color(palette.muted),

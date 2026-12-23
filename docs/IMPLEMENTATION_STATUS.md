@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (Asia/Kolkata)
 
-Target version: **0.2.1**. Configuration schema: **2**. SQLite schema: **10**.
+Target version: **0.2.1**. Configuration schema: **3**. SQLite schema: **10**.
 
 A feature is **Done** here only when it is implemented, user-accessible, validated and covered by appropriate tests. Gaps are stated explicitly.
 
@@ -11,7 +11,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Area | Status |
 | --- | --- |
 | Phase 0 — environment/toolchain inspection | Done |
-| Phase 1 — native foundation, local data, config, backup creation/restore, packaging and explicit updates | Done, except configurable shortcuts and a published release |
+| Phase 1 — native foundation, local data, config, backup creation/restore, packaging and explicit updates | Done except a published release |
 | Task management | Done for the documented task scope |
 | Goals and milestones | Done |
 | Saved custom task views | Done |
@@ -32,9 +32,9 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Native eframe/egui application with glow renderer, persistent navigation, top bar, configurable Home dashboard, optional right-side AI panel and Settings.
 - Dark default, light theme, five accent choices and comfortable/compact density.
 - Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
-- Config schema 2 with one-time upgrade from schema 1: newly available Home widgets are enabled once without changing order or width. Unknown ids remain preserved.
+- Config schema 3 with one-time upgrade behavior: schema-1 configs enable newly available Home widgets once; schema-2 configs receive default shortcuts; unknown ids remain preserved.
 - Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
-- Global search, fixed keyboard shortcuts, toasts and inline validation errors.
+- Global search, configurable global keyboard shortcuts, toasts and inline validation errors.
 - Background workers for backup, integrity, restore, read-only Git inspection and explicit AI requests.
 - Full journal autosave/date switching flush and config flush on exit.
 
@@ -159,10 +159,10 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **106 tests**, 0 failed.
+Current suite: **110 tests**, 0 failed.
 
-- `pcc-app`: 7 (backup listing/name/interval plus app state)
-- `pcc-core`: 12
+- `pcc-app`: 10 (backup listing/name/interval, shortcut parsing/validation plus app state)
+- `pcc-core`: 13
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
 - `pcc-storage`: 30 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, migration, database/backup/restore integration)
@@ -171,7 +171,7 @@ Current suite: **106 tests**, 0 failed.
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path is covered by domain and app compilation/tests; the restore workflow is covered by database integration tests, while its Settings confirmation/overlay was not manually clicked because pointer/keyboard automation became unreliable in this environment. Do not treat that last UI path as interactively exercised.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay and the shortcut text-editor interaction were not clicked through manually. Do not treat those UI paths as interactively exercised.
 
 ## Known limitations and unfinished requirements
 
@@ -182,7 +182,7 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 5. Kitchen aliases, expiry, storage locations, recipe photos/tags and supplement intake history are missing.
 6. Inventory manufacturer/model/part-number/package/purchase-specific fields, datasheets and QR labels are missing.
 7. Optional Obsidian vault linking is missing.
-8. Task shortcuts are fixed; bulk actions, task drag ordering and standalone tag-management UI are missing.
+8. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Bulk actions, task drag ordering and standalone tag-management UI are missing.
 9. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
 10. No JSON export, encryption at rest or attachments workflow exists.
 11. No gamification is implemented; that work was deferred at the user's request.

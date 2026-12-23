@@ -66,7 +66,7 @@ Do not add a new crate for a small feature; add one only for a meaningful reusab
 
 ### pcc-core
 
-- `config.rs` — `AppConfig`, config schema 2, atomic TOML store, normalization, schema-upgrade widget defaults, corruption protection.
+- `config.rs` — `AppConfig`, config schema 3, atomic TOML store, normalization, schema-upgrade widget/shortcut defaults, corruption protection.
 - `paths.rs` — XDG paths, overrides and derived directories (database, backups, attachments, journal exports, updates, state).
 - `modules.rs` — central navigation and dashboard widget registry with honest status/availability metadata.
 - `error.rs` — shared `PccError`.

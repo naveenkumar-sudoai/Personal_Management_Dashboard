@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23
 
-SQLite schema **10**. Configuration schema **2**.
+SQLite schema **10**. Configuration schema **3**.
 
 Application data is local. There is no server database, user account or cloud copy.
 
@@ -248,6 +248,13 @@ launch_at_login = false
 
 [journal]
 prompts = ["What did I accomplish today?", "What did I learn?", "What problems did I encounter?", "What should I do tomorrow?", "Additional notes"]
+
+[shortcuts]
+search = "Ctrl+K"
+new_task = "Ctrl+Shift+N"
+ai_panel = "Ctrl+J"
+settings = "Ctrl+Comma"
+modules = ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", "Ctrl+7", "Ctrl+8", "Ctrl+9"]
 ```
 
 Properties:
@@ -256,6 +263,7 @@ Properties:
 - Unknown module/widget ids are preserved; missing built-ins are appended.
 - Essential modules are always visible. Unavailable widgets are forced disabled.
 - Schema 2 upgrades from schema 1 by enabling newly available Home widgets (goal progress, journal, active projects, active timer, upcoming events, daily routines, meal plan, stock alerts) once, preserving order/width. Unknown ids remain preserved.
+- Schema 3 adds `[shortcuts]` with global binding defaults; a schema-2 config receives the defaults on normalization. Missing/empty module bindings are filled to nine entries. Invalid or duplicate bindings are reported in Settings and fall back/first-match at runtime.
 - A schema newer than this build is refused.
 - Malformed files are not overwritten; the app uses in-memory defaults, disables saving and shows a warning.
 - Saves are atomic (temp → sync → rename), mode 0600 on Unix, debounced and flushed on exit.

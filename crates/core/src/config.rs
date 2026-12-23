@@ -17,7 +17,7 @@ use crate::modules::{
 };
 
 /// Highest configuration schema understood by this build.
-pub const CONFIG_SCHEMA_VERSION: u32 = 2;
+pub const CONFIG_SCHEMA_VERSION: u32 = 3;
 
 /// Widgets that became available after schema 1. Enabling them once on upgrade
 /// gives existing users the new capabilities without touching their order or size.
@@ -425,6 +425,78 @@ pub struct StartupConfig {
     pub launch_at_login: bool,
 }
 
+/// User-customisable global keyboard shortcuts.
+///
+/// Values are textual bindings such as `"Ctrl+Shift+N"`. The desktop parses
+/// them; malformed values fall back to defaults there. This type is kept in
+/// `pcc-core` so it stays free of egui and can be reused by another client.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ShortcutConfig {
+    /// Toggle global search.
+    pub search: String,
+    /// Open the new-task editor.
+    pub new_task: String,
+    /// Toggle the AI assistant panel.
+    pub ai_panel: String,
+    /// Open Settings.
+    pub settings: String,
+    /// Bindings for the first nine visible modules, in sidebar order.
+    pub modules: Vec<String>,
+}
+
+impl Default for ShortcutConfig {
+    fn default() -> Self {
+        Self {
+            search: "Ctrl+K".to_owned(),
+            new_task: "Ctrl+Shift+N".to_owned(),
+            ai_panel: "Ctrl+J".to_owned(),
+            settings: "Ctrl+Comma".to_owned(),
+            modules: (1..=9).map(|number| format!("Ctrl+{number}")).collect(),
+        }
+    }
+}
+
+impl ShortcutConfig {
+    /// Fill empty bindings and normalise the module list to exactly nine entries.
+    pub fn normalize(&mut self) {
+        let defaults = Self::default();
+        for (value, fallback) in [
+            (&mut self.search, defaults.search.as_str()),
+            (&mut self.new_task, defaults.new_task.as_str()),
+            (&mut self.ai_panel, defaults.ai_panel.as_str()),
+            (&mut self.settings, defaults.settings.as_str()),
+        ] {
+            let trimmed = value.trim().to_owned();
+            *value = if trimmed.is_empty() {
+                fallback.to_owned()
+            } else {
+                trimmed
+            };
+        }
+        self.modules = self
+            .modules
+            .iter()
+            .take(9)
+            .map(|binding| {
+                let trimmed = binding.trim();
+                if trimmed.is_empty() {
+                    String::new()
+                } else {
+                    trimmed.to_owned()
+                }
+            })
+            .collect();
+        for (index, fallback) in defaults.modules.into_iter().enumerate() {
+            if self.modules.len() <= index {
+                self.modules.push(fallback);
+            } else if self.modules[index].is_empty() {
+                self.modules[index] = fallback;
+            }
+        }
+    }
+}
+
 /// Complete user configuration.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -447,6 +519,8 @@ pub struct AppConfig {
     pub startup: StartupConfig,
     /// Journal prompt preferences.
     pub journal: JournalConfig,
+    /// Global keyboard shortcut bindings.
+    pub shortcuts: ShortcutConfig,
 }
 
 impl Default for AppConfig {
@@ -461,6 +535,7 @@ impl Default for AppConfig {
             backup: BackupConfig::default(),
             startup: StartupConfig::default(),
             journal: JournalConfig::default(),
+            shortcuts: ShortcutConfig::default(),
         }
     }
 }
@@ -488,6 +563,7 @@ impl AppConfig {
         self.dashboard.normalize();
         self.ai.normalize();
         self.backup.normalize();
+        self.shortcuts.normalize();
     }
 
     /// Determine whether a module is currently visible.
@@ -763,6 +839,20 @@ mod tests {
                 "expected {id} to be enabled after the schema-one upgrade"
             );
         }
+    }
+
+    #[test]
+    fn schema_two_upgrade_adds_default_shortcuts() {
+        let mut config = AppConfig {
+            schema_version: 2,
+            ..AppConfig::default()
+        };
+        config.shortcuts.modules.clear();
+        config.normalize();
+        assert_eq!(config.schema_version, CONFIG_SCHEMA_VERSION);
+        assert_eq!(config.shortcuts.search, ShortcutConfig::default().search);
+        assert_eq!(config.shortcuts.modules.len(), 9);
+        assert_eq!(config.shortcuts.modules[0], "Ctrl+1");
     }
 
     #[test]
