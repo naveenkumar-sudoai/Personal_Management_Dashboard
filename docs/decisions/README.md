@@ -22,5 +22,6 @@ These ADRs capture the decisions that would be expensive to rediscover later. AD
 | [0016](0016-supplement-intake-history.md) | Supplement intake history with one mark per supplement/date |
 | [0017](0017-project-pause-segments-and-session-correction.md) | Pause/resume as persisted project-session segments and editable completed sessions |
 | [0018](0018-shared-tag-management-and-bulk-tasks.md) | Shared task/journal tag management and explicit bulk task operations |
+| [0019](0019-obsidian-journal-write-open.md) | Optional Obsidian journal write/open with non-overwrite and path-safety rules |
 
 A decision should be revised by editing the relevant ADR or adding a new superseding record, not by silently changing behavior in code.

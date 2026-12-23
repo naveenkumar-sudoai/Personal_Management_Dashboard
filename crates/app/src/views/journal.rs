@@ -10,11 +10,13 @@ use crate::ui;
 impl PccApp {
     pub(crate) fn journal_view(&mut self, ui: &mut Ui) {
         let palette = self.palette();
+        let ctx = ui.ctx().clone();
         let mut select_date = None;
         let mut today = false;
         let mut previous = false;
         let mut next = false;
         let mut export = false;
+        let mut obsidian = false;
         let mut save_now = false;
         let mut delete_requested = false;
         let mut prompt_to_insert = None;
@@ -66,6 +68,15 @@ impl PccApp {
                     }
                     if ui.small_button("Export").clicked() {
                         export = true;
+                    }
+                    if ui
+                        .small_button("Obsidian")
+                        .on_hover_text(
+                            "Write the current entry to the configured vault and open it",
+                        )
+                        .clicked()
+                    {
+                        obsidian = true;
                     }
                 });
                 ui.add_space(8.0);
@@ -473,6 +484,9 @@ impl PccApp {
         }
         if export {
             self.export_journal_markdown();
+        }
+        if obsidian {
+            self.write_journal_to_obsidian(&ctx);
         }
         if delete_requested {
             self.ask_delete_current_journal();

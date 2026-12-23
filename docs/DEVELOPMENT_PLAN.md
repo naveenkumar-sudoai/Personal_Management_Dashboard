@@ -42,7 +42,7 @@ Named views store a base view, search, category, priority and tag. They can be a
 
 ### Journal — done except optional vault linking
 
-Daily Markdown entry, editor/preview, autosave with errors, tags, search, links to tasks/goals/projects, previous/today/next, configurable prompts, Markdown export and Home widget. Optional Obsidian vault integration remains.
+Daily Markdown entry, editor/preview, autosave with errors, tags, search, links to tasks/goals/projects, previous/today/next, configurable prompts, Markdown export, Home widget and optional Obsidian write/open using a configured vault. Existing notes are not overwritten.
 
 ### Remaining planning refinements
 

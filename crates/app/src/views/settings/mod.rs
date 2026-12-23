@@ -57,6 +57,8 @@ impl PccApp {
 
     fn settings_journal(&mut self, ui: &mut Ui, palette: &Palette) {
         let mut prompts = self.config.journal.prompts.clone();
+        let mut obsidian_vault = self.config.journal.obsidian_vault.clone();
+        let mut obsidian_folder = self.config.journal.obsidian_folder.clone();
         let mut changed = false;
         settings_card(
             ui,
@@ -98,10 +100,47 @@ impl PccApp {
                     prompts.push("New prompt".to_owned());
                     changed = true;
                 }
+
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new("Obsidian (optional)")
+                        .size(12.0)
+                        .color(palette.text)
+                        .strong(),
+                );
+                ui.label(
+                    RichText::new(
+                        "Set an existing absolute vault path to enable writing the current journal entry into a relative subfolder. Existing note files are never overwritten.",
+                    )
+                    .size(10.5)
+                    .color(palette.muted),
+                );
+                ui.add_space(4.0);
+                ui::field_label(ui, palette, "Vault path");
+                changed |= ui
+                    .add(
+                        TextEdit::singleline(&mut obsidian_vault)
+                            .hint_text("/home/you/Documents/MyVault")
+                            .desired_width(f32::INFINITY),
+                    )
+                    .changed();
+                ui.add_space(4.0);
+                ui::field_label(ui, palette, "Daily-note subfolder");
+                changed |= ui
+                    .add(
+                        TextEdit::singleline(&mut obsidian_folder)
+                            .hint_text("PCC Journal")
+                            .desired_width(f32::INFINITY),
+                    )
+                    .changed();
             },
         );
         if changed {
             self.config.journal.prompts = prompts;
+            self.config.journal.obsidian_vault = obsidian_vault;
+            self.config.journal.obsidian_folder = obsidian_folder;
             self.mark_config_dirty();
         }
     }

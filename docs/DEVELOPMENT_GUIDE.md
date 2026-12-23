@@ -93,7 +93,7 @@ The script:
 3. runs `cargo clippy --workspace --all-targets -- -D warnings`;
 4. runs `cargo test --workspace`.
 
-The current verification passes formatting, check, clippy and **117 tests**.
+The current verification passes formatting, check, clippy and **120 tests**.
 
 Tests must stay inside the repository. They currently write only under `target/`:
 

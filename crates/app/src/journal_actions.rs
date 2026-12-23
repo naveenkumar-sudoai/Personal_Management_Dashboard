@@ -1,10 +1,12 @@
 //! Journal loading, autosave, navigation and Markdown export.
 
 use std::fs;
+use std::io::Write as _;
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
-use eframe::egui::Context;
+use eframe::egui::{self, Context};
 use pcc_core::{JOURNAL_MODULE, PccError};
 use pcc_life::{JournalEntry, JournalEntryDraft, render_markdown};
 use pcc_tasks::{DueFilter, TaskFilter, TaskStatusFilter};
@@ -212,6 +214,71 @@ impl PccApp {
         }
     }
 
+    pub(crate) fn write_journal_to_obsidian(&mut self, ctx: &Context) {
+        if self.journal.dirty && self.save_journal_now().is_err() {
+            return;
+        }
+        let date = self.journal.selected_date;
+        let Some(entry) = self
+            .journal
+            .entries
+            .iter()
+            .find(|entry| entry.entry_date == date)
+            .cloned()
+        else {
+            self.toast(
+                ToastKind::Info,
+                "Write something in the journal before sending it to Obsidian.",
+            );
+            return;
+        };
+        let vault = self.config.journal.obsidian_vault.trim().to_owned();
+        if vault.is_empty() {
+            self.toast(
+                ToastKind::Info,
+                "Set an Obsidian vault path in Settings → Journal prompts first.",
+            );
+            return;
+        }
+        let folder = self.config.journal.obsidian_folder.clone();
+        let result = (|| -> Result<(PathBuf, bool), String> {
+            let directory = obsidian_note_directory(Path::new(&vault), &folder)?;
+            fs::create_dir_all(&directory).map_err(|error| {
+                format!("Create Obsidian folder {}: {error}", directory.display())
+            })?;
+            let path = directory.join(format!("{}.md", date.format("%Y-%m-%d")));
+            if path.exists() {
+                return Ok((path, true));
+            }
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .map_err(|error| format!("Create Obsidian note {}: {error}", path.display()))?;
+            file.write_all(render_markdown(&entry).as_bytes())
+                .map_err(|error| format!("Write Obsidian note {}: {error}", path.display()))?;
+            Ok((path, false))
+        })();
+        match result {
+            Ok((path, existed)) => {
+                let uri = obsidian_open_uri(&path);
+                ctx.open_url(egui::OpenUrl::new_tab(uri));
+                self.toast(
+                    ToastKind::Success,
+                    if existed {
+                        format!(
+                            "Opened Obsidian note {}. Existing notes are never overwritten.",
+                            path.display()
+                        )
+                    } else {
+                        format!("Wrote and opened Obsidian note {}.", path.display())
+                    },
+                );
+            }
+            Err(error) => self.toast(ToastKind::Error, error),
+        }
+    }
+
     pub(crate) fn ask_delete_current_journal(&mut self) {
         let Some(entry_id) = self.journal.entry_id else {
             return;
@@ -332,4 +399,80 @@ fn sort_entries(entries: &mut [JournalEntry]) {
             .cmp(&left.entry_date)
             .then_with(|| right.updated_at.cmp(&left.updated_at))
     });
+}
+
+fn obsidian_note_directory(vault: &Path, folder: &str) -> Result<PathBuf, String> {
+    if !vault.is_absolute() {
+        return Err("The Obsidian vault path must be absolute.".to_owned());
+    }
+    if !vault.is_dir() {
+        return Err(format!(
+            "The Obsidian vault path {} is not an existing directory.",
+            vault.display()
+        ));
+    }
+    let folder = folder.trim();
+    let folder = if folder.is_empty() {
+        "PCC Journal"
+    } else {
+        folder
+    };
+    let mut directory = vault.to_path_buf();
+    for component in Path::new(folder).components() {
+        match component {
+            Component::Normal(part) => directory.push(part),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(
+                    "The Obsidian subfolder must be a relative path without '..'.".to_owned(),
+                );
+            }
+        }
+    }
+    Ok(directory)
+}
+
+fn obsidian_open_uri(path: &Path) -> String {
+    format!(
+        "obsidian://open?path={}",
+        percent_encode(&path.to_string_lossy())
+    )
+}
+
+fn percent_encode(value: &str) -> String {
+    let mut encoded = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~' | b'/') {
+            encoded.push(byte as char);
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn obsidian_folder_is_relative_and_contained() {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!("obsidian-vault-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&base).expect("create vault");
+        let directory = obsidian_note_directory(&base, "PCC Journal/Daily").expect("folder");
+        assert_eq!(directory, base.join("PCC Journal").join("Daily"));
+        assert!(obsidian_note_directory(&base, "../escape").is_err());
+        assert!(obsidian_note_directory(Path::new("relative/vault"), "PCC Journal").is_err());
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn obsidian_uri_encodes_spaces() {
+        let uri = obsidian_open_uri(Path::new("/home/me/My Vault/PCC Journal/2026-12-23.md"));
+        assert!(uri.starts_with("obsidian://open?path="));
+        assert!(uri.contains("My%20Vault"));
+        assert!(uri.ends_with("2026-12-23.md"));
+    }
 }

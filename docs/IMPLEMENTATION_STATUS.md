@@ -15,7 +15,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 | Task management | Done for the documented task scope; bulk selection and shared tag management added |
 | Goals and milestones | Done |
 | Saved custom task views | Done |
-| Journal | Done, except optional Obsidian vault linking |
+| Journal | Done; optional Obsidian vault write/open included |
 | Calendar | Done for the implemented scope; in-app reminders, no external sync |
 | Projects, timer, sessions, read-only Git | Done for local Git; pause/resume and session correction; no GitHub remote API |
 | Wellness routines | Done |
@@ -32,7 +32,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Native eframe/egui application with glow renderer, persistent navigation, top bar, configurable Home dashboard, optional right-side AI panel and Settings.
 - Dark default, light theme, five accent choices and comfortable/compact density.
 - Module registry with honest statuses, configurable visibility/order, configurable dashboard widgets, responsive two-column Home layout and window-state persistence.
-- Config schema 4 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; unknown ids remain preserved.
+- Config schema 5 with one-time upgrade behavior: schema-1 configs enable new widgets once; schema-2 configs receive default shortcuts; schema-3 configs enable Wellness rhythm and Recent activity once; schema-4 configs gain Obsidian defaults; unknown ids remain preserved.
 - Fatal database-open screen with Retry/Quit. Invalid or newer config files are not overwritten.
 - Global search, configurable global keyboard shortcuts, toasts and inline validation errors.
 - Background workers for backup, integrity, restore, read-only Git inspection and explicit AI requests.
@@ -72,6 +72,7 @@ A feature is **Done** here only when it is implemented, user-accessible, validat
 - Structured links to tasks, goals and projects with add/remove controls; links are stored in a separate table.
 - Configurable end-of-day prompts in Settings → Journal prompts.
 - Export all entries to `exports/journal/YYYY-MM-DD.md` under the application data directory.
+- Optional Obsidian: set an absolute existing vault path and a relative subfolder in Settings. The journal toolbar writes the current entry as `YYYY-MM-DD.md` inside that subfolder and opens it with the `obsidian://open?path=…` URI. Existing files are never overwritten; folder traversal and relative vault paths are rejected.
 - Home journal widget.
 
 ### Projects, Git and time
@@ -168,10 +169,10 @@ Run with project-local tools:
 ./scripts/package-linux.sh
 ```
 
-Current suite: **117 tests**, 0 failed.
+Current suite: **120 tests**, 0 failed.
 
-- `pcc-app`: 13 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing plus app state)
-- `pcc-core`: 14
+- `pcc-app`: 15 (backup listing/name/interval, shortcut parsing/validation, QR label rendering/export, session-editor parsing, Obsidian path/URI tests plus app state)
+- `pcc-core`: 15
 - `pcc-integrations`: 16 (AI/config/Git/autostart plus Git inspection integration)
 - `pcc-life`: 18 (including reminder timing/validation)
 - `pcc-storage`: 33 (task, goal, calendar, journal, project, wellness, kitchen, inventory, saved-view, shared-tag, migration, database/backup/restore integration)
@@ -180,7 +181,7 @@ Current suite: **117 tests**, 0 failed.
 
 `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass. The release build and Linux packaging path are verified by the scripts. The package/install smoke test is run in a disposable home under `target/`.
 
-No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons, the session-correction modal, the bulk-selection bar and the tag-management rows were not clicked through manually. Do not treat those UI paths as interactively exercised.
+No UI automation framework is installed. Manual X11 checks covered Home, Planning, task creation, Settings, global search, the AI shell, calendar event creation and task display, journal entry/autosave/preview, Home journal/goal/project widgets, and a seeded project detail view with milestones/sessions/notes. A sanitized configuration launch verified the endpoint-key warning and masked endpoint field. The new reminder editing/check path and the shortcut editor are covered by domain/parser tests and app compilation; the restore workflow is covered by database integration tests. Pointer/keyboard automation became unreliable in this environment, so the restore confirmation/overlay, the shortcut text-editor interaction, the inventory QR panel, timer pause/resume buttons, the session-correction modal, the bulk-selection bar, the tag-management rows and the Obsidian journal button were not clicked through manually. Do not treat those UI paths as interactively exercised.
 
 ## Known limitations and unfinished requirements
 
@@ -189,15 +190,14 @@ No UI automation framework is installed. Manual X11 checks covered Home, Plannin
 3. GitHub remote activity, commit-to-session correlation and a project activity feed are missing.
 4. Kitchen photos, recipe categories/tags, multiple recipes per meal slot, nutrition calculations and a stock-movement ledger are missing.
 5. Inventory photo/binary attachment uploads, purchase-history entries and a label-printer integration are missing.
-6. Optional Obsidian vault linking is missing.
-7. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Task drag ordering is missing.
-8. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
-9. No JSON export, encryption at rest or attachments workflow exists.
-10. No gamification is implemented; that work was deferred at the user's request.
-11. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
-12. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
-13. AI keys currently must be re-entered each session where OS keyring support is unavailable.
-14. Debug builds are large; use release builds for daily use.
+6. Global shortcuts are configurable; task-editor save and Esc close remain fixed. Task drag ordering is missing.
+7. Month-end recurring-task drift remains; recurring events clamp deterministically but do not expose per-occurrence exceptions.
+8. No JSON export, encryption at rest or attachments workflow exists.
+9. No gamification is implemented; that work was deferred at the user's request.
+10. The repository has no tagged GitHub release, so a live in-app GitHub update/restart was not exercised. Local update, checksum, install, rollback and restart helpers are tested.
+11. The Linux package is a user-level GNU tarball for x86_64; there is no AppImage, RPM, Flatpak or signed release.
+12. AI keys currently must be re-entered each session where OS keyring support is unavailable.
+13. Debug builds are large; use release builds for daily use.
 
 ## Next recommended tasks
 

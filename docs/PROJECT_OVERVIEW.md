@@ -37,7 +37,7 @@ The default visual language is dark and calm: deep neutral surfaces, a single ac
 | Wellness | Custom daily/weekly routines and completion history | Available |
 | Kitchen | Ingredients with aliases/location/expiry, recipes/scaling, meal plans, supplements/history and shopping | Available for documented scope; no photos |
 | Projects | Projects, milestones, pause/resume timer segments, session correction and read-only local Git | Available for local Git scope; no GitHub remote API |
-| Journal | Markdown daily entries, prompts, search, links and export | Available; optional Obsidian linking missing |
+| Journal | Markdown daily entries, prompts, search, links, export and optional Obsidian write/open | Available |
 | Inventory | Personal tools/equipment, electronics components, part/purchase details and QR labels | Available for documented scope; no photo attachments |
 | AI Assistant | Optional explicit chat | Partial; chat with session keys, no tools/keyring |
 | Settings | Appearance, navigation, dashboard, startup, data/backup restore, AI, updates, shortcut editing and about | Available; OS keyring and several refinements remain gaps |

@@ -17,7 +17,7 @@ use crate::modules::{
 };
 
 /// Highest configuration schema understood by this build.
-pub const CONFIG_SCHEMA_VERSION: u32 = 4;
+pub const CONFIG_SCHEMA_VERSION: u32 = 5;
 
 /// Widgets that became available after schema 1. Enabling them once on upgrade
 /// gives existing users the new capabilities without touching their order or size.
@@ -397,12 +397,29 @@ impl BackupConfig {
 pub struct JournalConfig {
     /// End-of-day prompts shown in the journal editor and preserved in TOML.
     pub prompts: Vec<String>,
+    /// Optional absolute path to an Obsidian vault.
+    pub obsidian_vault: String,
+    /// Relative folder inside that vault for exported daily notes.
+    pub obsidian_folder: String,
 }
 
 impl Default for JournalConfig {
     fn default() -> Self {
         Self {
             prompts: default_journal_prompts(),
+            obsidian_vault: String::new(),
+            obsidian_folder: "PCC Journal".to_owned(),
+        }
+    }
+}
+
+impl JournalConfig {
+    /// Trim the vault path and folder, and restore the default folder.
+    pub fn normalize(&mut self) {
+        self.obsidian_vault = self.obsidian_vault.trim().to_owned();
+        self.obsidian_folder = self.obsidian_folder.trim().to_owned();
+        if self.obsidian_folder.is_empty() {
+            self.obsidian_folder = "PCC Journal".to_owned();
         }
     }
 }
@@ -575,6 +592,7 @@ impl AppConfig {
         self.ai.normalize();
         self.backup.normalize();
         self.shortcuts.normalize();
+        self.journal.normalize();
     }
 
     /// Determine whether a module is currently visible.
@@ -874,6 +892,20 @@ mod tests {
                 "expected {id} to be enabled after the schema-three upgrade"
             );
         }
+    }
+
+    #[test]
+    fn schema_four_upgrade_adds_obsidian_defaults() {
+        let mut config = AppConfig {
+            schema_version: 4,
+            ..AppConfig::default()
+        };
+        config.journal.obsidian_vault = " /tmp/vault ".to_owned();
+        config.journal.obsidian_folder = "   ".to_owned();
+        config.normalize();
+        assert_eq!(config.schema_version, CONFIG_SCHEMA_VERSION);
+        assert_eq!(config.journal.obsidian_vault, "/tmp/vault");
+        assert_eq!(config.journal.obsidian_folder, "PCC Journal");
     }
 
     #[test]

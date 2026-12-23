@@ -6,7 +6,7 @@ Daily Markdown journal with local autosave, prompts, tags, links and export.
 
 ## Status
 
-Available except optional Obsidian vault linking.
+Available; optional Obsidian vault write/open included.
 
 ## Implemented
 
@@ -16,6 +16,7 @@ Available except optional Obsidian vault linking.
 - Structured links to tasks, goals and projects.
 - Configurable prompts in Settings; insert-prompt actions.
 - Markdown export to the data directory.
+- Optional Obsidian write/open: an absolute vault path and relative subfolder are configured in Settings; the current entry is written as a dated Markdown note and opened via Obsidian URI, never overwriting an existing file.
 - Home journal widget.
 
 ## Data
@@ -30,12 +31,11 @@ Available except optional Obsidian vault linking.
 
 ## Remaining / known gaps
 
-- Optional Obsidian vault linking.
 - Optional richer Markdown inline rendering (the preview handles block structure).
 
 ## Tests
 
-- Journal domain Markdown/validation tests.
+- Journal domain Markdown/validation tests plus Obsidian path/URI safety tests.
 - Storage tests for daily uniqueness, tag/links replacement, search, export rendering and deletion.
 - Manual UI smoke verified typing, autosave, preview and Home widget.
 
