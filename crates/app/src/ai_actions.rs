@@ -178,6 +178,7 @@ impl PccApp {
             return;
         }
         let pending = std::mem::take(&mut self.ai_chat.pending_writes);
+        let mut changed = false;
         let results = {
             let Ok(workspace) = &self.workspace else {
                 self.ai_chat.error =
@@ -189,7 +190,10 @@ impl PccApp {
                 .map(|write| {
                     let content = match write.plan.execute(workspace, Utc::now(), self.current_date)
                     {
-                        Ok(result) => result.content_json,
+                        Ok(result) => {
+                            changed = true;
+                            result.content_json
+                        }
                         Err(error) => serde_json::json!({"error": error}).to_string(),
                     };
                     (write.call, content)
@@ -200,6 +204,10 @@ impl PccApp {
             self.ai_chat
                 .protocol
                 .push(AiMessage::tool(call.name, call.id, content));
+        }
+        if changed {
+            self.invalidate_data();
+            ctx.request_repaint();
         }
         self.ai_chat.error = None;
         let messages = self.ai_request_messages();

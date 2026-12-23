@@ -30,7 +30,7 @@ impl PccApp {
             palette,
             "✦",
             "AI Assistant",
-            "Optional and explicit. Chat and read-only AI tools run only after you press Send. Task write tools require an approval preview. Voice uses DeepSeek ASR when you stop a recording.",
+            "Optional and explicit. Typed chat and read-only AI tools run after Send or Enter. Task write tools require an approval preview. Voice uses DeepSeek ASR on Stop and sends the transcript automatically.",
             |ui| {
                 ui.label(
                     RichText::new(

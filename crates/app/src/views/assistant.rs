@@ -57,7 +57,7 @@ impl PccApp {
                     });
                     ui.label(
                         RichText::new(
-                            "The right-side panel is the chat surface. Messages are sent only when you press Send. No AI request runs automatically.",
+                            "The right-side panel is the chat surface. Typed messages are sent when you press Send or Enter; a finished voice transcription is sent automatically. No AI request runs without a user action.",
                         )
                         .size(12.0)
                         .color(palette.muted),
@@ -188,7 +188,7 @@ Propose (approval required): tasks_create · tasks_update · tasks_complete",
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(
-                            "Voice: the microphone button records locally with arecord. Stopping sends the clip to DeepSeek ASR and inserts the transcript into the chat box; nothing is sent automatically.",
+                            "Voice: the microphone button records locally with arecord. Stop & transcribe sends the clip to DeepSeek ASR and automatically sends the transcript as the next assistant message.",
                         )
                         .size(11.0)
                         .color(palette.muted),

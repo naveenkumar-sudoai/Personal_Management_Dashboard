@@ -1,6 +1,8 @@
 //! The optional right-side assistant panel with explicit chat requests.
 
-use eframe::egui::{self, Align, Layout, RichText, ScrollArea, TextEdit, Ui};
+use eframe::egui::{
+    self, Align, Key, KeyboardShortcut, Layout, Modifiers, RichText, ScrollArea, TextEdit, Ui,
+};
 use pcc_integrations::{AiProviderKind, AiRole, CredentialRequirement, endpoint_is_http};
 
 use crate::app::PccApp;
@@ -44,6 +46,7 @@ impl PccApp {
         let mut deny_writes = false;
         let mut start_voice = false;
         let mut stop_voice = false;
+        let mut submit_enter = false;
 
         egui::Panel::right("pcc_ai_panel")
             .resizable(true)
@@ -89,7 +92,7 @@ impl PccApp {
                 ui.separator();
                 ui.add_space(8.0);
 
-                let scroll_height = (ui.available_height() - 132.0).max(150.0);
+                let scroll_height = (ui.available_height() - 200.0).max(150.0);
                 ScrollArea::vertical()
                     .id_salt("ai_panel_scroll")
                     .auto_shrink([false, false])
@@ -107,7 +110,7 @@ impl PccApp {
                                 ui.add_space(3.0);
                                 ui.label(
                                     RichText::new(
-                                        "Only this conversation is sent when you press Send. The assistant may call read-only local tools and may propose task changes. Proposed changes are written only after you approve them in this panel. No request runs in the background.",
+                                        "Typed messages are sent when you press Send or Enter. A finished voice transcription is sent automatically. The assistant may call read-only local tools and may propose task changes; proposed changes are written only after you approve them. No request runs in the background.",
                                     )
                                     .size(11.0)
                                     .color(palette.muted),
@@ -272,11 +275,32 @@ impl PccApp {
                 ui.add_space(4.0);
                 ui.separator();
                 ui.add_space(6.0);
-                ui.add(
-                    TextEdit::multiline(&mut self.ai_chat.input)
-                        .hint_text("Ask the assistant…")
-                        .desired_rows(2)
-                        .desired_width(f32::INFINITY),
+                ScrollArea::vertical()
+                    .id_salt("ai_input_scroll")
+                    .max_height(96.0)
+                    .auto_shrink([false, true])
+                    .stick_to_bottom(true)
+                    .show(ui, |ui| {
+                        let response = ui.add(
+                            TextEdit::multiline(&mut self.ai_chat.input)
+                                .hint_text("Ask the assistant…")
+                                .desired_rows(2)
+                                .desired_width(f32::INFINITY)
+                                .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter)),
+                        );
+                        if response.has_focus()
+                            && ui.input(|input| {
+                                input.key_pressed(Key::Enter)
+                                    && input.modifiers == Modifiers::NONE
+                            })
+                        {
+                            submit_enter = true;
+                        }
+                    });
+                ui.label(
+                    RichText::new("Enter sends · Shift+Enter adds a new line")
+                        .size(10.0)
+                        .color(palette.muted),
                 );
                 ui.horizontal(|ui| {
                     let can_send = !busy
@@ -288,6 +312,9 @@ impl PccApp {
                         && provider != Some(AiProviderKind::Local)
                         && endpoint_is_url
                         && (!requires_key || key_loaded);
+                    if submit_enter && can_send {
+                        send = true;
+                    }
                     if ui
                         .add_enabled(can_send, egui::Button::new("Send"))
                         .clicked()
@@ -319,7 +346,7 @@ impl PccApp {
                                 .color(palette.muted),
                         );
                     } else if ui::secondary_button(ui, "Voice").on_hover_text(
-                        "Record with the microphone and transcribe with DeepSeek ASR; audio is sent only when you stop",
+                        "Record with the microphone; Stop sends the audio to DeepSeek ASR and auto-sends the transcript",
                     ).clicked() {
                         start_voice = true;
                     }

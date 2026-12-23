@@ -1,6 +1,6 @@
 # ADR 0022 — Local microphone capture with DeepSeek ASR voice input
 
-- Status: Accepted
+- Status: Accepted; the manual-Send-after-transcription decision was superseded by ADR 0025.
 - Date: 2026-12-23
 
 ## Context

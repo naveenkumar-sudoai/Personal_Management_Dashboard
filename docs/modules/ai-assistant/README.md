@@ -30,7 +30,7 @@ Partial. DeepSeek/OpenAI-compatible chat, OS-keyring credentials, read-only loca
 
 - Delete/destructive tools with permission classes and confirmations. Voice currently requires the DeepSeek provider.
 - Streaming, persisted chat history and local model serving.
-- Read tools execute within explicit Send; task writes require explicit approval. Provider calls and voice transcription are not automatic.
+- Read tools execute within explicit Send or Enter; task writes require explicit approval. Voice upload/transcription/auto-send starts only after explicit Stop.
 
 ## Tests
 

@@ -157,10 +157,15 @@ impl PccApp {
                     self.ai_chat.input.push_str(&transcript);
                     self.ai_chat.error = None;
                     self.voice.error = None;
-                    self.toast(
-                        ToastKind::Success,
-                        "Voice transcribed. Review it and press Send.",
-                    );
+                    if self.ai_chat.busy || !self.ai_chat.pending_writes.is_empty() {
+                        self.toast(
+                            ToastKind::Info,
+                            "Voice transcribed. Finish the current turn, then press Send.",
+                        );
+                    } else {
+                        self.toast(ToastKind::Success, "Voice transcribed. Sending…");
+                        self.send_ai_message(ctx);
+                    }
                 }
                 Err(error) => self.voice.error = Some(error),
             }

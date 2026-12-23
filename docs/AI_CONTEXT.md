@@ -12,7 +12,7 @@ It is not a generic dashboard, a Notion clone or a WebView wrapper. Data is loca
 
 ## 2. Current state
 
-Target version **0.3.5**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **133 passing**.
+Target version **0.3.6**. SQLite schema **13**. Configuration schema **5**. Current automated tests: **133 passing**.
 
 The application shell is complete for V1 and the post-V1 feature modules are implemented to the scope documented in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Important current behavior:
 
@@ -22,7 +22,7 @@ The application shell is complete for V1 and the post-V1 feature modules are imp
 - Backups can be restored from Settings after confirmation. A pre-restore safety copy is created, the source is integrity/schema-checked, and the live views are blocked during the operation.
 - All module data goes through domain services in `pcc-life`/`pcc-tasks`; SQL only lives in `pcc-storage`.
 - UI code composes native egui views. File/Git/network work uses background `std::thread` + `mpsc` workers where implemented.
-- AI chat is explicit-Send only with OS-keyring credentials. Provider-safe tools are read-only or confirmation-gated task writes (`tasks_create`, `tasks_update`, `tasks_complete`); no delete tools exist. Voice records locally and uses DeepSeek ASR.
+- AI requests require explicit user actions with OS-keyring credentials. Provider-safe tools are read-only or confirmation-gated task writes (`tasks_create`, `tasks_update`, `tasks_complete`); no delete tools exist. Typed messages send with Send/Enter; after **Stop & transcribe**, the DeepSeek ASR transcript is auto-sent. Approved writes invalidate cached task summaries so Home counts refresh. AI input is height-capped so controls remain visible; Enter sends and Shift+Enter inserts a newline.
 - Destructive actions use explicit confirmation dialogs.
 - The app does not depend on Node/WebView or a cloud backend.
 
@@ -73,12 +73,12 @@ pcc-updates → external crates only
 
 ## 5. AI boundaries — current truth
 
-- DeepSeek and OpenAI-compatible chat-completions requests are implemented for **explicit Send** actions only.
+- DeepSeek and OpenAI-compatible chat-completions requests are implemented for explicit user actions: Send/Enter for typed messages, or Stop for voice transcription followed by auto-send.
 - Endpoint is a provider URL (`https://…`), not an API key. A key-like endpoint is masked, warned about and rejected as a URL.
 - API keys are stored in the OS keyring via `secret-tool` and cached in memory. `SessionCredentialStore` remains the fallback if the keyring is unavailable. Keys must not be written to TOML, logs, errors or source.
-- Read-only AI tools: tasks_search, goals_list, calendar_upcoming, projects_list, journal_recent and inventory_low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit Send path, with at most four rounds.
+- Read-only AI tools: tasks_search, goals_list, calendar_upcoming, projects_list, journal_recent and inventory_low_stock. They call public services and return selected fields; they do not issue SQL. Tool results are returned to the provider within the explicit sent-message path, with at most four rounds.
 - Confirmed task write tools: tasks_create, tasks_update and tasks_complete. Plans are previewed in the AI panel and executed only after **Apply changes**. Delete/destructive tools do not exist.
-- Voice uses `arecord` locally and DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key. Stopping sends the WAV; the transcript is inserted into the input box, not auto-sent. Voice currently requires the DeepSeek provider.
+- Voice uses `arecord` locally and DeepSeek ASR (`/v1/tools/asr`) with the saved DeepSeek key. Stopping sends the WAV; the transcript is appended to the input and automatically sent as the next user message. Voice currently requires the DeepSeek provider.
 - Task notes, journal bodies, prompts, API keys and unrelated records are not exposed by read tools.
 - No streaming and no background/ambient requests. The current assistant sends the visible conversation, current module name, system prompt and selected tool results (bounded and data-minimised).
 - Requests are spawned on a worker thread. If the user exits while a read-only AI or Git job is in flight, the process terminates it rather than delaying shutdown.
@@ -152,8 +152,8 @@ Install, update and uninstall are user-level and never need `sudo`:
 ```bash
 # Verify the built package, then install/upgrade it.
 (cd dist && sha256sum -c SHA256SUMS)
-tar -xzf dist/pcc-0.3.5-x86_64-unknown-linux-gnu.tar.gz -C /tmp
-/tmp/pcc-0.3.5/install.sh
+tar -xzf dist/pcc-0.3.6-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+/tmp/pcc-0.3.6/install.sh
 
 # Launch the installed app.
 ~/.local/bin/personal-command-center

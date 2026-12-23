@@ -281,7 +281,7 @@ Properties:
 - A schema newer than this build is refused.
 - Malformed files are not overwritten; the app uses in-memory defaults, disables saving and shows a warning.
 - Saves are atomic (temp → sync → rename), mode 0600 on Unix, debounced and flushed on exit.
-- AI keys are not part of this file. `external_requests_enabled` remains in the schema for compatibility but is not used to trigger requests; the app always requires an explicit Send.
+- AI keys are not part of this file. `external_requests_enabled` remains in the schema for compatibility but is not used to trigger requests; the app always requires an explicit user action (Send/Enter or Stop & transcribe).
 - The endpoint must be an `http://` or `https://` URL. A key-like value is masked in Settings and rejected as an endpoint; the app offers an explicit move-to-session-key action and resets the endpoint to the provider default.
 - Session API keys live only in memory in `SessionCredentialStore`.
 
